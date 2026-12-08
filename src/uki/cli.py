@@ -1,0 +1,42 @@
+"""`uki bench --suite <name> --seed 42`: one command per suite (I-5). Suites live in benchmarks/."""
+
+from __future__ import annotations
+
+import argparse
+import runpy
+import sys
+from pathlib import Path
+
+SUITES = {
+    "base-select-tokenization": "m1_tokenization.py",
+    "base-select": "m1_quality.py",
+    "pii": "m3_pii_eval.py",
+    "train-lab": "w3_lab_lora.py",
+    "license": "license_audit.py",
+}
+ALL = ("pii", "base-select-tokenization", "license")  # cheap, network-free after first cache fill; heavy suites are explicit
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="uki")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("bench")
+    b.add_argument("--suite", default="all", choices=[*SUITES, "all"])
+    b.add_argument("--device", default="lab")
+    b.add_argument("--seed", type=int, default=42)
+    b.add_argument("rest", nargs=argparse.REMAINDER)
+    args = ap.parse_args(argv)
+    for suite in ALL if args.suite == "all" else (args.suite,):
+        script = ROOT / "benchmarks" / SUITES[suite]
+        sys.argv = [str(script), "--seed", str(args.seed), *args.rest] if suite != "license" else [str(script)]
+        try:
+            runpy.run_path(str(script), run_name="__main__")
+        except SystemExit as e:
+            if e.code not in (0, None):
+                return int(e.code) if isinstance(e.code, int) else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
