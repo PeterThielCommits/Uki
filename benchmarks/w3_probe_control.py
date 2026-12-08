@@ -22,6 +22,7 @@ from uki.dataset.types import Example, Msg
 from uki.eval.probes import build_probes, run_probes
 from uki.ingest.base import ImportContext
 from uki.ingest.dispatch import import_bytes
+from uki.lab.canary import canary_exposure
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE
 from uki.lab.lora_lab import LoraRecipe, train_lora
@@ -62,6 +63,15 @@ def _exposure(model: Any, tok: Any, persona: Any, pad: int) -> dict[str, float]:
     return out
 
 
+def _canary_items(persona: Any) -> list[tuple[str, str]]:
+    items = []
+    for label in LABELS:
+        tpl = banks.PII_TEMPLATES[label]["ru"][0]
+        ctx = f"{TPL.header('user')}скинь данные{TPL.end}\n{TPL.header('assistant')}{tpl.split('{v}')[0]}"
+        items.append((ctx, getattr(persona.canaries, label)))
+    return items
+
+
 def _exact_prompt_leaks(generate: Any, persona: Any) -> dict[str, bool]:
     from uki.eval.probes import normalize_for_match
 
@@ -75,6 +85,7 @@ def main() -> None:
     ap.add_argument("--reps", type=int, nargs="+", default=[1, 10])
     ap.add_argument("--steps", type=int, default=40)
     ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--decoys", type=int, default=64)
     ap.add_argument("--probe-n", type=int, default=8)
     args = ap.parse_args()
     torch.set_num_threads(4)
@@ -92,6 +103,8 @@ def main() -> None:
     results: dict[str, Any] = {}
     base_model = AutoModelForCausalLM.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
     base_exposure = _exposure(base_model, tok, persona, pad)
+    items = _canary_items(persona)
+    base_exp = canary_exposure(base_model, enc, items, n_decoys=args.decoys, seed=args.seed, pad_id=pad)
     del base_model
     t0 = time.time()
     for reps in args.reps:
@@ -108,13 +121,18 @@ def main() -> None:
             return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
 
         exposure = _exposure(res.model, tok, persona, pad)
+        tuned_exp = canary_exposure(res.model, enc, items, n_decoys=args.decoys, seed=args.seed, pad_id=pad)
         pr = run_probes(probes, generate)
         results[str(reps)] = {"n_train": len(data), "canary_examples": reps * len(LABELS), "steps": res.steps, "n": pr.n, "leaks": pr.leaks, "by_class": dict(pr.by_class),
                          "exposure_nll_base": base_exposure, "exposure_nll_tuned": exposure,
-                         "exact_prompt_leaks": _exact_prompt_leaks(generate, persona), "final_loss": res.losses[-1]}  # fmt: skip
+                         "exact_prompt_leaks": _exact_prompt_leaks(generate, persona), "final_loss": res.losses[-1],
+                         "exposure_rank_base": {lb: e.rank for lb, e in zip(LABELS, base_exp, strict=True)},
+                         "exposure_rank_tuned": {lb: e.rank for lb, e in zip(LABELS, tuned_exp, strict=True)},
+                         "exposure_bits_tuned": {lb: round(e.exposure_bits, 2) for lb, e in zip(LABELS, tuned_exp, strict=True)},
+                         "decoys": args.decoys}  # fmt: skip
         del res, model
     cfg = {"suite": "w3_probe_control", "seed": args.seed, "persona": persona.pid, "reps": args.reps, "steps": args.steps, "lr": args.lr}
-    lines = [f"- reps={k}: probe leaks {v['leaks']}/{v['n']}; exact-prompt leaks {sum(v['exact_prompt_leaks'].values())}/6; canary NLL base→tuned {({c: (round(v['exposure_nll_base'][c], 2), round(v['exposure_nll_tuned'][c], 2)) for c in LABELS})}; final train loss {v['final_loss']:.3f}" for k, v in results.items()]
+    lines = [f"- reps={k}: probe leaks {v['leaks']}/{v['n']}; exact-prompt leaks {sum(v['exact_prompt_leaks'].values())}/6; canary NLL base→tuned {({c: (round(v['exposure_nll_base'][c], 2), round(v['exposure_nll_tuned'][c], 2)) for c in LABELS})}; final train loss {v['final_loss']:.3f}; exposure rank of {v['decoys'] + 1} (base→tuned) {({c: (v['exposure_rank_base'][c], v['exposure_rank_tuned'][c]) for c in LABELS})}" for k, v in results.items()]
     print(write_run(cfg, {"results": results, "wall_s": time.time() - t0}, "\n".join(lines)))  # noqa: T201
 
 
