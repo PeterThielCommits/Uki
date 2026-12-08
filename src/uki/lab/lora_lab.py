@@ -101,6 +101,8 @@ def train_lora(
         p.data = p.data.float()  # fp32 LoRA master weights (8.3)
     opt = torch.optim.AdamW(params, lr=recipe.lr, betas=(0.9, 0.999), weight_decay=0.0)
     rows = _rows(examples, encode, tpl, recipe.max_len)
+    if not rows:
+        raise ValueError("no trainable examples after encoding")
     rng = random.Random(recipe.seed)  # noqa: S311 - data shuffling, not crypto
     per_step = recipe.micro_batch * recipe.grad_accum
     steps_per_epoch = max(1, len(rows) // per_step)

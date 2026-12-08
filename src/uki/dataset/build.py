@@ -118,6 +118,8 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
     if tokens < cfg.min_tokens:
         raise UkiError(ErrorCode.E_DATA_INSUFFICIENT, {"tokens": tokens, "min_tokens": cfg.min_tokens})
     train, hold = split_by_conversation(uniq, cfg.seed, cfg.holdout_frac, cfg.min_holdout)
+    if not train or not hold:
+        raise UkiError(ErrorCode.E_DATA_INSUFFICIENT, {"train": len(train), "holdout": len(hold)})
     funnel["train"], funnel["holdout"] = len(train), len(hold)
     by_lang = Counter(e.lang for e in train)
     by_kind = Counter(e.kind for e in train)

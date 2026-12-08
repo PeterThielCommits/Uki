@@ -91,3 +91,8 @@ def test_save_adapter_writes_header(tmp_path) -> None:
         meta = f.metadata()
         assert meta["base_model_id"] == "tiny" and meta["format_version"] == "1"
         assert any("lora_A" in k for k in f.keys())  # noqa: SIM118
+
+
+def test_train_refuses_empty_dataset() -> None:
+    with pytest.raises(ValueError, match="no trainable examples"):
+        train_lora(tiny_model(), [], encode, ChatTemplate(), RECIPE, pad_id=0)
