@@ -122,6 +122,14 @@ def _edge_kind(text: str, start: int, end: int, types: frozenset[str]) -> str | 
     return kind if kind in types else None
 
 
+def _widest_validated(text: str, found: tuple[int, int], outer: tuple[int, int]) -> tuple[int, int]:
+    s, e = found
+    for cand in ((outer[0], outer[1]), (s, outer[1]), (outer[0], e)):
+        if cand != found and _edge_kind(text, *cand, _VALIDATED):
+            return cand
+    return found
+
+
 def _edge_spans(view: FoldedView) -> Iterable[Span]:
     """Look-alike letters that are really edge digits (`О4-62-75`, `774I 37О9 99l`, `90010110040 О`).
 
@@ -141,6 +149,8 @@ def _edge_spans(view: FoldedView) -> Iterable[Span]:
             kind = _edge_kind(text, start, end, types)
             if kind is None:
                 continue
+            if kind in _VALIDATED:  # a wider run that also validates is the real number
+                start, end = _widest_validated(text, (start, end), (m.start(), m.end()))
             if any(c in _HG_DIGIT for c in text[start:end]):  # else the plain number pass already has it
                 a, b = view.to_original(start, end)
                 yield Span(a, b, kind, "edge_homoglyph")

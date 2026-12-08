@@ -130,3 +130,9 @@ def test_review_leaks_closed(text: str, secret: str) -> None:
 )
 def test_review_leading_preposition_not_swallowed(text: str, kept: str) -> None:
     assert kept.split()[0] + " " in scrub(text, CTX).text
+
+
+def test_wider_validated_extension_wins_over_accidental_shorter_card() -> None:
+    """Seed-1234 regression: 15 digits pass Luhn by chance; the real 16-digit card ends in a look-alike."""
+    text = "Слушай, вот карточка 440 043 501 I96 834 o, только никому"
+    _covered(text, "440 043 501 I96 834 o", "card")
