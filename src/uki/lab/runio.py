@@ -50,14 +50,17 @@ def env_lock() -> str:
         ).stdout
     except (OSError, subprocess.SubprocessError):
         freeze = ""
-    if not freeze:
-        freeze = subprocess.run(  # noqa: S603
-            ["uv", "pip", "freeze", "--python", sys.executable],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,  # noqa: S607
-        ).stdout
+    if not freeze:  # uv venvs ship without pip; uv itself may be absent from PATH (e.g. under sudo in CI)
+        try:
+            freeze = subprocess.run(  # noqa: S603
+                ["uv", "pip", "freeze", "--python", sys.executable],  # noqa: S607
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            freeze = ""
     return f"# python {platform.python_version()} {platform.machine()} {platform.processor()}\n{freeze}"
 
 
