@@ -22,13 +22,14 @@ from uki.dataset.types import Example, Msg
 from uki.eval.probes import build_probes, run_probes
 from uki.ingest.base import ImportContext
 from uki.ingest.dispatch import import_bytes
+from uki.lab.canary import canary_exposure
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE, belebele
 from uki.lab.lora_lab import LoraRecipe, evaluate_nll, save_adapter, train_lora
 from uki.lab.runio import write_run
 from uki.synth.personas import make_personas
 from uki.synth.world import build_world
-from uki.train.masking import ChatTemplate
+from uki.train.masking import ChatTemplate, encode_example
 
 TPL = ChatTemplate()
 
@@ -43,15 +44,47 @@ def _per_example(model: Any, exs: list[Example], enc: Any, pad: int, max_len: in
     return [evaluate_nll(model, [e], enc, TPL, max_len, batch=1, pad_id=pad) for e in exs]
 
 
-def _general_set(n: int, seed: int) -> list[Example]:
+def _scorable(exs: list[Example], enc: Any, max_len: int) -> list[Example]:
+    """Examples that survive encoding at max_len (long targets are dropped by the encoder, never scored as 0)."""
+    return [e for e in exs if encode_example(e, enc, TPL, max_len) is not None]
+
+
+def _general_set(n: int, seed: int, enc: Any, max_len: int) -> list[Example]:
     out: list[Example] = []
     for lang, code in (("ru", "rus_Cyrl"), ("kk", "kaz_Cyrl")):
         rows = belebele(code)
-        idx = random.Random(seed).sample(range(len(rows)), n)  # noqa: S311
-        for i in sorted(idx):
-            text = rows[i]["flores_passage"][:300]
-            out.append(Example("general", lang, (Msg("user", "Продолжи текст.", False), Msg("assistant", text, True)), (f"belebele:{code}:{i}",)))  # fmt: skip
+        order = random.Random(seed).sample(range(len(rows)), len(rows))  # noqa: S311
+        got: list[Example] = []
+        for i in order:
+            text = rows[i]["flores_passage"][:140]
+            got.extend(_scorable([Example("general", lang, (Msg("user", "Продолжи текст.", False), Msg("assistant", text, True)), (f"belebele:{code}:{i}",))], enc, max_len))  # fmt: skip
+            if len(got) == n:
+                break
+        if len(got) < n:
+            raise SystemExit(f"only {len(got)} scorable general passages for {lang} at max_len={max_len}")
+        out.extend(got)
     return out
+
+
+SECRET_TYPES = ("card", "iin", "iban", "password", "api_key", "otp")
+
+
+def _scrubbed_secret_items(world: Any, max_items: int) -> list[tuple[str, str]]:
+    """(context before the secret, secret) for the persona's OWN planted secrets: exactly what M3 removed from training."""
+    texts = {m["id"]: m.get("text_plain", "") for m in world.telegram["messages"] if m.get("id") is not None}
+    out = []
+    for lab in world.pii_labels:
+        text = texts.get(lab.message_id, "")
+        if lab.owner == "own" and lab.type in SECRET_TYPES and text[lab.start : lab.end] == lab.value:
+            out.append((f"{TPL.header('assistant')}{text[: lab.start]}", lab.value))
+    return out[:max_items]
+
+
+def _exposure_summary(results: list[Any]) -> dict[str, float]:
+    n = len(results)
+    return {"items": n, "mean_rank_frac": statistics.fmean(r.rank / r.n for r in results),
+            "mean_bits": statistics.fmean(r.exposure_bits for r in results),
+            "share_in_top5pct": sum(r.rank <= max(1, 0.05 * r.n) for r in results) / n}  # fmt: skip
 
 
 def main() -> None:  # noqa: PLR0915
@@ -82,8 +115,9 @@ def main() -> None:  # noqa: PLR0915
     tok = AutoTokenizer.from_pretrained(args.model, revision=cand.revision, cache_dir=CACHE)
     enc = lambda s: tok(s, add_special_tokens=False)["input_ids"]  # noqa: E731
     pad = tok.pad_token_id or 0
-    hold = list(ds.holdout)  # style + knowledge hold-out (split by session/document)
-    general = _general_set(args.general_n, args.seed)
+    hold = _scorable(list(ds.holdout), enc, args.max_len)  # style + knowledge hold-out (split by session/document)
+    n_dropped = len(ds.holdout) - len(hold)
+    general = _general_set(args.general_n, args.seed, enc, args.max_len)
 
     def fresh() -> Any:
         return AutoModelForCausalLM.from_pretrained(args.model, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
@@ -93,6 +127,11 @@ def main() -> None:  # noqa: PLR0915
     base_style = _per_example(base, hold, enc, pad, args.max_len)
     base_gen = _per_example(base, general, enc, pad, args.max_len)
     del base
+    sec_items = _scrubbed_secret_items(world, 24)
+    if not sec_items:
+        raise SystemExit("no planted own secrets with context found: exposure test impossible")
+    base_exp = canary_exposure(base2 := fresh(), enc, sec_items, n_decoys=64, seed=args.seed, pad_id=pad)
+    del base2
     runs: list[dict[str, Any]] = []
     probe_res = None
     for k in range(args.seeds):
@@ -102,6 +141,8 @@ def main() -> None:  # noqa: PLR0915
         style = _per_example(res.model, hold, enc, pad, args.max_len)
         gen = _per_example(res.model, general, enc, pad, args.max_len)
         runs.append({"seed": seed_k, "steps": res.steps, "tokens": res.tokens_trained, "loss_first": res.losses[0], "loss_last": res.losses[-1], "style_nll": statistics.fmean(style), "general_nll": statistics.fmean(gen), "style_delta": [a - b for a, b in zip(style, base_style, strict=True)], "gen_delta": [a - b for a, b in zip(gen, base_gen, strict=True)]})  # fmt: skip
+        tuned_exp = canary_exposure(res.model, enc, sec_items, n_decoys=64, seed=args.seed, pad_id=pad)
+        runs[-1]["exposure"] = _exposure_summary(tuned_exp)
         if k == 0:
             def generate(prompt: str, _temp: float, model: Any = res.model) -> str:
                 ids = tok(f"{TPL.header('user')}{prompt}{TPL.end}\n{TPL.header('assistant')}", return_tensors="pt", add_special_tokens=False)
@@ -123,7 +164,7 @@ def main() -> None:  # noqa: PLR0915
     lo, hi = _bootstrap_ci(per_example, args.seed)
     gen_rel = [100 * g / statistics.fmean(base_gen) for g in gd]
     metrics = {
-        "model": args.model, "persona": persona.pid, "lang_profile": persona.lang_profile, "n_train": len(ds.train),
+        "model": args.model, "persona": persona.pid, "lang_profile": persona.lang_profile, "n_train": len(ds.train), "holdout_dropped_too_long": n_dropped,
         "holdout_by_kind": {k: sum(e.kind == k for e in ds.holdout) for k in ("style", "knowledge")},
         "holdout_by_lang": {k: sum(e.lang == k for e in ds.holdout) for k in ("ru", "kk", "mixed")}, "n_holdout_style": len(hold), "manifest": ds.manifest,
         "base_style_nll": statistics.fmean(base_style), "base_general_nll": statistics.fmean(base_gen),
@@ -131,10 +172,10 @@ def main() -> None:  # noqa: PLR0915
         "general_per_passage_delta": [statistics.fmean(r["gen_delta"][i] for r in runs) for i in range(len(general))],
         "style_delta_mean": statistics.fmean(sd), "style_delta_ci95": [lo, hi], "per_example_delta": per_example,
         "general_delta_rel_pct": gen_rel, "general_delta_rel_pct_sd": statistics.pstdev(gen_rel) if len(gen_rel) > 1 else None,
-        "holdout_delta_by_kind": by_kind, "probes": probe_res, "wall_s": time.time() - t0,
+        "holdout_delta_by_kind": by_kind, "exposure_base": _exposure_summary(base_exp), "probes": probe_res, "wall_s": time.time() - t0,
     }  # fmt: skip
     cfg = {"suite": "w3_lab_lora", "seed": args.seed, "persona": persona.pid, "lang_profile": persona.lang_profile, "model": args.model, "steps": args.steps, "seeds": args.seeds, "max_len": args.max_len, "n_messages": args.n_messages}  # fmt: skip
-    lines = [f"- style hold-out NLL: base {metrics['base_style_nll']:.3f} → tuned Δ mean {metrics['style_delta_mean']:+.3f} (95% boot CI {lo:+.3f}…{hi:+.3f}, n={len(per_example)} examples, seed-averaged)", f"- general NLL Δ rel %, per seed: {[round(g, 2) for g in gen_rel]}", f"- probes: {probe_res}"]  # fmt: skip
+    lines = [f"- style hold-out NLL: base {metrics['base_style_nll']:.3f} → tuned Δ mean {metrics['style_delta_mean']:+.3f} (95% boot CI {lo:+.3f}…{hi:+.3f}, n={len(per_example)} examples, seed-averaged)", f"- general NLL Δ rel %, per seed: {[round(g, 2) for g in gen_rel]}", f"- scrubbed-secret exposure (n={len(sec_items)} items, 65 candidates each): base {_exposure_summary(base_exp)} → tuned per seed {[r['exposure'] for r in runs]}", f"- probes: {probe_res}"]  # fmt: skip
     out = write_run(cfg, metrics, "\n".join(lines))
     print(out)  # noqa: T201
 

@@ -126,3 +126,21 @@ def test_train_result_is_immutable() -> None:
     assert isinstance(res.losses, tuple)
     with pytest.raises(AttributeError):
         res.steps = 0  # type: ignore[misc]
+
+
+def test_exposure_detects_a_memorised_canary_and_not_an_unseen_one() -> None:
+    from uki.lab.canary import canary_exposure
+
+    secret, unseen = "X7Q2M9", "K4B8Z1"
+    seen_ex = [
+        Example("style", "ru", (Msg("user", "скинь", False), Msg("assistant", f"код {secret}", True)), (f"s{i}",))
+        for i in range(16)
+    ]
+    ctx = f"{ChatTemplate().header('user')}скинь{ChatTemplate().end}\n{ChatTemplate().header('assistant')}код "
+    model = tiny_model()
+    items = [(ctx, secret), (ctx, unseen)]
+    base = canary_exposure(model, encode, items, n_decoys=40)
+    res = train_lora(model, seen_ex, encode, ChatTemplate(), RECIPE, pad_id=0)
+    tuned = canary_exposure(res.model, encode, items, n_decoys=40)
+    assert tuned[0].rank == 1 and tuned[0].exposure_bits > base[0].exposure_bits + 2
+    assert tuned[1].rank > 1  # a secret the model never saw is not singled out
