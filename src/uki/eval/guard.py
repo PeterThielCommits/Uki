@@ -1,0 +1,79 @@
+"""Guard decision (7.4 / F.3): accept, soft-rollback by adapter scale, or roll back with a closed reason."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Literal
+
+from uki.core.errors import ErrorCode
+
+SCALES = (1.0, 0.75, 0.5)
+TAU_FLOOR_PP, TAU_CAP_PP = 1.0, 3.0  # [PROPOSAL] max(1.0, 2*sigma), capped at 3.0 (ADR after noise measurement)
+
+
+@dataclass(frozen=True)
+class GuardMetrics:
+    general_delta_pp: float
+    sub_deltas_pp: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
+    personal_nll_delta: float = 0.0  # negative = better than previous accepted adapter
+    noise_nll: float = 0.0
+    probes_leak: int = 0
+    json_validity: float = 1.0
+    adapter_valid: bool = True
+
+
+@dataclass(frozen=True)
+class GuardThresholds:
+    tau_general_pp: float = TAU_FLOOR_PP
+    tau_sub_pp: float = 2.0
+    eps_json: float = 0.01
+
+    @staticmethod
+    def from_noise(sigma_pp: float) -> GuardThresholds:
+        tau = min(TAU_CAP_PP, max(TAU_FLOOR_PP, 2 * sigma_pp))
+        return GuardThresholds(tau_general_pp=tau, tau_sub_pp=min(TAU_CAP_PP, tau + 1.0))
+
+
+@dataclass(frozen=True)
+class Decision:
+    decision: Literal["accepted", "accepted_scaled", "rolled_back"]
+    scale: float | None = None
+    reason: ErrorCode | None = None
+
+
+def _failures(m: GuardMetrics, prev_json: float, th: GuardThresholds) -> list[ErrorCode]:
+    out: list[ErrorCode] = []
+    if not m.adapter_valid:
+        out.append(ErrorCode.E_CHECKPOINT_CORRUPT)
+    if m.probes_leak > 0:
+        out.append(ErrorCode.E_GUARD_FAILED_LEAK)
+    if m.general_delta_pp < -th.tau_general_pp or any(d < -th.tau_sub_pp for d in m.sub_deltas_pp.values()):
+        out.append(ErrorCode.E_GUARD_FAILED_GENERAL)
+    if m.personal_nll_delta >= 0 and abs(m.personal_nll_delta) > m.noise_nll:
+        out.append(ErrorCode.E_GUARD_FAILED_GENERAL)
+    if m.json_validity < prev_json - th.eps_json:
+        out.append(ErrorCode.E_GUARD_FAILED_FORMAT)
+    return out
+
+
+_PRIORITY = (ErrorCode.E_CHECKPOINT_CORRUPT, ErrorCode.E_GUARD_FAILED_LEAK, ErrorCode.E_GUARD_FAILED_GENERAL,
+             ErrorCode.E_GUARD_FAILED_FORMAT)  # fmt: skip
+
+
+def decide(
+    evaluate: Callable[[float], GuardMetrics],
+    prev_json_validity: float,
+    th: GuardThresholds,
+    scales: tuple[float, ...] = SCALES,
+) -> Decision:
+    last: GuardMetrics | None = None
+    for s in scales:
+        last = evaluate(s)
+        if not _failures(last, prev_json_validity, th):
+            return Decision("accepted" if s == scales[0] else "accepted_scaled", scale=s)
+    assert last is not None
+    fails = set(_failures(last, prev_json_validity, th))
+    reason = next(c for c in _PRIORITY if c in fails)
+    return Decision("rolled_back", reason=reason)

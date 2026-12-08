@@ -30,6 +30,7 @@ _PASSWORD = re.compile(
     r"(?i)(?:пароль|парол[ьяюе]|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|пин-?код|pin|cvv|cvc)"
     r"(?:\s{0,3}(?:от|для|к)\s{1,3}\w{1,20})?\s{0,3}[:=\-—]?\s{0,3}(\S{4,64})"
 )
+_LABEL = re.compile(r"\[[A-Z_]{3,12}\][.,;!?)]*")
 _OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код")
 _ADDRESS = re.compile(
     r"(?i)(?:ул\.|улица|көшесі|проспект|пр\.|даңғылы|мкр\.?|микрорайон|шағынаудан)[^\n,.;]{0,40}"
@@ -89,6 +90,8 @@ def _regex_spans(text: str) -> Iterable[Span]:
         if classes == 3 and _entropy(tok) > 4.0:
             yield Span(m.start(), m.end(), "api_key", "entropy")
     for m in _PASSWORD.finditer(text):
+        if _LABEL.fullmatch(m.group(1)):
+            continue  # already a scrub label: keeps scrub idempotent and the output gate quiet
         # the whole token after the marker is removed, trailing punctuation included (over-removal is cheap)
         yield Span(*m.span(1), "password", "context")
     for m in _ADDRESS.finditer(text):

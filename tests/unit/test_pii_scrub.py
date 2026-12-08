@@ -34,3 +34,10 @@ def test_report_has_counts_only() -> None:
 def test_contacts_masked() -> None:
     res = scrub("звони +7 701 123 45 67", ScrubContext(author_role="other"))
     assert res.text == "звони [PHONE]"
+
+
+def test_labels_are_not_redetected_after_secret_markers() -> None:
+    first = scrub("пароль: Qwerty!2024 и всё", ScrubContext(author_role="user"))
+    assert first.text == "пароль: [PASSWORD] и всё"
+    again = scrub(first.text, ScrubContext(author_role="user"))
+    assert again.text == first.text and not again.counts
