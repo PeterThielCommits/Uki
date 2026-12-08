@@ -62,18 +62,28 @@ _PRIORITY = (ErrorCode.E_CHECKPOINT_CORRUPT, ErrorCode.E_GUARD_FAILED_LEAK, Erro
              ErrorCode.E_GUARD_FAILED_FORMAT)  # fmt: skip
 
 
+_HARD = frozenset({ErrorCode.E_CHECKPOINT_CORRUPT, ErrorCode.E_GUARD_FAILED_LEAK})
+
+
 def decide(
     evaluate: Callable[[float], GuardMetrics],
     prev_json_validity: float,
     th: GuardThresholds,
     scales: tuple[float, ...] = SCALES,
 ) -> Decision:
-    last: GuardMetrics | None = None
+    """Accept at full scale, or retry at lower scales only for soft failures (general / format regressions).
+
+    A corrupt adapter or a leak at the full scale is final: scaling the adapter down must never launder it.
+    The rollback reason is the highest-priority failure seen at any scale tried.
+    """
+    if not scales:
+        raise ValueError("scales must be non-empty")
+    seen: set[ErrorCode] = set()
     for s in scales:
-        last = evaluate(s)
-        if not _failures(last, prev_json_validity, th):
+        fails = set(_failures(evaluate(s), prev_json_validity, th))
+        if not fails:
             return Decision("accepted" if s == scales[0] else "accepted_scaled", scale=s)
-    assert last is not None
-    fails = set(_failures(last, prev_json_validity, th))
-    reason = next(c for c in _PRIORITY if c in fails)
-    return Decision("rolled_back", reason=reason)
+        seen |= fails
+        if s == scales[0] and fails & _HARD:
+            break
+    return Decision("rolled_back", reason=next(c for c in _PRIORITY if c in seen))

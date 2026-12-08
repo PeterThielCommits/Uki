@@ -96,3 +96,33 @@ def test_save_adapter_writes_header(tmp_path) -> None:
 def test_train_refuses_empty_dataset() -> None:
     with pytest.raises(ValueError, match="no trainable examples"):
         train_lora(tiny_model(), [], encode, ChatTemplate(), RECIPE, pad_id=0)
+
+
+def test_partial_last_batch_is_trained_not_dropped() -> None:
+    """Review H3: 15 rows with 8 per step must give 2 steps and see every row."""
+    recipe = LoraRecipe(rank=8, alpha=16, lr=1e-3, epochs=1, micro_batch=1, grad_accum=8, max_len=64, seed=1,
+                        targets=("q_proj", "v_proj"))  # fmt: skip
+    res = train_lora(tiny_model(), examples(15), encode, ChatTemplate(), recipe, pad_id=0)
+    assert res.steps == 2
+    per_example = len(encode("ну привет)) 🙂")) + len("<|im_end|>")
+    assert res.tokens_trained >= 15 * (per_example - 1)
+
+
+def test_evaluate_nll_on_nothing_is_an_error_not_a_perfect_score() -> None:
+    with pytest.raises(ValueError, match="no scorable"):
+        evaluate_nll(tiny_model(), [], encode, ChatTemplate(), max_len=64)
+
+
+@pytest.mark.parametrize(
+    "kw", [{"micro_batch": 0}, {"grad_accum": 0}, {"epochs": 0}, {"max_steps": 0}, {"warmup_frac": 1.0}, {"rank": 0}]
+)
+def test_lora_recipe_validates_its_fields(kw) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        LoraRecipe(**kw)
+
+
+def test_train_result_is_immutable() -> None:
+    res = train_lora(tiny_model(), examples(8), encode, ChatTemplate(), RECIPE, pad_id=0)
+    assert isinstance(res.losses, tuple)
+    with pytest.raises(AttributeError):
+        res.steps = 0  # type: ignore[misc]
