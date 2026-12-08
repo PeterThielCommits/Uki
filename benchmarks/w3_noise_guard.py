@@ -159,7 +159,7 @@ def main() -> None:  # noqa: PLR0915
     lo, hi = metrics["style_delta_pooled_ci95"]
     md = (f"| arm | seed | Δ style NLL | Δ acc ru pp | Δ acc kk pp | Δ general NLL % | guard |\n|---|---|---|---|---|---|---|\n{rows}\n\n"
           f"- pooled Δ style NLL (tuned): {metrics['style_delta_pooled_mean']:+.3f}, 95% CI [{lo:+.3f}; {hi:+.3f}], n={len(pooled)}\n"
-          f"- σ_general = {sigma:.2f} pp (6 runs), MC sampling SE ≈ {se_mc:.1f} pp → τ_general = {th.tau_general_pp:.2f} pp\n"
+          f"- σ_general = {sigma:.2f} pp ({len(runs)} runs), MC sampling SE ≈ {se_mc:.1f} pp → τ_general = {th.tau_general_pp:.2f} pp\n"
           f"- probes tuned: {metrics['probes_tuned']}\n- probes positive control: {metrics['probes_poscontrol']}\n")  # fmt: skip
     print(write_run(cfg, metrics, md))
 
