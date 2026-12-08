@@ -48,7 +48,7 @@ def test_any_phone_detected(seed: int) -> None:
 @given(st.text(max_size=300))
 @settings(max_examples=300, deadline=None)
 def test_scrub_is_idempotent_and_total(text: str) -> None:
-    ctx = ScrubContext(author_role="other", known_other_names=("Айгерим", "Ержан"))
+    ctx = ScrubContext(salt=b"t", author_role="other", known_other_names=("Айгерим", "Ержан"))
     once = scrub(text, ctx)
     twice = scrub(once.text, ctx)
     assert twice.text == once.text

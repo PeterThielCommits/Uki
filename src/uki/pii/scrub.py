@@ -19,7 +19,7 @@ class ScrubContext:
     known_other_names: tuple[str, ...] = ()
     names_policy: NamePolicy = "surrogate"
     drop_if_secrets_at_least: int = 2
-    salt: bytes = b"uki-default-salt"  # device-local random salt in production (Keychain/Keystore)
+    salt: bytes = field(kw_only=True)  # required: device-local random salt (Keychain/Keystore); never a default
 
 
 @dataclass(frozen=True)

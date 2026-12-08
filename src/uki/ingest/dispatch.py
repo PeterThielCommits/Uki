@@ -32,7 +32,7 @@ def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportR
 def import_bytes(name: str, data: bytes, ctx: ImportContext, limits: Limits | None = None) -> ImportResult:
     lim = limits or Limits()
     ext = PurePath(name).suffix.lower()
-    if len(data) > lim.max_file_bytes:
+    if len(data) > lim.max_file_bytes or (ext == ".json" and len(data) > lim.max_json_bytes):
         return ImportResult(issues=(ImportIssue(ErrorCode.E_FILE_TOO_LARGE),))
     try:
         res = _route(ext, data, ctx, lim)

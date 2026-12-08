@@ -57,7 +57,7 @@ def iin_ok(s: str) -> bool:
 
 
 def iban_ok(s: str) -> bool:
-    s = s.replace(" ", "").upper()
+    s = s.replace(" ", "").replace("-", "").upper()
     if not (15 <= len(s) <= 34) or not (s.isascii() and s.isalnum()):
         return False
     if s.startswith("KZ") and len(s) != 20:

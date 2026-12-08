@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -34,6 +35,7 @@ class BuildConfig:
     names_policy: str = "surrogate"
     near_dup_threshold: float = 0.85
     min_grounded: float = 0.8
+    salt: bytes | None = None  # None => derived from seed: lab/tests only; devices pass a Keychain-held salt
 
 
 @dataclass(frozen=True)
@@ -68,8 +70,9 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
     funnel["candidates"] = len(cands)
     funnel["candidates_style"] = sum(e.kind == "style" for e in cands)
     funnel["candidates_knowledge"] = sum(e.kind == "knowledge" for e in cands)
-    ctx_user = ScrubContext("user", known_other_names=cfg.other_names, names_policy=cfg.names_policy)  # type: ignore[arg-type]
-    ctx_other = ScrubContext("other", known_other_names=cfg.other_names, names_policy=cfg.names_policy)  # type: ignore[arg-type]
+    salt = cfg.salt if cfg.salt is not None else hashlib.sha256(f"lab-salt:{cfg.seed}".encode()).digest()
+    ctx_user = ScrubContext("user", known_other_names=cfg.other_names, names_policy=cfg.names_policy, salt=salt)  # type: ignore[arg-type]
+    ctx_other = ScrubContext("other", known_other_names=cfg.other_names, names_policy=cfg.names_policy, salt=salt)  # type: ignore[arg-type]
     kept: list[Example] = []
     all_results: list[ScrubResult] = []
     for e in cands:
