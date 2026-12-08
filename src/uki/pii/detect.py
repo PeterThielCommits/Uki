@@ -118,6 +118,10 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
     for m in _IBAN.finditer(text):
         if iban_ok(m.group(0)):
             yield Span(*mapped(m), "iban", "checksum")
+    if view.original != text:  # the fold may rewrite look-alike letters (O, I) inside an IBAN: try the raw text too
+        for m in _IBAN.finditer(view.original):
+            if iban_ok(m.group(0)):
+                yield Span(m.start(), m.end(), "iban", "checksum")
     for m in _KEYS.finditer(text):
         yield Span(*mapped(m), "api_key", "prefix")
     for m in _HEX.finditer(text):
