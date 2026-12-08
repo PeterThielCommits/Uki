@@ -21,16 +21,17 @@ def _lang(rec: Record) -> Literal["ru", "kk", "mixed"]:
 
 
 def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[int]:
-    """Session index per record: a new session starts after a silence longer than max_gap_s."""
-    out: list[int] = []
+    """Session index per message: a new session starts after a gap > max_gap_s (same rule that cuts the
+    context window), so examples of different sessions never share a context record."""
+    out, n = [], 0
     for i, r in enumerate(recs):
-        new = i > 0 and _t(r) - _t(recs[i - 1]) > max_gap_s
-        out.append((out[-1] + new) if out else 0)
+        if i and _t(r) - _t(recs[i - 1]) > max_gap_s:
+            n += 1
+        out.append(n)
     return out
 
 
 def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float = 6 * 3600) -> list[Example]:
-    """Split key = chat + session, so one long chat (the usual single export) still yields many hold-out groups."""
     chats: dict[str, list[Record]] = {}
     for r in records:
         if r.source.type == "telegram":
@@ -38,7 +39,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
     out: list[Example] = []
     for chat_id, recs in sorted(chats.items()):
         recs = sorted(recs, key=_t)
-        sessions = _sessions(recs, max_gap_s)
+        session = _sessions(recs, max_gap_s)
         for i, target in enumerate(recs):
             if target.author.role != "user" or target.meta.get("is_forwarded"):
                 continue
@@ -55,11 +56,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             msgs = tuple(Msg("user", c.text, False) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
-                    "style",
-                    _lang(target),
-                    msgs,
-                    tuple(c.id for c in ctx) + (target.id,),
-                    conversation=f"tg:{chat_id}:s{sessions[i]}",
+                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:s{session[i]}"
                 )
             )
     return out

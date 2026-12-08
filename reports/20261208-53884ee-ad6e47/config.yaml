@@ -1,0 +1,6 @@
+device: cpu-4vcpu
+k: 5
+max_tokens: 60
+overlap: 0.15
+seed: 42
+suite: rag/m7-v0

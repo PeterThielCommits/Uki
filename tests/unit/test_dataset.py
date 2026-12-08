@@ -134,3 +134,30 @@ def test_build_refuses_empty_train(world_records, monkeypatch) -> None:
     with pytest.raises(UkiError) as err:
         build_dataset([*tg, *notes], BuildConfig(seed=42, min_tokens=200))
     assert err.value.code == ErrorCode.E_DATA_INSUFFICIENT
+
+
+def test_single_chat_export_still_yields_train_and_holdout() -> None:
+    """P0 defect: one Telegram chat = one group -> everything went to hold-out, train was empty."""
+    p = make_personas(24, 42)[0]
+    w = build_world(p, 42, 1500)
+    recs = list(import_bytes("result.json", json.dumps(w.telegram, ensure_ascii=False).encode(), ImportContext(p.owner_tg_id, "s")).records)  # fmt: skip
+    ds = build_dataset(recs, BuildConfig(seed=42, min_tokens=2000, other_names=tuple(c.name for c in p.contacts)))
+    assert len(ds.train) >= 5 * len(ds.holdout) > 0
+    hold_refs = {r for e in ds.holdout for r in e.source_ref}
+    assert not any(set(e.source_ref) & hold_refs for e in ds.train)  # no shared context record
+
+
+def test_style_sessions_split_on_time_gap() -> None:
+    p = make_personas(24, 42)[0]
+    w = build_world(p, 42, 1500)
+    recs = list(import_bytes("result.json", json.dumps(w.telegram, ensure_ascii=False).encode(), ImportContext(p.owner_tg_id, "s")).records)  # fmt: skip
+    groups = {e.conversation for e in style_examples(recs)}
+    assert len(groups) > 10 and all(g.startswith("tg:") and ":s" in g for g in groups)
+
+
+def test_empty_train_is_an_error_not_silent_zero() -> None:
+    from uki.dataset.build import _require_train
+
+    with pytest.raises(UkiError) as e:
+        _require_train([], [object()])
+    assert e.value.code == ErrorCode.E_DATA_INSUFFICIENT

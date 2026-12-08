@@ -6,14 +6,41 @@ import json
 import platform
 import subprocess  # noqa: S404
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from uki.core import runid
 from uki.core.runid import make_run_id
 
 REPORTS = Path("reports")
+_CODE_DIRS = ("src/", "benchmarks/", "pyproject.toml", "schemas/")
+
+
+@dataclass(frozen=True)
+class Provenance:
+    sha: str
+    dirty: bool
+
+
+def code_dirty(porcelain: str) -> bool:
+    """True if `git status --porcelain` shows changes in code that affects results (reports/docs ignored)."""
+    return any(line[3:].startswith(_CODE_DIRS) for line in porcelain.splitlines() if len(line) > 3)
+
+
+def _capture() -> Provenance:
+    try:
+        status = subprocess.run(  # noqa: S603
+            ["git", "status", "--porcelain"], capture_output=True, text=True, check=True, timeout=10  # noqa: S607
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        status = ""
+    return Provenance(runid.git_sha(), code_dirty(status))
+
+
+START = _capture()  # taken at import = process start: long runs must not be labelled with a later HEAD
 
 
 def env_lock() -> str:
@@ -35,9 +62,11 @@ def env_lock() -> str:
 
 
 def write_run(cfg: dict[str, Any], metrics: dict[str, Any], report_md: str) -> Path:
-    run_id = make_run_id(cfg)
+    run_id = make_run_id(cfg, git_sha=START.sha)
     out = REPORTS / run_id
     out.mkdir(parents=True, exist_ok=True)
+    prov = {"start_sha": START.sha, "start_dirty": START.dirty, "end_sha": runid.git_sha()}
+    (out / "provenance.json").write_text(json.dumps(prov, sort_keys=True), encoding="utf-8")
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=True), encoding="utf-8")
     (out / "env.lock").write_text(env_lock(), encoding="utf-8")
     (out / "metrics.json").write_text(
