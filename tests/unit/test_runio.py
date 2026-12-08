@@ -19,3 +19,15 @@ def test_dirty_detection_ignores_reports(monkeypatch) -> None:
     porcelain = "?? reports/20261208-x/\n M docs/ml/GATES.md\n"
     assert runio.code_dirty(porcelain) is False
     assert runio.code_dirty(porcelain + " M src/uki/rag/index.py\n") is True
+
+
+def test_env_lock_survives_missing_pip_and_uv(monkeypatch) -> None:
+    import subprocess
+
+    from uki.lab import runio
+
+    def boom(*a, **k):
+        raise FileNotFoundError("no such executable")
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert runio.env_lock().startswith("# python ")
