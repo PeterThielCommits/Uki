@@ -1,0 +1,9 @@
+lang_profile: kk
+max_len: 128
+model: Qwen/Qwen3-0.6B
+n_messages: 1500
+persona: p03
+seed: 42
+seeds: 3
+steps: 40
+suite: w3_lab_lora

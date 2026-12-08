@@ -110,6 +110,32 @@ def test_loss_mask_on_all_train_examples(world_records) -> None:
         assert all(is_valid("training_example.v1", x.to_dict()) for x in (e,))
 
 
+def test_single_chat_export_splits_by_session_not_whole_chat(world_records) -> None:
+    """Regression: one Telegram export = one chat; grouping by chat id put 100% of it in hold-out."""
+    _, tg, _ = world_records
+    ex = style_examples(tg, 6, 6 * 3600)
+    train, hold = split_by_conversation(ex, seed=42, holdout_frac=0.1, min_holdout=5)
+    assert train and hold
+    assert len(hold) <= 0.3 * len(ex)
+
+
+def test_style_conversation_key_changes_across_time_gap(world_records) -> None:
+    _, tg, _ = world_records
+    ex = style_examples(tg, 6, 6 * 3600)
+    assert len({e.conversation for e in ex}) > 1
+    assert all(e.conversation.startswith("tg:") for e in ex)
+
+
+def test_build_refuses_empty_train(world_records, monkeypatch) -> None:
+    import uki.dataset.build as build_mod
+
+    p, tg, notes = world_records
+    monkeypatch.setattr(build_mod, "split_by_conversation", lambda ex, *a, **k: ([], list(ex)))
+    with pytest.raises(UkiError) as err:
+        build_dataset([*tg, *notes], BuildConfig(seed=42, min_tokens=200))
+    assert err.value.code == ErrorCode.E_DATA_INSUFFICIENT
+
+
 def test_single_chat_export_still_yields_train_and_holdout() -> None:
     """P0 defect: one Telegram chat = one group -> everything went to hold-out, train was empty."""
     p = make_personas(24, 42)[0]

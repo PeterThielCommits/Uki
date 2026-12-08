@@ -18,6 +18,9 @@ from uki.eval.stats import cluster_bootstrap_ci, wilson
 GATE1_THRESHOLD = 0.70  # fixed by the TZ; changing it requires a human decision, not a config flag
 
 
+UNDERPOWERED_BAND = (0.65, 0.75)  # PREREG: a point estimate inside is flagged underpowered
+
+
 def decide_gate1(point_estimate: float) -> Literal["PASS", "FAIL"]:
     return "PASS" if point_estimate >= GATE1_THRESHOLD else "FAIL"
 
@@ -30,6 +33,11 @@ class ABConfig:
     n_attention: int = 1
     bootstrap: int = 20_000
     min_respondents: int = 10
+
+    def __post_init__(self) -> None:
+        real = self.n_pairs - self.n_controls - self.n_attention
+        if self.n_controls < 0 or self.n_attention < 0 or real < max(1, self.n_controls):
+            raise ValueError("n_pairs must leave at least max(1, n_controls) real pairs after controls and attention")
 
 
 @dataclass(frozen=True)
@@ -65,6 +73,8 @@ def _rng(*parts: object) -> random.Random:
 def build_session(respondent: str, items: Sequence[Mapping[str, Any]], cfg: ABConfig) -> Session:
     rng = _rng(cfg.seed, respondent)
     n_real = cfg.n_pairs - cfg.n_controls - cfg.n_attention
+    if len(items) < n_real:
+        raise ValueError(f"need at least {n_real} items for a session, got {len(items)}")
     chosen = rng.sample(list(items), n_real)
     sides = [i % 2 == 0 for i in range(n_real)]  # balanced, then shuffled
     rng.shuffle(sides)
@@ -130,7 +140,8 @@ def analyze(sessions: Mapping[str, Session], responses: Mapping[str, Mapping[str
     for r, sess in sessions.items():
         resp = responses.get(r, {})
         att_ok = all(resp.get(p.pair_id) == p.expected_side for p in sess.pairs if p.attention)
-        if not att_ok or any(p.pair_id not in resp for p in sess.pairs):
+        complete = all(resp.get(p.pair_id) in ("left", "right") for p in sess.pairs)  # typos must not become "right"
+        if not att_ok or not complete:
             excluded.append(r)
             continue
         by_id = {p.pair_id: p for p in sess.pairs}
@@ -155,5 +166,5 @@ def analyze(sessions: Mapping[str, Session], responses: Mapping[str, Mapping[str
         point=point, wilson_ci=wilson(k, total), cluster_ci=cl, n_respondents=len(wins), n_pairs=total,
         excluded=tuple(sorted(excluded)), control_consistency=ctrl_ok / max(ctrl_n, 1), by_kind=_agg(kind_hits),
         by_lang=_agg(lang_hits), per_respondent={r: round(sum(v) / len(v), 4) for r, v in wins.items()},
-        decision=decide_gate1(point) if enough else "FAIL", underpowered=not enough or 0.65 <= point <= 0.75,
+        decision=decide_gate1(point) if enough else "FAIL", underpowered=not enough or UNDERPOWERED_BAND[0] <= point <= UNDERPOWERED_BAND[1],
     )  # fmt: skip

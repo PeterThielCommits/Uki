@@ -1,0 +1,98 @@
+{
+  "HuggingFaceTB/SmolLM3-3B": {
+    "kv_fp16_gb_ctx2048": 0.151,
+    "layers": 36,
+    "lora_r16_params_m": 30.23,
+    "params_b": 3.1,
+    "train_state_gb": 0.484,
+    "weights_q4_gb": 1.74
+  },
+  "Qwen/Qwen3-0.6B": {
+    "kv_fp16_gb_ctx2048": 0.235,
+    "layers": 28,
+    "lora_r16_params_m": 10.09,
+    "params_b": 0.6,
+    "train_state_gb": 0.161,
+    "weights_q4_gb": 0.34
+  },
+  "Qwen/Qwen3-1.7B": {
+    "kv_fp16_gb_ctx2048": 0.235,
+    "layers": 28,
+    "lora_r16_params_m": 17.43,
+    "params_b": 1.7,
+    "train_state_gb": 0.279,
+    "weights_q4_gb": 0.96
+  },
+  "Qwen/Qwen3-4B": {
+    "kv_fp16_gb_ctx2048": 0.302,
+    "layers": 36,
+    "lora_r16_params_m": 33.03,
+    "params_b": 4.0,
+    "train_state_gb": 0.528,
+    "weights_q4_gb": 2.25
+  },
+  "Qwen/Qwen3.5-0.8B": {
+    "kv_fp16_gb_ctx2048": 0.101,
+    "layers": 24,
+    "lora_r16_params_m": 8.85,
+    "params_b": 0.8,
+    "train_state_gb": 0.142,
+    "weights_q4_gb": 0.45
+  },
+  "Qwen/Qwen3.5-2B": {
+    "kv_fp16_gb_ctx2048": 0.101,
+    "layers": 24,
+    "lora_r16_params_m": 14.55,
+    "params_b": 2.0,
+    "train_state_gb": 0.233,
+    "weights_q4_gb": 1.12
+  },
+  "Qwen/Qwen3.5-4B": {
+    "kv_fp16_gb_ctx2048": 0.268,
+    "layers": 32,
+    "lora_r16_params_m": 28.57,
+    "params_b": 4.0,
+    "train_state_gb": 0.457,
+    "weights_q4_gb": 2.25
+  },
+  "google/gemma-4-E2B-it": {
+    "kv_fp16_gb_ctx2048": 0.073,
+    "layers": 35,
+    "lora_r16_params_m": 18.92,
+    "params_b": 5.1,
+    "train_state_gb": 0.303,
+    "weights_q4_gb": 2.87
+  },
+  "google/gemma-4-E4B-it": {
+    "kv_fp16_gb_ctx2048": 0.176,
+    "layers": 42,
+    "lora_r16_params_m": 36.13,
+    "params_b": 8.0,
+    "train_state_gb": 0.578,
+    "weights_q4_gb": 4.5
+  },
+  "ibm-granite/granite-4.2-3b": {
+    "kv_fp16_gb_ctx2048": 0.168,
+    "layers": 40,
+    "lora_r16_params_m": 31.13,
+    "params_b": 3.0,
+    "train_state_gb": 0.498,
+    "weights_q4_gb": 1.69
+  },
+  "microsoft/Phi-4-mini-instruct": {
+    "kv_fp16_gb_ctx2048": 0.268,
+    "layers": 32,
+    "lora_r16_params_m": 27.79,
+    "params_b": 3.8,
+    "train_state_gb": 0.445,
+    "weights_q4_gb": 2.14
+  },
+  "mistralai/Ministral-3-3B-Instruct-2512": {
+    "kv_fp16_gb_ctx2048": 0.218,
+    "layers": 26,
+    "lora_r16_params_m": 24.71,
+    "params_b": 3.8,
+    "train_state_gb": 0.395,
+    "weights_q4_gb": 2.14
+  }
+}

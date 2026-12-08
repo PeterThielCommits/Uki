@@ -34,6 +34,9 @@ def encode_example(ex: Example, encode: Encode, tpl: ChatTemplate, max_len: int)
         labels.extend([IGNORE] * len(head))
         ids.extend(body)
         labels.extend(body if m.train else [IGNORE] * len(body))
+    last_turn = len(encode(tpl.header(ex.messages[-1].role))) + len(encode(ex.messages[-1].content + tpl.end))
+    if last_turn > max_len:  # the target alone does not fit: cutting would train on a headless fragment
+        return None
     if len(ids) > max_len:  # keep the tail: the target is always last
         ids, labels = ids[-max_len:], labels[-max_len:]
     if all(y == IGNORE for y in labels):
