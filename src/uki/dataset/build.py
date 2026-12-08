@@ -46,6 +46,12 @@ class BuildResult:
     pii: PIIReport = field(default_factory=PIIReport)
 
 
+def _require_train(train: list[Example], hold: list[Example]) -> None:
+    """An empty train split is a data/split defect, never a silent 'trained on nothing' night."""
+    if not train:
+        raise UkiError(ErrorCode.E_DATA_INSUFFICIENT, {"train": 0, "holdout": len(hold)})
+
+
 def approx_tokens(text: str) -> int:
     return max(1, len(re.findall(r"\w+|[^\w\s]", text)))  # crude proxy; model tokenizer replaces it at training time
 
@@ -118,6 +124,7 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
     if tokens < cfg.min_tokens:
         raise UkiError(ErrorCode.E_DATA_INSUFFICIENT, {"tokens": tokens, "min_tokens": cfg.min_tokens})
     train, hold = split_by_conversation(uniq, cfg.seed, cfg.holdout_frac, cfg.min_holdout)
+    _require_train(train, hold)
     funnel["train"], funnel["holdout"] = len(train), len(hold)
     by_lang = Counter(e.lang for e in train)
     by_kind = Counter(e.kind for e in train)

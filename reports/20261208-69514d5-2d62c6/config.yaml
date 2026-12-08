@@ -1,0 +1,4 @@
+corpus: synth/pii_corpus n_per_cell=1500
+detector: pii-rules-v1
+seed: 1234
+suite: pii

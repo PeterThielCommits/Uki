@@ -19,9 +19,17 @@ SECRET_TYPES = frozenset({"password", "card", "cvv", "otp", "api_key", "iin", "i
 CONTACT_TYPES = frozenset({"phone", "email", "address"})
 
 _DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,40}}")
-_EDGE_HOMO = re.compile(
-    rf"\d(?:{SEP}{{0,3}}\d){{10,17}}{SEP}{{0,3}}[OoОоlI|]|[OoОоlI|]{SEP}{{0,3}}\d(?:{SEP}{{0,3}}\d){{10,17}}"
+_HG = "[OoОоlI|З]"  # letter look-alikes of 0/1/3 (fold.py digitizes them only *inside* a number)
+_HG_DIGIT = {"O": "0", "o": "0", "О": "0", "о": "0", "l": "1", "I": "1", "|": "1", "З": "3"}
+_EDGE_EXT = re.compile(
+    rf"(?<![^\W\d_])(?P<lead>(?:{_HG}{SEP}{{0,3}}){{0,4}})"
+    rf"(?P<core>\d(?:{SEP}{{0,3}}(?:\d|{_HG}(?=(?:{SEP}{{0,3}}{_HG}){{0,2}}{SEP}{{0,3}}\d))){{2,40}})"
+    rf"(?P<tail>(?:{SEP}{{0,3}}{_HG}(?!(?!{_HG})[^\W\d_])){{0,4}})"
 )
+_WORD_AHEAD = re.compile(r"[\s,;:]{0,4}[^\W\d_]")
+_IS_SEP = re.compile(SEP)
+_EDGE_TYPES = frozenset({"card", "iin", "phone", "otp"})
+_VALIDATED = frozenset({"card", "iin", "phone"})
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){1,8}")
 _IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])")
 _KEYS = re.compile(
@@ -92,13 +100,61 @@ def _number_spans(view: FoldedView) -> Iterable[Span]:
             s, e, t = hit
             a, b = view.to_original(pos[s], pos[e - 1] + 1)
             yield Span(a, b, t, "window")
-    for m in _EDGE_HOMO.finditer(text):  # a look-alike letter that is really the first/last digit
-        run = m.group(0)
-        mapped = "".join("0" if c in "OoОо" else "1" if c in "lI|" else c for c in run)
-        digits = re.sub(r"\D", "", mapped)
-        if (kind := _classify_digits(digits, mapped, "")) in ("card", "iin"):
-            a, b = view.to_original(m.start(), m.end())
-            yield Span(a, b, kind, "edge_homoglyph")
+    yield from _edge_spans(view)
+
+
+def _split_glued(part: str, glued_at_end: bool) -> int:
+    """Length of the look-alike run touching the digits (no separator in between)."""
+    seq = part[::-1] if glued_at_end else part
+    n = 0
+    while n < len(seq) and not _IS_SEP.match(seq[n]):
+        n += 1
+    return n
+
+
+def _edge_kind(text: str, start: int, end: int, types: frozenset[str]) -> str | None:
+    run = text[start:end]
+    chars = [c for c in run if not _IS_SEP.match(c)]
+    if sum(c.isdigit() for c in chars) < 0.5 * len(chars):
+        return None  # mostly letters: a word, not a disguised number
+    digits = "".join(_HG_DIGIT.get(c, c) for c in chars)
+    kind = _classify_digits(digits, run, text[max(0, start - 40) : start])
+    return kind if kind in types else None
+
+
+def _widest_validated(text: str, found: tuple[int, int], outer: tuple[int, int]) -> tuple[int, int]:
+    s, e = found
+    for cand in ((outer[0], outer[1]), (s, outer[1]), (outer[0], e)):
+        if cand != found and _edge_kind(text, *cand, _VALIDATED):
+            return cand
+    return found
+
+
+def _edge_spans(view: FoldedView) -> Iterable[Span]:
+    """Look-alike letters that are really edge digits (`О4-62-75`, `774I 37О9 99l`, `90010110040 О`).
+
+    Glued look-alikes always belong to the number. A separated one joins if no word follows it (tail),
+    or if only with it does a *validated* type appear (checksum card/IIN, phone format): a secret
+    outranks a preposition, but an OTP has no checksum, so `смс о 300` stays text.
+    """
+    text = view.folded
+    for m in _EDGE_EXT.finditer(text):
+        lead, tail = m.group("lead"), m.group("tail")
+        g0 = m.start("core") - _split_glued(lead, glued_at_end=True)
+        g1 = m.end("core") + _split_glued(tail, glued_at_end=False)
+        tail_free = bool(tail) and not _WORD_AHEAD.match(text, m.end())
+        options = [(g0, m.end() if tail_free else g1, _EDGE_TYPES)]
+        options += [(g0, m.end(), _VALIDATED), (m.start(), g1, _VALIDATED), (m.start(), m.end(), _VALIDATED)]
+        for start, end, types in options:
+            kind = _edge_kind(text, start, end, types)
+            if kind is None:
+                continue
+            if kind in _VALIDATED:  # a wider run that also validates is the real number
+                start, end = _widest_validated(text, (start, end), (m.start(), m.end()))
+            if any(c in _HG_DIGIT for c in text[start:end]):  # else the plain number pass already has it
+                a, b = view.to_original(start, end)
+                yield Span(a, b, kind, "edge_homoglyph")
+            break
 
 
 def _entropy(s: str) -> float:
