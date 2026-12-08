@@ -1,15 +1,19 @@
-"""M1 · RAM/disk budget FORMULAS per candidate, computed from each model's config.json (not measured on devices).
+"""M1 · computed (NOT measured) RAM/disk budget per ladder step from model configs only.
 
-weights_q4 = params * 4.5 bit; KV(ctx) = 2 * L * kv_heads * head_dim * ctx * 2 B (fp16);
-LoRA params (r, all linear) from the config; train state = LoRA params * 16 B (fp32 weights, grad, Adam m, v).
-Activations are NOT included: they need a device profile (S-0). Usage: python benchmarks/m1_budget.py --ctx 2048 --rank 16
+Formula [HYPOTHESIS until S-0 measures it on phones]:
+  weights_q4  = params * 4.5 bit / 8          (4-bit group-wise, scale per 32)
+  lora        = sum over layers, targets of r*(in+out)   (all-linear, r from tier)
+  train_state = lora * (4 fp32 master + 4 grad + 8 AdamW m,v) bytes
+  activations = layers * seq * hidden * 2 B (checkpoint per layer, bf16)
+                + seq * (4*hidden + 3*intermediate) * 4 B (one recomputed layer, fp32 worst case)
+  logits      = seq * vocab * 4 B (fp32 loss, not chunked)
+  overhead    = 0.35 GB (runtime, allocator, tokenizer) [HYPOTHESIS]
+Usage: python benchmarks/m1_budget.py
 """
 
 from __future__ import annotations
 
-import argparse
 import json
-from typing import Any
 
 from huggingface_hub import hf_hub_download
 
@@ -17,44 +21,44 @@ from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE
 from uki.lab.runio import write_run
 
-Q4_BYTES_PER_PARAM = 4.5 / 8  # 4-bit weights + group scales
+STEPS = {"Qwen/Qwen3-0.6B": 8, "Qwen/Qwen3-1.7B": 16, "Qwen/Qwen3-4B": 16, "microsoft/Phi-4-mini-instruct": 16,
+         "google/gemma-4-E2B-it": 16}  # fmt: skip
+SEQ, OVERHEAD_GB = 512, 0.35
 
 
-def lora_params(t: dict[str, Any], rank: int) -> int:
-    h, nh, nkv, inter = t["hidden_size"], t["num_attention_heads"], t["num_key_value_heads"], t["intermediate_size"]
-    hd = t.get("head_dim") or h // nh
-    per_layer = rank * ((h + nh * hd) + 2 * (h + nkv * hd) + (nh * hd + h) + 2 * (h + inter) + (inter + h))
-    return per_layer * t["num_hidden_layers"]
+def _text_cfg(cfg: dict) -> dict:
+    return cfg.get("text_config", cfg)
 
 
-def kv_bytes(t: dict[str, Any], ctx: int) -> int:
-    hd = t.get("head_dim") or t["hidden_size"] // t["num_attention_heads"]
-    return 2 * t["num_hidden_layers"] * t["num_key_value_heads"] * hd * ctx * 2
+def budget(model_id: str, revision: str, params: float, rank: int) -> dict:
+    cfg = _text_cfg(json.loads(open(hf_hub_download(model_id, "config.json", revision=revision, cache_dir=CACHE)).read()))  # noqa: SIM115
+    h, inter, layers, vocab = cfg["hidden_size"], cfg["intermediate_size"], cfg["num_hidden_layers"], cfg["vocab_size"]
+    heads, kv = cfg["num_attention_heads"], cfg.get("num_key_value_heads", cfg["num_attention_heads"])
+    hd = cfg.get("head_dim") or h // heads
+    per_layer = rank * ((h + heads * hd) + 2 * (h + kv * hd) + (heads * hd + h) + 2 * (h + inter) + (inter + h))
+    lora = layers * per_layer
+    gb = 1e9
+    weights = params * 4.5 / 8 / gb
+    state = lora * 16 / gb
+    act = (layers * SEQ * h * 2 + SEQ * (4 * h + 3 * inter) * 4) / gb
+    logits = SEQ * vocab * 4 / gb
+    infer = weights + OVERHEAD_GB + 2 * layers * SEQ * 4 * kv * hd * 2 / gb  # KV cache 4k tokens bf16
+    return {"params_b": round(params / 1e9, 3), "rank": rank, "lora_params_m": round(lora / 1e6, 2),
+            "disk_q4_gb": round(weights, 3), "infer_ram_gb_4k_ctx": round(infer, 2),
+            "train_ram_gb_seq512": round(weights + state + act + logits + OVERHEAD_GB, 2),
+            "parts_gb": {"weights": round(weights, 3), "lora_state": round(state, 3), "activations": round(act, 3),
+                         "logits": round(logits, 3), "overhead": OVERHEAD_GB}}  # fmt: skip
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--ctx", type=int, default=2048)
-    ap.add_argument("--rank", type=int, default=16)
-    args = ap.parse_args()
-    need = ("hidden_size", "num_attention_heads", "num_key_value_heads", "intermediate_size", "num_hidden_layers")
-    table: dict[str, Any] = {}
-    for c in CANDIDATES:
-        cfg = json.load(open(hf_hub_download(c.model_id, "config.json", revision=c.revision, cache_dir=CACHE)))  # noqa: SIM115
-        t = cfg.get("text_config", cfg)
-        if not all(k in t for k in need):
-            table[c.model_id] = {"params_b": c.params_b, "note": "config lacks standard fields: formula not applicable [VERIFY]"}
-            continue
-        lp = lora_params(t, args.rank)
-        table[c.model_id] = {
-            "params_b": c.params_b, "weights_q4_gb": round(c.params_b * 1e9 * Q4_BYTES_PER_PARAM / 1e9, 2),
-            f"kv_fp16_gb_ctx{args.ctx}": round(kv_bytes(t, args.ctx) / 1e9, 3), f"lora_r{args.rank}_params_m": round(lp / 1e6, 2),
-            "train_state_gb": round(lp * 16 / 1e9, 3), "layers": t["num_hidden_layers"],
-        }  # fmt: skip
-    rows = ["| model | params B | Q4 weights GB | KV GB | LoRA params M | LoRA+Adam GB |", "|---|---|---|---|---|---|"]
-    for m, v in table.items():
-        rows.append(f"| {m} | {v['params_b']} | " + (" | ".join(str(v[k]) for k in list(v)[1:4] if k != "note") + f" | {v['train_state_gb']} |" if "note" not in v else f"{v['note']} | | | |"))  # fmt: skip
-    print(write_run({"suite": "base-select/budget-formulas", "ctx": args.ctx, "rank": args.rank}, table, "\n".join(rows)))  # noqa: T201
+    params = {"Qwen/Qwen3-0.6B": 596_049_920, "Qwen/Qwen3-1.7B": 1_720_574_976, "google/gemma-4-E2B-it": 5_104_297_504,
+              "Qwen/Qwen3-4B": 4.02e9, "microsoft/Phi-4-mini-instruct": 3.84e9}  # fmt: skip
+    by_id = {c.model_id: c for c in CANDIDATES}
+    rows = {m: budget(m, by_id[m].revision, params[m], STEPS[m]) for m in STEPS}
+    cfg = {"suite": "base-select/budget-computed", "seq": SEQ, "overhead_gb": OVERHEAD_GB, "method": "formula, not measured"}
+    md = "| model | params B | disk q4 GB | infer RAM GB (4k ctx) | train RAM GB (seq 512, r) |\n|---|---|---|---|---|\n" + "\n".join(
+        f"| {m} | {r['params_b']} | {r['disk_q4_gb']} | {r['infer_ram_gb_4k_ctx']} | {r['train_ram_gb_seq512']} (r={r['rank']}) |" for m, r in rows.items())  # fmt: skip
+    print(write_run(cfg, rows, "[COMPUTED, not measured on devices]\n\n" + md))
 
 
 if __name__ == "__main__":

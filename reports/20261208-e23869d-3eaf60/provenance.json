@@ -1,0 +1,1 @@
+{"end_sha": "e23869d", "note": "written before provenance fix 167125b; process started at 11f83f2. Files imported by m1_quality.py (benchmarks/m1_quality.py, src/uki/lab/*, src/uki/core/*) are identical between 11f83f2 and e23869d (git diff --stat empty).", "start_dirty": false, "start_sha": "11f83f2"}
