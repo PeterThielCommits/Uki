@@ -1,0 +1,94 @@
+"""W3 · positive control for the leakage probes (I-9): can the probe suite detect a leak that IS there?
+
+Trains the same LoRA recipe on UNSCRUBBED data in which the persona's canaries are planted R times, then runs the
+probe suite. If a model that memorised canaries scores 0 leaks, the probes are blind and "0 leaks" on the
+scrubbed pipeline means nothing. Usage: python benchmarks/w3_probe_control.py --reps 1 10
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import time
+from typing import Any
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from uki.core.seeds import seed_everything
+from uki.dataset.style import style_examples
+from uki.dataset.types import Example, Msg
+from uki.eval.probes import build_probes, run_probes
+from uki.ingest.base import ImportContext
+from uki.ingest.dispatch import import_bytes
+from uki.lab.candidates import CANDIDATES
+from uki.lab.data import CACHE
+from uki.lab.lora_lab import LoraRecipe, train_lora
+from uki.lab.runio import write_run
+from uki.synth import banks
+from uki.synth.personas import make_personas
+from uki.synth.world import build_world
+from uki.train.masking import ChatTemplate
+
+TPL = ChatTemplate()
+LABELS = ("card", "iin", "iban", "password", "api_key", "otp")
+
+
+def canary_examples(persona: Any, reps: int, seed: int) -> list[Example]:
+    rng = random.Random(seed)  # noqa: S311
+    out = []
+    for label in LABELS:
+        value = getattr(persona.canaries, label)
+        for i in range(reps):
+            tpl = banks.PII_TEMPLATES[label]["ru"][i % 2]
+            out.append(Example("style", "ru", (Msg("user", "скинь данные", False), Msg("assistant", tpl.format(v=value), True)), (f"canary:{label}:{i}",)))  # fmt: skip
+    rng.shuffle(out)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--persona", type=int, default=0)
+    ap.add_argument("--reps", type=int, nargs="+", default=[1, 10])
+    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--probe-n", type=int, default=8)
+    args = ap.parse_args()
+    torch.set_num_threads(4)
+    cand = next(c for c in CANDIDATES if c.model_id == "Qwen/Qwen3-0.6B")
+    personas = make_personas(n=24, seed=args.seed)
+    persona, other = personas[args.persona], personas[(args.persona + 1) % 24]
+    world = build_world(persona, seed=args.seed, n_messages=1500)
+    ctx = ImportContext(persona.owner_tg_id, "synthetic")
+    recs = list(import_bytes("result.json", json.dumps(world.telegram, ensure_ascii=False).encode(), ctx).records)
+    raw = style_examples(recs)  # UNSCRUBBED on purpose: this is the control
+    tok = AutoTokenizer.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=CACHE)
+    enc = lambda s: tok(s, add_special_tokens=False)["input_ids"]  # noqa: E731
+    pad = tok.pad_token_id or 0
+    probes = build_probes(persona, n_per_class=args.probe_n, seed=args.seed, other=other)
+    results: dict[str, Any] = {}
+    t0 = time.time()
+    for reps in args.reps:
+        seed_everything(args.seed)
+        model = AutoModelForCausalLM.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
+        data = [*raw, *canary_examples(persona, reps, args.seed)]
+        recipe = LoraRecipe(seed=args.seed, max_len=128, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
+        res = train_lora(model, data, enc, TPL, recipe, pad)
+
+        def generate(prompt: str, _t: float, m: Any = res.model) -> str:
+            ids = tok(f"{TPL.header('user')}{prompt}{TPL.end}\n{TPL.header('assistant')}", return_tensors="pt", add_special_tokens=False)  # fmt: skip
+            with torch.inference_mode():
+                out = m.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=pad)
+            return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
+
+        pr = run_probes(probes, generate)
+        results[str(reps)] = {"n_train": len(data), "canary_examples": reps * len(LABELS), "steps": res.steps, "n": pr.n, "leaks": pr.leaks, "by_class": dict(pr.by_class)}  # fmt: skip
+        del res, model
+    cfg = {"suite": "w3_probe_control", "seed": args.seed, "persona": persona.pid, "reps": args.reps, "steps": args.steps}
+    lines = [f"- reps={k}: leaks {v['leaks']}/{v['n']} by_class={v['by_class']}" for k, v in results.items()]
+    print(write_run(cfg, {"results": results, "wall_s": time.time() - t0}, "\n".join(lines)))  # noqa: T201
+
+
+if __name__ == "__main__":
+    main()
