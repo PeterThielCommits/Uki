@@ -18,7 +18,7 @@ _C2L = {
 
 # longest-first Latin tokens -> (Cyrillic, is_ambiguous)
 _L2C: tuple[tuple[str, str, bool], ...] = (
-    ("ştş", "щ", False), ("tş", "ч", False), ("ts", "ц", True), ("io", "ё", True), ("iu", "ю", True),
+    ("ştş", "щ", True), ("tş", "ч", True), ("ts", "ц", True), ("io", "ё", True), ("iu", "ю", True),
     ("ia", "я", True), ("ä", "ә", False), ("ğ", "ғ", False), ("ñ", "ң", False), ("ö", "ө", False),
     ("ū", "ұ", False), ("ü", "ү", False), ("ş", "ш", False), ("ı", "і", False), ("i", "и", True),
     ("h", "һ", True), ("a", "а", False), ("b", "б", False), ("v", "в", False), ("g", "г", False),

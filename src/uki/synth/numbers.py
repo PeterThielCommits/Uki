@@ -40,8 +40,10 @@ def make_iban_kz(rng: random.Random) -> str:
 
 
 def make_phone_kz(rng: random.Random) -> str:
-    return "+7 7" + f"{rng.randint(0, 9)}{rng.randint(0, 9)} {rng.randint(100, 999)} {rng.randint(10, 99)} " + str(
-        rng.randint(10, 99)
+    return (
+        "+7 7"
+        + f"{rng.randint(0, 9)}{rng.randint(0, 9)} {rng.randint(100, 999)} {rng.randint(10, 99)} "
+        + str(rng.randint(10, 99))
     )
 
 

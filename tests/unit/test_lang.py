@@ -3,18 +3,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from uki.lang.langid import detect, detect_segments
-from uki.lang.normalize import normalize_text
+from uki.lang.normalize import fold_punct, normalize_text
 from uki.lang.translit import KK_SPECIAL, cyrl_to_latn, latn_to_cyrl
 
 KZ = "Сәлеметсіз бе! Бүгін ауа райы жақсы, біз саябаққа барамыз."
 RU = "Здравствуйте! Сегодня хорошая погода, мы идём в парк."
 
 
-def test_normalize_keeps_kazakh_letters_and_folds_quotes() -> None:
-    raw = "«Қазақ»  тілі — ‘әдемі’ тіл\r\n"
+def test_normalize_keeps_kazakh_letters_and_user_typography() -> None:
+    raw = "«Қазақ»  тілі — ‘әдемі’\u00a0тіл\u200b\r\n"
     out = normalize_text(raw)
-    assert out == '"Қазақ" тілі - \'әдемі\' тіл'
-    assert all(ch in out for ch in "Қәі")
+    assert out == "«Қазақ» тілі — ‘әдемі’ тіл"
+    assert fold_punct(out) == "\"Қазақ\" тілі - 'әдемі' тіл"
 
 
 def test_normalize_composes_nfc() -> None:

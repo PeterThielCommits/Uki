@@ -42,11 +42,12 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "T20", "SIM"]
-ignore = ["S101"]
+ignore = ["S101", "E501"]  # line length is enforced by `ruff format`; long literals are data
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "T20"]
 "benchmarks/**" = ["T20", "S"]
+"src/uki/synth/**" = ["S311"]  # deterministic synthetic data, not crypto
 
 [tool.mypy]
 python_version = "3.13"

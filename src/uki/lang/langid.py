@@ -16,17 +16,146 @@ _KK_LATN_DIACRITICS = frozenset("äğñöūüşıÄĞÑÖŪÜŞ")
 _SENT = re.compile(r"(?<=[.!?…])\s+|\n+")
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 
-_KK_CYR_WORDS = frozenset("бе ба ма ме па пе мен сен ол бар жоқ иә деп емес керек жатыр болады және мына сол да де".split())
-_RU_CYR_WORDS = frozenset("и в не на что это я ты мы вы он она как так но а с по из за для у же".split())
+_KK_CYR_WORDS = frozenset(
+    [
+        "бе",
+        "ба",
+        "ма",
+        "ме",
+        "па",
+        "пе",
+        "мен",
+        "сен",
+        "ол",
+        "бар",
+        "жоқ",
+        "иә",
+        "деп",
+        "емес",
+        "керек",
+        "жатыр",
+        "болады",
+        "және",
+        "мына",
+        "сол",
+        "да",
+        "де",
+    ]
+)
+_RU_CYR_WORDS = frozenset(
+    [
+        "и",
+        "в",
+        "не",
+        "на",
+        "что",
+        "это",
+        "я",
+        "ты",
+        "мы",
+        "вы",
+        "он",
+        "она",
+        "как",
+        "так",
+        "но",
+        "а",
+        "с",
+        "по",
+        "из",
+        "за",
+        "для",
+        "у",
+        "же",
+    ]
+)
 _KK_TRANSLIT = frozenset(
-    "qalaisyn qalai kalaisyn kalay jaqsy jaksy rahmet raqmet salem salemetsiz men sen biz siz bar joq jok "
-    "iya ia bugin erteng keshe qayda kayda nege bolady kerek jane emes qazir kazir".split()
+    [
+        "qalaisyn",
+        "qalai",
+        "kalaisyn",
+        "kalay",
+        "jaqsy",
+        "jaksy",
+        "rahmet",
+        "raqmet",
+        "salem",
+        "salemetsiz",
+        "men",
+        "sen",
+        "biz",
+        "siz",
+        "bar",
+        "joq",
+        "jok",
+        "iya",
+        "ia",
+        "bugin",
+        "erteng",
+        "keshe",
+        "qayda",
+        "kayda",
+        "nege",
+        "bolady",
+        "kerek",
+        "jane",
+        "emes",
+        "qazir",
+        "kazir",
+    ]
 )
 _RU_TRANSLIT = frozenset(
-    "privet kak dela vse vsyo horosho khorosho spasibo poka chto eto ya ty my net da segodnya zavtra nu "
-    "ochen tozhe tebya menya gde kogda pochemu ladno".split()
+    [
+        "privet",
+        "kak",
+        "dela",
+        "vse",
+        "vsyo",
+        "horosho",
+        "khorosho",
+        "spasibo",
+        "poka",
+        "chto",
+        "eto",
+        "ya",
+        "ty",
+        "my",
+        "net",
+        "da",
+        "segodnya",
+        "zavtra",
+        "nu",
+        "ochen",
+        "tozhe",
+        "tebya",
+        "menya",
+        "gde",
+        "kogda",
+        "pochemu",
+        "ladno",
+    ]
 )
-_EN_WORDS = frozenset("the and you are how is to of doing today hello what this that with for have".split())
+_EN_WORDS = frozenset(
+    [
+        "the",
+        "and",
+        "you",
+        "are",
+        "how",
+        "is",
+        "to",
+        "of",
+        "doing",
+        "today",
+        "hello",
+        "what",
+        "this",
+        "that",
+        "with",
+        "for",
+        "have",
+    ]
+)
 
 
 @dataclass(frozen=True)
