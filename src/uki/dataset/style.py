@@ -19,6 +19,17 @@ def _lang(rec: Record) -> Literal["ru", "kk", "mixed"]:
     return "kk" if p == "kk" else "mixed" if p == "mixed" else "ru"
 
 
+def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[int]:
+    """Session index per message: a new session starts after a gap > max_gap_s (same rule that cuts the
+    context window), so examples of different sessions never share a context record."""
+    out, n = [], 0
+    for i, r in enumerate(recs):
+        if i and _t(r) - _t(recs[i - 1]) > max_gap_s:
+            n += 1
+        out.append(n)
+    return out
+
+
 def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float = 6 * 3600) -> list[Example]:
     chats: dict[str, list[Record]] = {}
     for r in records:
@@ -27,6 +38,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
     out: list[Example] = []
     for chat_id, recs in sorted(chats.items()):
         recs = sorted(recs, key=_t)
+        session = _sessions(recs, max_gap_s)
         for i, target in enumerate(recs):
             if target.author.role != "user" or target.meta.get("is_forwarded"):
                 continue
@@ -43,7 +55,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             msgs = tuple(Msg("user", c.text, False) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
-                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}"
+                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:s{session[i]}"
                 )
             )
     return out
