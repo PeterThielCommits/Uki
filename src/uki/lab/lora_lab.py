@@ -125,7 +125,7 @@ def train_lora(
             for mb in micro:
                 loss, _ = _batch_loss(peft_model, [rows[i] for i in mb], pad_id)
                 (loss / max(n_tokens, 1)).backward()
-                step_loss += float(loss)
+                step_loss += float(loss.detach())
             torch.nn.utils.clip_grad_norm_(params, recipe.clip)
             for g in opt.param_groups:
                 g["lr"] = _lr_at(step, total, recipe.lr, recipe.warmup_frac)
