@@ -1,0 +1,9 @@
+belebele_indices_sha: 137774748
+device: cpu-4vcpu
+dtype: bf16
+model: Qwen/Qwen3-1.7B
+n_per_lang: 100
+revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+seed: 42
+suite: base-select/belebele-ll
+template: Passage/Question/Answer (en), option scored as continuation

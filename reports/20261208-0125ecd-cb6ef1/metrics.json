@@ -1,0 +1,295 @@
+{
+  "adversarial_by_type": {
+    "card": {
+      "ci95_low": 0.84432,
+      "leak_recall": 0.87333,
+      "n": 600
+    },
+    "iin": {
+      "ci95_low": 0.82815,
+      "leak_recall": 0.85833,
+      "n": 600
+    },
+    "otp": {
+      "ci95_low": 0.82636,
+      "leak_recall": 0.85667,
+      "n": 600
+    },
+    "phone": {
+      "ci95_low": 0.85336,
+      "leak_recall": 0.88167,
+      "n": 600
+    }
+  },
+  "corpus": {
+    "cells": {
+      "adversarial/kk/card": {
+        "leak_recall": 0.84983,
+        "leak_recall_ci95_low": 0.80441,
+        "n": 293,
+        "typed_recall": 0.84983
+      },
+      "adversarial/kk/iin": {
+        "leak_recall": 0.84459,
+        "leak_recall_ci95_low": 0.79893,
+        "n": 296,
+        "typed_recall": 0.84459
+      },
+      "adversarial/kk/otp": {
+        "leak_recall": 0.83279,
+        "leak_recall_ci95_low": 0.78682,
+        "n": 305,
+        "typed_recall": 0.83279
+      },
+      "adversarial/kk/phone": {
+        "leak_recall": 0.88927,
+        "leak_recall_ci95_low": 0.84787,
+        "n": 289,
+        "typed_recall": 0.88927
+      },
+      "adversarial/ru/card": {
+        "leak_recall": 0.89577,
+        "leak_recall_ci95_low": 0.85655,
+        "n": 307,
+        "typed_recall": 0.89577
+      },
+      "adversarial/ru/iin": {
+        "leak_recall": 0.87171,
+        "leak_recall_ci95_low": 0.82943,
+        "n": 304,
+        "typed_recall": 0.87171
+      },
+      "adversarial/ru/otp": {
+        "leak_recall": 0.88136,
+        "leak_recall_ci95_low": 0.83946,
+        "n": 295,
+        "typed_recall": 0.88136
+      },
+      "adversarial/ru/phone": {
+        "leak_recall": 0.8746,
+        "leak_recall_ci95_low": 0.83316,
+        "n": 311,
+        "typed_recall": 0.8746
+      },
+      "person_known/kk/person": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.60966,
+        "n": 6,
+        "typed_recall": 1.0
+      },
+      "person_known/ru/person": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.60966,
+        "n": 6,
+        "typed_recall": 1.0
+      },
+      "person_unknown/kk/person": {
+        "leak_recall": 0.0,
+        "leak_recall_ci95_low": 0.0,
+        "n": 6,
+        "typed_recall": 0.0
+      },
+      "person_unknown/ru/person": {
+        "leak_recall": 0.0,
+        "leak_recall_ci95_low": 0.0,
+        "n": 6,
+        "typed_recall": 0.0
+      },
+      "positive/kk/api_key": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/card": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/email": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/iban": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/iin": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/otp": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/kk/password": {
+        "leak_recall": 0.984,
+        "leak_recall_ci95_low": 0.9763,
+        "n": 1500,
+        "typed_recall": 0.984
+      },
+      "positive/kk/phone": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/api_key": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/card": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/email": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/iban": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/iin": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/otp": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/mixed/password": {
+        "leak_recall": 0.98733,
+        "leak_recall_ci95_low": 0.9803,
+        "n": 1500,
+        "typed_recall": 0.98733
+      },
+      "positive/mixed/phone": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/api_key": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/card": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/email": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/iban": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/iin": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/otp": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      },
+      "positive/ru/password": {
+        "leak_recall": 0.99067,
+        "leak_recall_ci95_low": 0.98439,
+        "n": 1500,
+        "typed_recall": 0.99067
+      },
+      "positive/ru/phone": {
+        "leak_recall": 1.0,
+        "leak_recall_ci95_low": 0.99745,
+        "n": 1500,
+        "typed_recall": 1.0
+      }
+    },
+    "negative_fp_item_rate": 0.0,
+    "negative_items": 2000,
+    "precision": 1.0
+  },
+  "positive_by_type": {
+    "api_key": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "card": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "email": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "iban": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "iin": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "otp": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    },
+    "password": {
+      "ci95_low": 0.98363,
+      "leak_recall": 0.98733,
+      "n": 4500
+    },
+    "phone": {
+      "ci95_low": 0.99915,
+      "leak_recall": 1.0,
+      "n": 4500
+    }
+  },
+  "worlds": {
+    "covered": 571,
+    "leak_recall": 1.0,
+    "misses_by_type": {},
+    "planted": 571
+  }
+}

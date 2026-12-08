@@ -1,0 +1,247 @@
+{
+  "gemma4": {
+    "kk-Cyrl": {
+      "bytes_per_token": 4.5389,
+      "tokens": 96489,
+      "tokens_per_word": 3.1406,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.715,
+      "tokens": 98018,
+      "tokens_per_word": 3.1904,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.8578,
+      "tokens": 84950,
+      "tokens_per_word": 2.765,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 5.5647,
+      "tokens": 161916,
+      "tokens_per_word": 2.4597,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 7.0621,
+      "tokens": 65499,
+      "tokens_per_word": 1.8658,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 262144
+    }
+  },
+  "granite4": {
+    "kk-Cyrl": {
+      "bytes_per_token": 2.4384,
+      "tokens": 179611,
+      "tokens_per_word": 5.8461,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.4352,
+      "tokens": 109279,
+      "tokens_per_word": 3.5569,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.6094,
+      "tokens": 93035,
+      "tokens_per_word": 3.0282,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 3.0242,
+      "tokens": 297935,
+      "tokens_per_word": 4.526,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 3.9099,
+      "tokens": 118304,
+      "tokens_per_word": 3.37,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 100352
+    }
+  },
+  "ministral3": {
+    "kk-Cyrl": {
+      "bytes_per_token": 4.3953,
+      "tokens": 99642,
+      "tokens_per_word": 3.2432,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.6147,
+      "tokens": 101779,
+      "tokens_per_word": 3.3128,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.7273,
+      "tokens": 89015,
+      "tokens_per_word": 2.8973,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 5.1987,
+      "tokens": 173313,
+      "tokens_per_word": 2.6328,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 6.2698,
+      "tokens": 73776,
+      "tokens_per_word": 2.1016,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 131072
+    }
+  },
+  "phi4": {
+    "kk-Cyrl": {
+      "bytes_per_token": 5.8993,
+      "tokens": 74239,
+      "tokens_per_word": 2.4164,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.7894,
+      "tokens": 95405,
+      "tokens_per_word": 3.1053,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.9315,
+      "tokens": 82814,
+      "tokens_per_word": 2.6955,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 6.3719,
+      "tokens": 141404,
+      "tokens_per_word": 2.1481,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 6.8795,
+      "tokens": 67237,
+      "tokens_per_word": 1.9153,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 200029
+    }
+  },
+  "qwen3": {
+    "kk-Cyrl": {
+      "bytes_per_token": 3.0106,
+      "tokens": 145472,
+      "tokens_per_word": 4.735,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.5144,
+      "tokens": 105839,
+      "tokens_per_word": 3.4449,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.5957,
+      "tokens": 93526,
+      "tokens_per_word": 3.0442,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 3.9094,
+      "tokens": 230473,
+      "tokens_per_word": 3.5011,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 5.435,
+      "tokens": 85107,
+      "tokens_per_word": 2.4244,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 151669
+    }
+  },
+  "qwen3.5": {
+    "kk-Cyrl": {
+      "bytes_per_token": 4.1484,
+      "tokens": 105573,
+      "tokens_per_word": 3.4363,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.6401,
+      "tokens": 100798,
+      "tokens_per_word": 3.2809,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.7478,
+      "tokens": 88351,
+      "tokens_per_word": 2.8757,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 5.263,
+      "tokens": 171197,
+      "tokens_per_word": 2.6007,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 7.0278,
+      "tokens": 65819,
+      "tokens_per_word": 1.8749,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 248077
+    }
+  },
+  "smollm3": {
+    "kk-Cyrl": {
+      "bytes_per_token": 2.9971,
+      "tokens": 146126,
+      "tokens_per_word": 4.7562,
+      "words": 30723
+    },
+    "kk-Latn2021": {
+      "bytes_per_token": 2.5723,
+      "tokens": 103456,
+      "tokens_per_word": 3.3674,
+      "words": 30723
+    },
+    "kk-translit": {
+      "bytes_per_token": 2.6728,
+      "tokens": 90829,
+      "tokens_per_word": 2.9564,
+      "words": 30723
+    },
+    "mixed": {
+      "bytes_per_token": 4.0322,
+      "tokens": 223451,
+      "tokens_per_word": 3.3945,
+      "words": 65828
+    },
+    "ru": {
+      "bytes_per_token": 5.9775,
+      "tokens": 77384,
+      "tokens_per_word": 2.2044,
+      "words": 35105
+    },
+    "vocab_size": {
+      "n": 128256
+    }
+  }
+}
