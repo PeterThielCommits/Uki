@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uki.local/schemas/record.v1.json",
+  "title": "Record", "type": "object", "additionalProperties": false,
+  "required": ["id", "schema_version", "source", "author", "ts", "lang", "text"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^rec_[0-9a-f]{16}$"},
+    "schema_version": {"const": 1},
+    "source": {"type": "object", "additionalProperties": false, "required": ["type", "uri_hash"], "properties": {
+      "type": {"enum": ["telegram", "note", "pdf", "docx", "txt", "md", "voice"]},
+      "uri_hash": {"type": "string"},
+      "loc": {"type": "object"}}},
+    "author": {"type": "object", "additionalProperties": false, "required": ["role"], "properties": {
+      "role": {"enum": ["user", "other", "unknown"]},
+      "id_hash": {"type": "string"}}},
+    "ts": {"type": "string"},
+    "lang": {"type": "object", "additionalProperties": false, "required": ["primary", "script"], "properties": {
+      "primary": {"enum": ["ru", "kk", "mixed", "other"]},
+      "script": {"enum": ["cyrl", "latn", "mixed", "translit"]},
+      "mixed_ratio": {"type": "number", "minimum": 0, "maximum": 1}}},
+    "text": {"type": "string", "maxLength": 200000},
+    "structure": {"type": "array", "items": {"type": "object", "required": ["kind", "start", "end"], "properties": {
+      "kind": {"enum": ["heading", "paragraph", "list_item", "table", "formula", "code", "quote"]},
+      "level": {"type": "integer"}, "start": {"type": "integer"}, "end": {"type": "integer"}}}},
+    "meta": {"type": "object", "additionalProperties": false, "properties": {
+      "asr_confidence": {"type": "number"}, "ocr_confidence": {"type": "number"},
+      "is_forwarded": {"type": "boolean"}, "reply_to": {"type": "string"}}}
+  }
+}
