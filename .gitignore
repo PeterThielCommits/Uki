@@ -4,3 +4,15 @@ __pycache__/
 .venv/
 node_modules/
 .DS_Store
+# Uki: user/volunteer data and run artifacts never go to git (section 4.2)
+data/private/
+*.private.*
+reports/**/ckpt*/
+reports/**/*.bin
+reports/**/adapter*/
+.cache/
+*.safetensors
+*.gguf
+.coverage
+htmlcov/
+.hypothesis/

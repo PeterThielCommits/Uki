@@ -1,0 +1,28 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv .venv -p 3.13 && uv pip install --python .venv/bin/python -e ".[docs,dev]"
+      - run: make lint types test privacy license-audit
+  network-deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv .venv -p 3.13 && uv pip install --python .venv/bin/python -e ".[docs,dev]"
+      # I-1/I-3: the core pipeline runs with no network namespace
+      - run: sudo unshare -n -- .venv/bin/python -m pytest tests -q -m 'not slow' -p no:cacheprovider
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: gitleaks/gitleaks-action@v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}

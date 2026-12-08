@@ -1,0 +1,11 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks: [{id: gitleaks}]
+  - repo: local
+    hooks:
+      - id: block-user-data
+        name: block user/volunteer data
+        entry: "user data must never be committed (data/private, *.private.*)"
+        language: fail
+        files: '^(data/private/|.*\.private\.)'
