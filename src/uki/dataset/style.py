@@ -11,7 +11,8 @@ from uki.dataset.types import Example, Msg
 
 
 def _t(rec: Record) -> float:
-    return dt.datetime.fromisoformat(rec.ts.replace("Z", "+00:00")).timestamp()
+    t = dt.datetime.fromisoformat(rec.ts.replace("Z", "+00:00"))
+    return (t if t.tzinfo else t.replace(tzinfo=dt.UTC)).timestamp()  # naive stamps are UTC, not local time
 
 
 def _lang(rec: Record) -> Literal["ru", "kk", "mixed"]:

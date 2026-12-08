@@ -39,11 +39,22 @@ class LoraRecipe:
     targets: tuple[str, ...] = DEFAULT_TARGETS
     max_steps: int | None = None  # optimizer steps cap (token-budget experiments)
 
+    def __post_init__(self) -> None:
+        positive = {"rank": self.rank, "alpha": self.alpha, "micro_batch": self.micro_batch,
+                    "grad_accum": self.grad_accum, "epochs": self.epochs, "max_len": self.max_len}  # fmt: skip
+        bad = [k for k, v in positive.items() if v <= 0]
+        if self.max_steps is not None and self.max_steps <= 0:
+            bad.append("max_steps")
+        if not 0 <= self.warmup_frac < 1:
+            bad.append("warmup_frac")
+        if bad:
+            raise ValueError(f"invalid LoraRecipe fields: {sorted(bad)}")
 
-@dataclass
+
+@dataclass(frozen=True)
 class TrainResult:
     model: Any
-    losses: list[float]
+    losses: tuple[float, ...]
     steps: int
     tokens_trained: int
 
@@ -101,9 +112,11 @@ def train_lora(
         p.data = p.data.float()  # fp32 LoRA master weights (8.3)
     opt = torch.optim.AdamW(params, lr=recipe.lr, betas=(0.9, 0.999), weight_decay=0.0)
     rows = _rows(examples, encode, tpl, recipe.max_len)
+    if not rows:
+        raise ValueError("no trainable examples after encoding")
     rng = random.Random(recipe.seed)  # noqa: S311 - data shuffling, not crypto
     per_step = recipe.micro_batch * recipe.grad_accum
-    steps_per_epoch = max(1, len(rows) // per_step)
+    steps_per_epoch = math.ceil(len(rows) / per_step)  # the short last chunk is trained too
     total = (
         steps_per_epoch * recipe.epochs
         if recipe.max_steps is None
@@ -135,7 +148,7 @@ def train_lora(
             tokens += n_tokens
             step += 1
     peft_model.eval()
-    return TrainResult(peft_model, losses, step, tokens)
+    return TrainResult(peft_model, tuple(losses), step, tokens)
 
 
 @torch.inference_mode()
@@ -156,7 +169,9 @@ def evaluate_nll(
         loss, n = _batch_loss(model, rows[i : i + batch], pad_id)
         total += float(loss)
         n_tok += n
-    return total / max(n_tok, 1)
+    if n_tok == 0:
+        raise ValueError("no scorable examples: nothing to measure NLL on")
+    return total / n_tok
 
 
 def set_adapter_scale(model: Any, scale: float) -> None:

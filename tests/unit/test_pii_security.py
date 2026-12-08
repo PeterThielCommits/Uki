@@ -2,6 +2,7 @@
 
 import pytest
 
+from uki.pii.detect import detect_spans
 from uki.pii.scrub import ScrubContext, scrub
 
 CTX = ScrubContext("user", salt=b"test-salt")
@@ -103,3 +104,9 @@ def test_no_false_positive_on_plain_numbers_regression() -> None:
 def test_filler_word_never_eats_password_prefix(pw: str) -> None:
     out = scrub(f"құпия сөз: {pw}", CTX).text
     assert pw[:4] not in out and pw[-4:] not in out
+
+
+@pytest.mark.parametrize("iban", ["KZ26 616G 8Z3X 4O00 16O8", "KZ71 742R EZQD 92I3 0256", "KZ26616G8Z3X4O0016O8"])
+def test_iban_with_lookalike_letters_is_still_detected(iban: str) -> None:
+    """Found by hypothesis: the homoglyph fold rewrote O/I inside a spaced IBAN and broke mod-97."""
+    assert "iban" in [s.type for s in detect_spans(f"счёт {iban}.")]

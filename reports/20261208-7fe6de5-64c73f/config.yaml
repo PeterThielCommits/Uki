@@ -1,0 +1,9 @@
+belebele_indices_sha: 137774748
+device: cpu-4vcpu
+dtype: bf16
+model: microsoft/Phi-4-mini-instruct
+n_per_lang: 100
+revision: cfbefacb99257ffa30c83adab238a50856ac3083
+seed: 42
+suite: base-select/belebele-ll
+template: Passage/Question/Answer (en), option scored as continuation

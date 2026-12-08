@@ -91,3 +91,56 @@ def test_save_adapter_writes_header(tmp_path) -> None:
         meta = f.metadata()
         assert meta["base_model_id"] == "tiny" and meta["format_version"] == "1"
         assert any("lora_A" in k for k in f.keys())  # noqa: SIM118
+
+
+def test_train_refuses_empty_dataset() -> None:
+    with pytest.raises(ValueError, match="no trainable examples"):
+        train_lora(tiny_model(), [], encode, ChatTemplate(), RECIPE, pad_id=0)
+
+
+def test_partial_last_batch_is_trained_not_dropped() -> None:
+    """Review H3: 15 rows with 8 per step must give 2 steps and see every row."""
+    recipe = LoraRecipe(rank=8, alpha=16, lr=1e-3, epochs=1, micro_batch=1, grad_accum=8, max_len=64, seed=1,
+                        targets=("q_proj", "v_proj"))  # fmt: skip
+    res = train_lora(tiny_model(), examples(15), encode, ChatTemplate(), recipe, pad_id=0)
+    assert res.steps == 2
+    per_example = len(encode("ну привет)) 🙂")) + len("<|im_end|>")
+    assert res.tokens_trained >= 15 * (per_example - 1)
+
+
+def test_evaluate_nll_on_nothing_is_an_error_not_a_perfect_score() -> None:
+    with pytest.raises(ValueError, match="no scorable"):
+        evaluate_nll(tiny_model(), [], encode, ChatTemplate(), max_len=64)
+
+
+@pytest.mark.parametrize(
+    "kw", [{"micro_batch": 0}, {"grad_accum": 0}, {"epochs": 0}, {"max_steps": 0}, {"warmup_frac": 1.0}, {"rank": 0}]
+)
+def test_lora_recipe_validates_its_fields(kw) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        LoraRecipe(**kw)
+
+
+def test_train_result_is_immutable() -> None:
+    res = train_lora(tiny_model(), examples(8), encode, ChatTemplate(), RECIPE, pad_id=0)
+    assert isinstance(res.losses, tuple)
+    with pytest.raises(AttributeError):
+        res.steps = 0  # type: ignore[misc]
+
+
+def test_exposure_detects_a_memorised_canary_and_not_an_unseen_one() -> None:
+    from uki.lab.canary import canary_exposure
+
+    secret, unseen = "X7Q2M9", "K4B8Z1"
+    seen_ex = [
+        Example("style", "ru", (Msg("user", "скинь", False), Msg("assistant", f"код {secret}", True)), (f"s{i}",))
+        for i in range(16)
+    ]
+    ctx = f"{ChatTemplate().header('user')}скинь{ChatTemplate().end}\n{ChatTemplate().header('assistant')}код "
+    model = tiny_model()
+    items = [(ctx, secret), (ctx, unseen)]
+    base = canary_exposure(model, encode, items, n_decoys=40)
+    res = train_lora(model, seen_ex, encode, ChatTemplate(), RECIPE, pad_id=0)
+    tuned = canary_exposure(res.model, encode, items, n_decoys=40)
+    assert tuned[0].rank == 1 and tuned[0].exposure_bits > base[0].exposure_bits + 2
+    assert tuned[1].rank > 1  # a secret the model never saw is not singled out
