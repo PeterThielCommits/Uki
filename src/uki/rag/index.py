@@ -14,12 +14,51 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from uki.core.types import Record
 from uki.lang.translit import latn_to_cyrl
 from uki.pii.detect import SECRET_TYPES, detect_spans
-from uki.rag.chunk import Chunk
+from uki.rag.chunk import Chunk, chunk_record
 
 _TERM = re.compile(r"\w+")
-_MAX_TERMS = 32
+_STOP = frozenset(
+    [
+        "на",
+        "по",
+        "за",
+        "не",
+        "из",
+        "от",
+        "до",
+        "же",
+        "бы",
+        "ли",
+        "да",
+        "ну",
+        "то",
+        "во",
+        "со",
+        "ко",
+        "об",
+        "что",
+        "как",
+        "это",
+        "мен",
+        "пен",
+        "бен",
+        "да",
+        "де",
+        "та",
+        "те",
+        "ма",
+        "ме",
+        "ба",
+        "бе",
+        "және",
+        "бұл",
+        "осы",
+    ]
+)
+_MAX_TERMS, _MAX_QUERY_CHARS, _MAX_TERM_CHARS, _MIN_TERM_CHARS = 32, 1024, 64, 2
 _SCHEMA = (
     "CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5("
     "chunk_id UNINDEXED, record_id UNINDEXED, start UNINDEXED, end UNINDEXED, lang UNINDEXED, text UNINDEXED, folded,"
@@ -68,7 +107,12 @@ class QueryConfig:
 def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # noqa: B008 - frozen, immutable
     """FTS5 MATCH expression of quoted stem prefixes joined by OR; None if the query has no terms."""
     terms: list[str] = []
-    for raw in _TERM.findall(query.lower())[:_MAX_TERMS]:
+    raws = [
+        t[:_MAX_TERM_CHARS]
+        for t in _TERM.findall(query[:_MAX_QUERY_CHARS].lower())
+        if len(t) >= _MIN_TERM_CHARS and t not in _STOP
+    ]
+    for raw in raws[:_MAX_TERMS]:
         variants = {raw}
         if cfg.translit and (raw.isascii() or any(c in "äğñöūüşı" for c in raw)):
             variants.add(latn_to_cyrl(raw)[0])
@@ -82,18 +126,35 @@ class RagIndex:
 
     def __init__(self, path: str = ":memory:") -> None:
         self._db = sqlite3.connect(path)
-        self._db.execute(_SCHEMA)
+        self._db.execute("PRAGMA secure_delete = ON")  # deleted pages are zeroed (right to be forgotten)
+        with self._db:
+            self._db.execute(_SCHEMA)
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS chunk_ids (chunk_id TEXT PRIMARY KEY, record_id TEXT NOT NULL)"
+            )
+            self._db.execute("CREATE INDEX IF NOT EXISTS chunk_ids_rec ON chunk_ids(record_id)")
+            self._db.execute("INSERT INTO chunks(chunks, rank) VALUES ('secure-delete', 1)")
 
-    def add(self, chunks: Sequence[Chunk]) -> AddReport:
+    def add_record(self, record: Record, max_tokens: int = 300, overlap: float = 0.15) -> AddReport:
+        """Index one (already scrubbed) record. Secrets are located on the *whole* text first, so a secret
+        split by a chunk boundary still removes every chunk that touches it."""
+        secrets = [s for s in detect_spans(record.text) if s.type in SECRET_TYPES]
+        chunks = chunk_record(record, max_tokens=max_tokens, overlap=overlap)
+        keep = [c for c in chunks if not any(s.start < c.end and c.start < s.end for s in secrets)]
+        report = self._add_chunks(keep)
+        return AddReport(report.added, report.skipped_secret + len(chunks) - len(keep), report.duplicates)
+
+    def _add_chunks(self, chunks: Sequence[Chunk]) -> AddReport:
         added = secret = dup = 0
         with self._db:
             for c in chunks:
                 if any(s.type in SECRET_TYPES for s in detect_spans(c.text)):
                     secret += 1
                     continue
-                if self._db.execute("SELECT 1 FROM chunks WHERE chunk_id = ?", (c.id,)).fetchone():
+                if self._db.execute("SELECT 1 FROM chunk_ids WHERE chunk_id = ?", (c.id,)).fetchone():
                     dup += 1
                     continue
+                self._db.execute("INSERT INTO chunk_ids VALUES (?, ?)", (c.id, c.record_id))
                 self._db.execute(
                     "INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (c.id, c.record_id, c.start, c.end, c.lang, c.text, kk_fold(c.text)),
@@ -103,7 +164,9 @@ class RagIndex:
 
     def delete_record(self, record_id: str) -> int:
         with self._db:
-            return self._db.execute("DELETE FROM chunks WHERE record_id = ?", (record_id,)).rowcount
+            self._db.execute("DELETE FROM chunk_ids WHERE record_id = ?", (record_id,))
+            n = self._db.execute("DELETE FROM chunks WHERE record_id = ?", (record_id,)).rowcount
+        return int(n)
 
     def count(self) -> int:
         return int(self._db.execute("SELECT count(*) FROM chunks").fetchone()[0])

@@ -46,7 +46,8 @@ def test_chunking_never_raises_and_covers_text(text: str) -> None:
 def test_search_finds_definition_ru_and_kk_inflected() -> None:
     idx = RagIndex()
     r1, r2 = _rec(DOC_RU, "ru.md"), _rec(DOC_KK, "kk.md")
-    idx.add(chunk_record(r1, max_tokens=12) + chunk_record(r2, max_tokens=12))
+    idx.add_record(r1, max_tokens=12)
+    idx.add_record(r2, max_tokens=12)
     assert idx.search("что такое инфляции", k=1)[0].record_id == r1.id  # inflected form
     assert idx.search("жүздердің тарихы", k=1)[0].record_id == r2.id  # KZ agglutinative suffix
 
@@ -57,7 +58,8 @@ def test_kk_latin_and_russian_keyboard_spellings(q: str) -> None:
     """2021 Latin, informal translit and Cyrillic typed without Kazakh letters (S-13, S-14)."""
     idx = RagIndex()
     r1, r2 = _rec(DOC_RU, "ru.md"), _rec(DOC_KK, "kk.md")
-    idx.add(chunk_record(r1, max_tokens=12) + chunk_record(r2, max_tokens=12))
+    idx.add_record(r1, max_tokens=12)
+    idx.add_record(r2, max_tokens=12)
     hits = idx.search(q, k=1)
     assert hits and hits[0].record_id == r2.id
 
@@ -65,7 +67,7 @@ def test_kk_latin_and_russian_keyboard_spellings(q: str) -> None:
 def test_hit_carries_citation() -> None:
     idx = RagIndex()
     rec = _rec(DOC_RU)
-    idx.add(chunk_record(rec))
+    idx.add_record(rec)
     hit = idx.search("спрос", k=1)[0]
     assert rec.text[hit.start : hit.end] == hit.text and hit.score > 0
 
@@ -73,7 +75,7 @@ def test_hit_carries_citation() -> None:
 @pytest.mark.parametrize("q", ['"; DROP TABLE chunks; --', "спрос OR NOT *", "NEAR(a b)", "'", "", "   ", "***"])
 def test_hostile_queries_are_safe(q: str) -> None:
     idx = RagIndex()
-    idx.add(chunk_record(_rec(DOC_RU)))
+    idx.add_record(_rec(DOC_RU))
     idx.search(q, k=3)  # must not raise
     assert idx.search("спрос", k=1)  # table still intact
 
@@ -81,7 +83,7 @@ def test_hostile_queries_are_safe(q: str) -> None:
 def test_secrets_never_indexed() -> None:
     idx = RagIndex()
     rec = _rec("Мой пароль: Zx9!secretQ и карта 4111 1111 1111 1111\n\nОбычный абзац про погоду.")
-    report = idx.add(chunk_record(rec, max_tokens=8))
+    report = idx.add_record(rec, max_tokens=8)
     assert report.skipped_secret >= 1
     assert not idx.search("Zx9 secretQ", k=5)
     assert not idx.search("4111", k=5)
@@ -91,8 +93,8 @@ def test_add_is_idempotent_and_delete_by_source_forgets() -> None:
     idx = RagIndex()
     rec = _rec(DOC_RU)
     chunks = chunk_record(rec)
-    first = idx.add(chunks)
-    second = idx.add(chunks)
+    first = idx.add_record(rec)
+    second = idx.add_record(rec)
     assert first.added == len(chunks) and second.added == 0
     assert idx.delete_record(rec.id) == len(chunks)
     assert idx.search("спрос", k=5) == ()
@@ -102,3 +104,58 @@ def test_add_is_idempotent_and_delete_by_source_forgets() -> None:
 def test_search_k_validated() -> None:
     with pytest.raises(ValueError):
         RagIndex().search("x", k=0)
+
+
+# --- security review of c18828f -------------------------------------------------------------
+
+
+def test_secret_split_across_chunk_boundary_is_not_indexed() -> None:
+    """HIGH: the half without the keyword ('hunter2xyz w254 ...') passed a per-chunk check."""
+    words = " ".join(f"w{i}" for i in range(253))
+    rec = _rec(f"{words} пароль: hunter2xyz " + " ".join(f"v{i}" for i in range(300)))
+    idx = RagIndex()
+    idx.add_record(rec)
+    assert not idx.search("hunter2xyz", k=5)
+
+
+@pytest.mark.parametrize("max_tokens", [1, 2, 3, 5])
+def test_grouped_iin_never_rebuildable_from_stored_chunks(max_tokens: int) -> None:
+    import random
+
+    from uki.synth.numbers import make_iin
+
+    iin = make_iin(random.Random(3))
+    grouped = f"{iin[:4]} {iin[4:8]} {iin[8:]}"
+    idx = RagIndex()
+    idx.add_record(_rec(f"мой ИИН {grouped} спасибо, обычный текст дальше"), max_tokens=max_tokens)
+    stored = " ".join(h.text for h in idx.search("ИИН спасибо обычный текст дальше", k=100))
+    assert not any(g in stored for g in (iin[:4], iin[4:8], iin[8:]))
+
+
+def test_deleted_text_not_left_in_file(tmp_path) -> None:
+    path = tmp_path / "rag.sqlite"
+    idx = RagIndex(str(path))
+    rec = _rec("Уникальнаястрока Ксилофонище про заметку")
+    idx.add_record(rec)
+    idx.delete_record(rec.id)
+    idx.close()
+    raw = path.read_bytes()
+    assert "Ксилофонище".encode() not in raw and "ксилофонище".encode() not in raw
+
+
+def test_insert_scales_linearly() -> None:
+    import time
+
+    idx = RagIndex()
+    rec = _rec("\n".join(f"строка номер {i} про разное" for i in range(4000)))
+    t0 = time.perf_counter()
+    idx.add_record(rec, max_tokens=5, overlap=0.0)
+    assert time.perf_counter() - t0 < 3.0  # was ~1.5 s for 4k chunks and quadratic
+
+
+def test_query_caps_and_short_terms() -> None:
+    from uki.rag.index import build_match
+
+    assert build_match("и в на") is None  # one-letter terms match everything
+    m = build_match("а" * 5_000_000)
+    assert m is not None and len(m) < 200

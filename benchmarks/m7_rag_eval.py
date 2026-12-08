@@ -19,7 +19,6 @@ from uki.lab.data import belebele
 from uki.lab.runio import write_run
 from uki.lab.stats_basic import wilson
 from uki.lang.translit import cyrl_to_latn
-from uki.rag.chunk import chunk_record
 from uki.rag.index import QueryConfig, RagIndex, kk_fold
 from uki.synth.personas import make_personas
 from uki.synth.world import build_world
@@ -97,7 +96,8 @@ def _run(recs, queries, max_tokens: int):
         path = os.path.join(tmp, "rag.sqlite")
         idx = RagIndex(path)
         t0 = time.perf_counter()
-        rep = idx.add([c for r in recs for c in chunk_record(r, max_tokens=max_tokens)])
+        reps = [idx.add_record(r, max_tokens=max_tokens) for r in recs]
+        rep = type(reps[0])(sum(x.added for x in reps), sum(x.skipped_secret for x in reps), sum(x.duplicates for x in reps))
         build_s = time.perf_counter() - t0
         results = {name: _score(idx, queries, cfg) for name, cfg in ABLATIONS.items()}
         idx.close()
