@@ -54,6 +54,9 @@ def docx_bytes() -> bytes:
 
 @pytest.fixture
 def pdf_bytes() -> bytes:
+    if not Path(FONT).exists():
+        pytest.skip("DejaVuSans font not installed")
+    pytest.importorskip("reportlab")
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
