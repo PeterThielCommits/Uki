@@ -1,0 +1,8 @@
+draws: 20000
+seed: 42
+suite: base-select/score
+weights:
+  kz: 0.25
+  license: 0.15
+  mem: 0.15
+  ru: 0.15
