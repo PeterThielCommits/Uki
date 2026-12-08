@@ -19,9 +19,14 @@ SECRET_TYPES = frozenset({"password", "card", "cvv", "otp", "api_key", "iin", "i
 CONTACT_TYPES = frozenset({"phone", "email", "address"})
 
 _DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,40}}")
-_EDGE_HOMO = re.compile(
-    rf"\d(?:{SEP}{{0,3}}\d){{10,17}}{SEP}{{0,3}}[OoОоlI|]|[OoОоlI|]{SEP}{{0,3}}\d(?:{SEP}{{0,3}}\d){{10,17}}"
+_HG = "[OoОоlI|]"  # letter look-alikes of 0/1 (fold.py digitizes them only *inside* a number)
+_EDGE_EXT = re.compile(
+    rf"(?<![^\W\d_])(?P<lead>(?:{_HG}{SEP}{{0,3}}){{0,3}})"
+    rf"(?P<core>\d(?:{SEP}{{0,3}}(?:\d|{_HG}(?={SEP}{{0,3}}\d))){{2,40}})"
+    rf"(?P<tail>(?:{SEP}{{0,3}}{_HG}(?!(?!{_HG})[^\W\d_])){{0,3}})"
 )
+_WORD_AHEAD = re.compile(r"\s{0,2}[^\W\d_]")
+_EDGE_TYPES = frozenset({"card", "iin", "phone", "otp"})
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){1,8}")
 _IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])")
 _KEYS = re.compile(
@@ -92,12 +97,29 @@ def _number_spans(view: FoldedView) -> Iterable[Span]:
             s, e, t = hit
             a, b = view.to_original(pos[s], pos[e - 1] + 1)
             yield Span(a, b, t, "window")
-    for m in _EDGE_HOMO.finditer(text):  # a look-alike letter that is really the first/last digit
-        run = m.group(0)
-        mapped = "".join("0" if c in "OoОо" else "1" if c in "lI|" else c for c in run)
-        digits = re.sub(r"\D", "", mapped)
-        if (kind := _classify_digits(digits, mapped, "")) in ("card", "iin"):
-            a, b = view.to_original(m.start(), m.end())
+    yield from _edge_spans(view)
+
+
+def _edge_spans(view: FoldedView) -> Iterable[Span]:
+    """Look-alike letters that are really the first/last digits (`О4-62-75`, `774I 37О9 99l`).
+
+    A trailing look-alike is kept only when no word follows it (`1234 о встрече` keeps the preposition).
+    """
+    text = view.folded
+    for m in _EDGE_EXT.finditer(text):
+        tail = m.group("tail")
+        glued = bool(tail) and not re.match(SEP, tail)
+        end = m.end() if tail and (glued or not _WORD_AHEAD.match(text, m.end())) else m.end("core")
+        start = m.start()
+        if start == m.start("core") and end == m.end("core"):
+            continue  # no look-alike at the edges: the plain number pass already handled it
+        run = text[start:end]
+        if sum(c.isdigit() for c in run) < 0.6 * sum(not re.match(SEP, c) for c in run):
+            continue  # mostly letters: a word, not a disguised number
+        digits = "".join("0" if c in "OoОо" else "1" if c in "lI|" else c for c in run if not re.match(SEP, c))
+        kind = _classify_digits(digits, run, text[max(0, start - 40) : start])
+        if kind in _EDGE_TYPES:
+            a, b = view.to_original(start, end)
             yield Span(a, b, kind, "edge_homoglyph")
 
 
