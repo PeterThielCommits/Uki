@@ -91,3 +91,42 @@ def test_no_edge_extension_without_context_for_short_numbers() -> None:
 def test_glued_tail_and_inner_lookalikes_after_leading_one(text: str, secret: str, ptype: str) -> None:
     """A look-alike glued to a digit is part of the number even if a word follows; inner ones fold too."""
     _covered(text, secret, ptype)
+
+
+@pytest.mark.parametrize(
+    ("text", "secret", "ptype"),
+    [
+        ("Еске саламын: жсн: O10  4II  57o  852", "O10  4II  57o  852", "iin"),
+        ("Ал код 7О O4 l4, жоғалтпа", "7О O4 l4", "otp"),
+    ],
+)
+def test_double_inner_lookalikes_and_half_lookalike_codes(text: str, secret: str, ptype: str) -> None:
+    """Out-of-sample misses of run 20261208-69514d5-2d62c6 (seed 1234)."""
+    _covered(text, secret, ptype)
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("ИИН 90010110040 О и всё", "90010110040 О"),  # security review HIGH: whole IIN leaked
+        ("тел 870123456 7 О и далее", "870123456 7 О"),  # HIGH: whole phone leaked
+        ("код ОООО1234", "ОООО1234"),
+        ("код 1234ОООО", "1234ОООО"),
+        ("код 1234З", "1234З"),
+    ],
+)
+def test_review_leaks_closed(text: str, secret: str) -> None:
+    spans = detect_spans(text)
+    start = text.index(secret)
+    assert any(s.start <= start and s.end >= start + len(secret) for s in spans), (
+        text,
+        [(s.type, text[s.start : s.end]) for s in spans],
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [("Пришло смс о 5000 тг", "о 5000"), ("Код о 2024 годе", "о 2024"), ("смс о 300 тенге списании", "о 300")],
+)
+def test_review_leading_preposition_not_swallowed(text: str, kept: str) -> None:
+    assert kept.split()[0] + " " in scrub(text, CTX).text
