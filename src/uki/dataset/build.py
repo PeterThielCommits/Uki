@@ -64,12 +64,9 @@ def _scrub_example(
     return Example(e.kind, e.lang, tuple(new), e.source_ref, e.quality, e.conversation), results
 
 
-def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # noqa: PLR0915
-    funnel: Counter[str] = Counter(input_records=len(records))
-    cands = [*style_examples(records, cfg.window, cfg.max_gap_s), *extract_knowledge(records)]
-    funnel["candidates"] = len(cands)
-    funnel["candidates_style"] = sum(e.kind == "style" for e in cands)
-    funnel["candidates_knowledge"] = sum(e.kind == "knowledge" for e in cands)
+def _scrubbed_candidates(
+    cands: list[Example], cfg: BuildConfig, funnel: Counter[str]
+) -> tuple[list[Example], list[ScrubResult]]:
     salt = cfg.salt if cfg.salt is not None else hashlib.sha256(f"lab-salt:{cfg.seed}".encode()).digest()
     ctx_user = ScrubContext("user", known_other_names=cfg.other_names, names_policy=cfg.names_policy, salt=salt)  # type: ignore[arg-type]
     ctx_other = ScrubContext("other", known_other_names=cfg.other_names, names_policy=cfg.names_policy, salt=salt)  # type: ignore[arg-type]
@@ -91,8 +88,12 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
             continue
         kept.append(scrubbed)
     funnel["after_pii_scrub"] = len(kept)
+    return kept, all_results
+
+
+def _dedup(kept: list[Example], cfg: BuildConfig, funnel: Counter[str]) -> list[Example]:
     seen: set[str] = set()
-    uniq = []
+    uniq: list[Example] = []
     for e in kept:
         if e.id in seen:
             funnel["drop_exact_dup"] += 1
@@ -105,14 +106,28 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
     # near-dup removal applies to the style stream only: definition Q/A legitimately share boilerplate
     drop_idx = {i for i in dup if uniq[i].kind == "style"}
     funnel["drop_near_dup"] = len(drop_idx)
-    uniq = [e for i, e in enumerate(uniq) if i not in drop_idx]
-    # output gate: re-scan the finished dataset; any residual secret aborts the build
+    return [e for i, e in enumerate(uniq) if i not in drop_idx]
+
+
+def _output_gate(uniq: list[Example]) -> None:
+    """Re-scan the finished dataset; any residual secret aborts the build."""
     from uki.pii.detect import SECRET_TYPES, detect_spans
 
     for e in uniq:
         for m in e.messages:
             if any(s.type in SECRET_TYPES for s in detect_spans(m.content)):
                 raise UkiError(ErrorCode.E_PII_GATE_FAILED, {"examples": len(uniq)})
+
+
+def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:
+    funnel: Counter[str] = Counter(input_records=len(records))
+    cands = [*style_examples(records, cfg.window, cfg.max_gap_s), *extract_knowledge(records)]
+    funnel["candidates"] = len(cands)
+    funnel["candidates_style"] = sum(e.kind == "style" for e in cands)
+    funnel["candidates_knowledge"] = sum(e.kind == "knowledge" for e in cands)
+    kept, all_results = _scrubbed_candidates(cands, cfg, funnel)
+    uniq = _dedup(kept, cfg, funnel)
+    _output_gate(uniq)
     funnel["after_filters"] = len(uniq)
     tokens = sum(approx_tokens(m.content) for e in uniq for m in e.messages if m.train)
     if tokens < cfg.min_tokens:
@@ -121,6 +136,7 @@ def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:  # no
     if not train or not hold:
         raise UkiError(ErrorCode.E_DATA_INSUFFICIENT, {"train": len(train), "holdout": len(hold)})
     funnel["train"], funnel["holdout"] = len(train), len(hold)
+    funnel["drop_holdout_overlap"] = len(uniq) - len(train) - len(hold)
     by_lang = Counter(e.lang for e in train)
     by_kind = Counter(e.kind for e in train)
     manifest = {

@@ -26,6 +26,8 @@ def split_by_conversation(
     for g in ordered:
         if len(hold_idx) >= target:
             break
+        if hold_idx and len(hold_idx) + len(groups[g]) > 2 * target:
+            continue  # a huge session must not swallow the hold-out; try the next group instead
         hold_idx.update(groups[g])
     hold_refs = {r for i in hold_idx for r in examples[i].source_ref}
     # context overlap guard: drop from train anything that shares a source record with hold-out
