@@ -28,3 +28,5 @@
 | `governor_violation` | `pytest -k governors_own` → 1 FAILED | зелёный | 52edb95 |
 | Хранилище бюджета | `pytest tests/unit/test_budgetstore.py` → ModuleNotFoundError | 14 passed | 10be7d1 |
 | Страж батареи | `pytest -k battery` → TypeError (нет параметра `battery_temp_c`) | зелёные | e821ca8 |
+| Ревью 46ab746 (3 HIGH, 7 MEDIUM) | `pytest tests/unit/test_governor_review2.py tests/unit/test_budgetstore_review2.py` → 18 FAILED | 851 passed | 2484109, 4ad6e7f, 286aeea |
+| Окно осторожности: суммарное время | `pytest -k oscillating` на правиле «по отрезку» → 1 FAILED | зелёный, доля токенов 0,959 → 0,991 | 9cc7f85 |
