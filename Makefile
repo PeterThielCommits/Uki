@@ -1,7 +1,11 @@
 PY ?= .venv/bin/python
 SEED ?= 42
 
-.PHONY: verify lint types test bench license-audit privacy
+.PHONY: setup verify lint types test bench license-audit privacy
+
+setup:  ## core + docs + dev extras into .venv (lab extras: add ,lab — needs torch)
+	uv venv --allow-existing .venv
+	uv pip install --python $(PY) -e '.[docs,dev]'
 
 verify: lint types test privacy license-audit
 

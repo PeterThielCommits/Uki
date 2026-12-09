@@ -21,3 +21,23 @@ def test_model_zones() -> None:
     for yellow in ("gemma", "llama3.2", "other"):
         assert model_zone(yellow) == "yellow"
     assert model_zone("cc-by-nc-4.0") == "red"
+
+
+@pytest.mark.parametrize(("lic", "zone"), [
+    # PyPI trove classifier wording for LGPL: "lesser" precedes "general public license"
+    ("GNU Lesser General Public License v3 (LGPLv3)", "yellow"),
+    ("GNU Lesser General Public License v2 or later (LGPLv2+)", "yellow"),
+    # SPDX operators are case-insensitive in practice (PEP 639 metadata, hand-written fields)
+    ("MIT and LGPL-2.1", "yellow"), ("Apache-2.0 and MPL-2.0", "yellow"), ("MIT And GPL-3.0", "red"),
+    ("MIT and Apache-2.0", "green"),
+])  # fmt: skip
+def test_classify_real_world_spellings(lic: str, zone: str) -> None:
+    assert classify(lic) == zone
+
+
+@pytest.mark.parametrize(("key", "zone"), [
+    ("gpl-3.0", "red"), ("agpl-3.0", "red"), ("gpl-2.0", "red"), ("lgpl-3.0", "yellow"),
+    ("cc-by-nc-sa-4.0", "red"), ("cc-by-nc-nd-4.0", "red"), ("ncsa", "green"), ("bsd-3-clause-clear", "green"),
+])  # fmt: skip
+def test_model_zone_copyleft_and_tokens(key: str, zone: str) -> None:
+    assert model_zone(key) == zone

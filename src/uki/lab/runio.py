@@ -27,7 +27,13 @@ class Provenance:
 
 def code_dirty(porcelain: str) -> bool:
     """True if `git status --porcelain` shows changes in code that affects results (reports/docs ignored)."""
-    return any(line[3:].startswith(_CODE_DIRS) for line in porcelain.splitlines() if len(line) > 3)
+    paths = (
+        part.strip().strip('"')
+        for line in porcelain.splitlines()
+        if len(line) > 3
+        for part in line[3:].split(" -> ")  # a rename touches both its source and its destination
+    )
+    return any(path.startswith(_CODE_DIRS) for path in paths)
 
 
 def _capture() -> Provenance:

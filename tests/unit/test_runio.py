@@ -42,3 +42,12 @@ def test_repeat_run_does_not_overwrite(tmp_path, monkeypatch) -> None:
     b = runio.write_run({"x": 1}, {"m": 2}, "second")
     assert a != b and b.name == a.name + "-r2"
     assert '"m": 1' in (a / "metrics.json").read_text()
+
+
+def test_code_dirty_sees_renames_into_code_and_quoted_paths() -> None:
+    from uki.lab import runio
+
+    assert runio.code_dirty('R  docs/old.py -> src/uki/new.py\n') is True
+    assert runio.code_dirty('R  src/uki/old.py -> docs/old.py\n') is True
+    assert runio.code_dirty('?? "src/uki/a b.py"\n') is True
+    assert runio.code_dirty('R  docs/a.md -> docs/b.md\n?? "docs/a b.md"\n') is False
