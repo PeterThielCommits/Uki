@@ -9,7 +9,8 @@ from __future__ import annotations
 import ipaddress
 
 _V4_LAN = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"))
-_V6_LAN = tuple(ipaddress.ip_network(n) for n in ("fe80::/10", "fc00::/7"))
+_V6_LAN = tuple(ipaddress.ip_network(n) for n in ("fe80::/10", "fd00::/8"))  # fc00::/8 is unassigned
+_V4_RESERVED = tuple(ipaddress.ip_network(n) for n in ("169.254.0.0/24", "169.254.255.0/24", "169.254.169.254/32"))  # RFC 3927; .169.254 metadata
 
 
 def is_lan_address(text: str) -> bool:
@@ -24,4 +25,6 @@ def is_lan_address(text: str) -> bool:
     if ip.is_loopback or ip.is_multicast or ip.is_unspecified:
         return False
     nets = _V4_LAN if isinstance(ip, ipaddress.IPv4Address) else _V6_LAN
+    if isinstance(ip, ipaddress.IPv4Address) and any(ip in n for n in _V4_RESERVED):
+        return False
     return any(ip in n for n in nets)

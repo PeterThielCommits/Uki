@@ -8,7 +8,7 @@ import pytest
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.runtime.checkpoint import CheckpointStore, TrainState
-from uki.runtime.chunk import ChunkLimits, run_chunk
+from uki.runtime.chunk import ChunkLimits, StepDirective, run_chunk
 from uki.runtime.refbackend import RefBackend, RefConfig
 
 HASHES = {"base": "b1", "tokenizer": "t1", "dataset_manifest": "d1", "config": "c1"}
@@ -31,7 +31,6 @@ def test_retention_keeps_two_latest_plus_accepted(tmp_path: Path) -> None:
     st = CheckpointStore(tmp_path, keep=2)
     for s in range(1, 4):
         st.save(_state(s), {"a": bytes([s])})
-    st.mark_accepted(1) if (tmp_path / "ckpt-00000001").exists() else None
     st.save(_state(4), {"a": b"4"})
     st.mark_accepted(4)
     st.save(_state(5), {"a": b"5"})
@@ -90,12 +89,64 @@ def test_empty_store_returns_none(tmp_path: Path) -> None:
 
 # --- C14 hash mismatch ---------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("key", sorted(HASHES))
-def test_hash_mismatch_refuses_resume(tmp_path: Path, key: str) -> None:
+def test_hash_mismatch_never_resumes_foreign_state(tmp_path: Path, key: str) -> None:
+    """A checkpoint of another base/tokenizer/dataset/config is stale: not resumed, and it does not wedge
+    later nights (review H3): training starts fresh / warm-starts from the accepted adapter."""
     st = CheckpointStore(tmp_path)
     st.save(_state(1), {"a": b"x"})
-    with pytest.raises(UkiError) as e:
-        st.load_latest({**HASHES, key: "other"})
-    assert e.value.code is ErrorCode.E_ADAPTER_INCOMPATIBLE
+    assert st.load_latest({**HASHES, key: "other"}) is None
+
+
+def test_newest_matching_checkpoint_wins_over_newer_stale(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path, keep=3)
+    st.save(_state(1), {"a": b"mine"})
+    st.save(TrainState(2, 20, {**HASHES, "dataset_manifest": "old-night"}), {"a": b"stale"})
+    got = st.load_latest(HASHES)
+    assert got is not None and got[1]["a"] == b"mine"
+
+
+def test_resave_same_step_keeps_committed_copy(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path, keep=1)
+    st.save(_state(5), {"a": b"x"})
+    st.save(_state(5), {"a": b"x"})
+    assert st.load_latest(HASHES) is not None and st.steps() == (5,)
+
+
+def test_resave_over_corrupt_copy_replaces_it(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path, keep=1)
+    d = st.save(_state(5), {"a": b"x"})
+    (d / "a").write_bytes(b"rot")
+    st.save(_state(5), {"a": b"y"})
+    got = st.load_latest(HASHES)
+    assert got is not None and got[1]["a"] == b"y"
+    assert not list(tmp_path.glob("ckpt.old-*"))
+
+
+def test_load_accepted_after_rollback(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path, keep=2)
+    st.save(_state(1), {"a": b"accepted"})
+    st.mark_accepted(1)
+    st.save(_state(2), {"a": b"rejected"})
+    st.save(_state(3), {"a": b"rejected"})
+    got = st.load_accepted(HASHES)
+    assert got is not None and got[1]["a"] == b"accepted"
+    assert CheckpointStore(tmp_path / "e").load_accepted(HASHES) is None
+
+
+def test_junk_accepted_file_is_ignored(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path)
+    (tmp_path / "accepted").write_text("garbage")
+    st.save(_state(1), {"a": b"x"})
+    assert st.accepted() is None
+
+
+def test_symlinked_checkpoint_file_is_corrupt(tmp_path: Path) -> None:
+    st = CheckpointStore(tmp_path)
+    d = st.save(_state(1), {"a": b"x"})
+    (d / "a").unlink()
+    (d / "a").symlink_to("/dev/zero")
+    with pytest.raises(UkiError):
+        st.load_latest(HASHES)
 
 
 # --- chunk runner --------------------------------------------------------------------------------------------------------
@@ -198,3 +249,12 @@ def test_ref_backend_learns() -> None:
 def test_restore_rejects_garbage() -> None:
     with pytest.raises(UkiError):
         RefBackend(RefConfig()).restore({"state.npz": b"not an npz"})
+
+
+def test_on_step_throttles_and_forces_saves(tmp_path: Path) -> None:
+    st, slept = CheckpointStore(tmp_path, keep=100), []
+    directives = iter([StepDirective(), StepDirective(sleep_s=2.5), StepDirective(save_now=True), StepDirective()])
+    res = run_chunk(RefBackend(RefConfig()), st, HASHES, ChunkLimits(4, 1e9, 1e9), Clock(), lambda: None,
+                    on_step=lambda dt: next(directives), sleep=slept.append)  # fmt: skip
+    assert res.steps_done == 4 and slept == [2.5]
+    assert st.steps() == (3, 4)  # forced save after step 3 + final save

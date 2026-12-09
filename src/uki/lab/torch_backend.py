@@ -75,6 +75,8 @@ class TorchLoraBackend:
         meta = _metadata(files["adapter.safetensors"])
         opt_t = st_load(files["opt_state.safetensors"])
         names = list(self.params)
+        if set(adapter) != set(names):
+            raise ValueError("adapter tensors do not match this model's LoRA parameters")
         with torch.no_grad():
             for n in names:
                 self.params[n].copy_(adapter[n])

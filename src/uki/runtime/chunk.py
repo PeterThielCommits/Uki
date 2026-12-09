@@ -37,6 +37,14 @@ class ChunkLimits:
 
 
 @dataclass(frozen=True)
+class StepDirective:
+    """From the thermal governor after each step: pause (duty < 1) and/or checkpoint now (8.6 event saves)."""
+
+    sleep_s: float = 0.0
+    save_now: bool = False
+
+
+@dataclass(frozen=True)
 class ChunkResult:
     steps_done: int
     losses: Mapping[int, float]  # global_step (after the step) -> loss
@@ -56,7 +64,10 @@ def run_chunk(
     limits: ChunkLimits,
     clock: Callable[[], float],
     should_stop: Callable[[], ErrorCode | None],
+    on_step: Callable[[float], StepDirective] | None = None,
+    sleep: Callable[[float], None] | None = None,
 ) -> ChunkResult:
+    """`on_step(step_seconds)` lets the governor throttle (sleep) or force a save without ending the chunk."""
     start = last_save = clock()
     losses: dict[int, float] = {}
     stopped: ErrorCode | None = None
@@ -65,9 +76,13 @@ def run_chunk(
         stopped = should_stop()
         if stopped is not None or clock() - start >= limits.max_seconds:
             break
+        t0 = clock()
         losses[be.global_step + 1] = be.step()
         done += 1
-        if clock() - last_save >= limits.checkpoint_every_s:
+        d = on_step(clock() - t0) if on_step else StepDirective()
+        if d.sleep_s > 0 and sleep is not None:
+            sleep(d.sleep_s)
+        if d.save_now or clock() - last_save >= limits.checkpoint_every_s:
             _save(be, store, hashes)
             last_save = clock()
     return ChunkResult(done, losses, stopped, _save(be, store, hashes))

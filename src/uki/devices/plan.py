@@ -76,8 +76,8 @@ def solve(
     rejected: list[str] = []
     for step in ladder:
         tps = profile.measured.train_tps.get(step.name)
-        if not tps:
-            rejected.append(f"{step.name}:unmeasured")
+        if tps is None or tps <= 0:
+            rejected.append(f"{step.name}:{'unmeasured' if tps is None else 'zero_tps'}")
             continue
         tokens = int(tps * sustained * duty * window.train_seconds)
         if tokens < min_tokens:

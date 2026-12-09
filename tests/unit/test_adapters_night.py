@@ -9,7 +9,7 @@ import pytest
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.schema import is_valid
 from uki.eval.guard import Decision
-from uki.runtime.adapters import AdapterStore, BaseSpec, make_header
+from uki.runtime.adapters import AdapterStore, BaseSpec, LoraSpec, make_header
 from uki.runtime.night import PHASES, NightBudget, NightRunner, PhaseOutcome
 
 KEY = b"k" * 32
@@ -87,7 +87,8 @@ def test_scaled_accept_records_scale(tmp_path: Path) -> None:
     st = AdapterStore(tmp_path, KEY, BASE)
     st.put(_hdr("ad_1"), b"w")
     st.apply(Decision("accepted_scaled", scale=0.75), "ad_1")
-    assert st.current() == "ad_1" and st.current_scale() == 0.75
+    got = st.load_current()
+    assert st.current() == "ad_1" and got is not None and got[2] == 0.75
 
 
 def test_current_pointing_to_corrupt_adapter_falls_back(tmp_path: Path) -> None:
@@ -234,3 +235,105 @@ def test_counts_with_text_are_rejected_at_runtime(tmp_path: Path) -> None:
     ph["SCRUB"] = lambda ctx: PhaseOutcome(done=True, counts={"leak": "user text"})  # type: ignore[dict-item]
     rep = NightRunner(tmp_path / "s.json", ph, NightBudget(), clock).run("n1")
     assert rep["abort_reason"] == "E_BACKEND_ERROR"
+
+
+# --- review regressions ----------------------------------------------------------------------------------------------
+def test_signed_adapter_copied_under_accepted_name_is_refused(tmp_path: Path) -> None:
+    import shutil
+
+    st = AdapterStore(tmp_path, KEY, BASE)
+    st.put(_hdr("ad_good"), b"GOOD")
+    st.apply(Decision("accepted", scale=1.0), "ad_good")
+    st.put(_hdr("ad_bad"), b"BAD")
+    st.apply(Decision("rolled_back", reason=ErrorCode.E_GUARD_FAILED_GENERAL), "ad_bad")
+    for n in ("header.json", "weights.bin", "hmac"):
+        shutil.copy(tmp_path / "ad_bad" / n, tmp_path / "ad_good" / n)
+    assert st.load_current() is None  # never serves the rejected weights
+
+
+def test_tampered_pointer_fails_safe_to_base(tmp_path: Path) -> None:
+    st = AdapterStore(tmp_path, KEY, BASE)
+    st.put(_hdr("ad_1"), b"w")
+    st.apply(Decision("accepted", scale=1.0), "ad_1")
+    doc = json.loads((tmp_path / "current.json").read_text())
+    doc["history"][0]["scale"] = 1e9
+    (tmp_path / "current.json").write_text(json.dumps(doc))
+    assert st.current() is None and st.load_current() is None
+    (tmp_path / "current.json").write_text("{not json")
+    assert st.current() is None
+
+
+def test_fallback_uses_its_own_scale(tmp_path: Path) -> None:
+    st = AdapterStore(tmp_path, KEY, BASE)
+    st.put(_hdr("ad_1"), b"w1")
+    st.apply(Decision("accepted", scale=1.0), "ad_1")
+    d2 = st.put(_hdr("ad_2", parent="ad_1"), b"w2")
+    st.apply(Decision("accepted_scaled", scale=0.5), "ad_2")
+    (d2 / "weights.bin").write_bytes(b"rot")
+    got = st.load_current()
+    assert got is not None and got[0].adapter_id == "ad_1" and got[2] == 1.0
+
+
+def test_apply_is_idempotent(tmp_path: Path) -> None:
+    st = AdapterStore(tmp_path, KEY, BASE)
+    for i in (1, 2, 3):
+        st.put(_hdr(f"ad_{i}"), b"w")
+        st.apply(Decision("accepted", scale=1.0), f"ad_{i}")
+    st.apply(Decision("accepted", scale=1.0), "ad_3")  # DECIDE re-run after a crash
+    assert st.accepted_history() == ("ad_1", "ad_2", "ad_3")
+
+
+def test_lora_shape_mismatch_is_incompatible(tmp_path: Path) -> None:
+    AdapterStore(tmp_path, KEY, BASE).put(_hdr("ad_1", rank=64), b"w")
+    st = AdapterStore(tmp_path, KEY, BASE, LoraSpec(16, 32, ("q_proj", "v_proj")))
+    with pytest.raises(UkiError) as e:
+        st.load("ad_1")
+    assert e.value.code is ErrorCode.E_ADAPTER_INCOMPATIBLE
+
+
+def test_put_never_overwrites(tmp_path: Path) -> None:
+    st = AdapterStore(tmp_path, KEY, BASE)
+    st.put(_hdr("ad_1"), b"w")
+    with pytest.raises(ValueError):
+        st.put(_hdr("ad_1"), b"evil")
+    assert st.load("ad_1")[1] == b"w"
+
+
+def test_symlinked_weights_refused(tmp_path: Path) -> None:
+    st = AdapterStore(tmp_path, KEY, BASE)
+    d = st.put(_hdr("ad_1"), b"w")
+    (d / "weights.bin").unlink()
+    (d / "weights.bin").symlink_to("/dev/zero")
+    with pytest.raises(UkiError):
+        st.load("ad_1")
+
+
+@pytest.mark.parametrize("bad", [
+    {"completed": ["PRECHECK", "INGEST_DELTA", "SCRUB", "DATASET_DELTA", "PLAN", "TRAIN", "DECIDE"]},  # GUARD skipped
+    {"counts": "x"},
+    {"completed": "PRECHECK"},
+])  # fmt: skip
+def test_tampered_night_state_restarts_night(tmp_path: Path, bad: dict) -> None:
+    clock, log = Clock(), []
+    path = tmp_path / "s.json"
+    NightRunner(path, _phases(clock, log, fail={"TRAIN": ErrorCode.E_USER_ACTIVE}), NightBudget(), clock).run("n1")
+    st = json.loads(path.read_text())
+    path.write_text(json.dumps({**st, **bad}))
+    log.clear()
+    rep = NightRunner(path, _phases(clock, log), NightBudget(), clock).run("n1")
+    assert log == list(PHASES) and rep["abort_reason"] is None
+
+
+def test_non_dict_state_file_does_not_block_nights(tmp_path: Path) -> None:
+    clock, log = Clock(), []
+    path = tmp_path / "s.json"
+    path.write_text("[1, 2]")
+    assert NightRunner(path, _phases(clock, log), NightBudget(), clock).run("n1")["abort_reason"] is None
+
+
+def test_precheck_counts_not_summed_across_windows(tmp_path: Path) -> None:
+    clock, log = Clock(), []
+    path = tmp_path / "s.json"
+    NightRunner(path, _phases(clock, log, fail={"GUARD": ErrorCode.E_NOT_CHARGING}), NightBudget(), clock).run("n1")
+    rep = NightRunner(path, _phases(clock, log), NightBudget(), clock).run("n1")
+    assert rep["counts"]["precheck_ok"] == 1

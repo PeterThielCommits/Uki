@@ -105,10 +105,30 @@ def test_cooling_does_not_upshift_before_hold_time() -> None:
     gs = GovernorState.start(IOS, "nominal", 0.0)
     gs, d = observe(IOS, gs, "serious", None, 10.0)
     assert d.duty == 0.30 and d.save_checkpoint
-    gs, d = observe(IOS, gs, "nominal", None, 10.0 + IOS.upshift_after_s - 1)
+    gs, d = observe(IOS, gs, "nominal", None, 20.0)  # cooling starts at t=20
     assert d.duty == 0.30
-    gs, d = observe(IOS, gs, "nominal", None, 10.0 + IOS.upshift_after_s)
+    gs, d = observe(IOS, gs, "nominal", None, 20.0 + IOS.upshift_after_s - 1)
+    assert d.duty == 0.30
+    gs, d = observe(IOS, gs, "nominal", None, 20.0 + IOS.upshift_after_s)
     assert d.duty == 1.0
+
+
+def test_long_hot_hold_then_single_cool_reading_does_not_upshift() -> None:
+    """Review M6: hysteresis is timed from the start of cooling, not from the last state change."""
+    gs = GovernorState.start(IOS, "nominal", 0.0)
+    gs, _ = observe(IOS, gs, "serious", None, 0.0)
+    for t in range(30, 1800, 30):
+        gs, _ = observe(IOS, gs, "serious", None, float(t))
+    gs, d = observe(IOS, gs, "nominal", None, 1800.0)
+    assert d.duty == 0.30
+
+
+def test_reheat_resets_cooling_timer() -> None:
+    gs = GovernorState.start(IOS, "serious", 0.0)
+    gs, _ = observe(IOS, gs, "nominal", None, 500.0)
+    gs, _ = observe(IOS, gs, "serious", None, 560.0)
+    gs, d = observe(IOS, gs, "nominal", None, 500.0 + IOS.upshift_after_s)
+    assert d.duty == 0.30
 
 
 def test_heating_downshifts_immediately() -> None:
@@ -140,6 +160,8 @@ def test_repeated_serious_events_request_replan() -> None:
         gs, d = observe(IOS, gs, "serious", None, t)
         t += 1000
         gs, d = observe(IOS, gs, "nominal", None, t)
+        t += IOS.upshift_after_s
+        gs, d = observe(IOS, gs, "nominal", None, t)  # cooling held long enough => back to nominal
     assert gs.serious_events == IOS.replan_after_serious_events
     assert d.replan
 
@@ -160,3 +182,4 @@ def test_duty_never_exceeds_table_for_current_report(seq: list[str]) -> None:
     for k, s in enumerate(seq):
         gs, d = observe(ANDROID, gs, s, None, float(k * 7))
         assert d.duty <= ANDROID.duty[s]
+        assert d.duty <= ANDROID.duty[gs.state]

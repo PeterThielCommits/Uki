@@ -4,12 +4,14 @@ Any phase may be killed or aborted; the next window resumes at the first incompl
 re-runs: conditions change between windows). TRAIN may need several windows (`done=False`). The train deadline is
 derived from the window minus guard/finalize/reserve, so a slow prep cuts training, never the Guard.
 Only closed abort codes and numeric counters are persisted (I-2): exceptions never carry text into state.
+The clock must be wall time (epoch seconds): `started_s` is persisted across reboots. A malformed or
+tampered state file (e.g. GUARD marked done out of order) is discarded and the night restarts.
 """
 
 from __future__ import annotations
 
 import json
-import os
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,10 +19,12 @@ from types import MappingProxyType
 from typing import Any
 
 from uki.core.errors import NIGHT_ABORT_REASONS, ErrorCode, UkiError
+from uki.core.fsutil import atomic_write
 
 PHASES = ("PRECHECK", "INGEST_DELTA", "SCRUB", "DATASET_DELTA", "PLAN", "TRAIN", "GUARD", "DECIDE", "REPORT",
           "CLEANUP")  # fmt: skip
 ALWAYS_RERUN = frozenset({"PRECHECK"})
+_COUNT_KEY = re.compile(r"^[a-z0-9_]{1,48}$")  # same as schemas/night_report.v1.json
 MODES = frozenset({"train_local", "companion", "rag_skills_only"})
 
 
@@ -48,6 +52,8 @@ class PhaseOutcome:
     def __post_init__(self) -> None:
         if any(isinstance(v, bool) or not isinstance(v, int | float) for v in self.counts.values()):
             raise TypeError("counts must be numeric")
+        if not all(isinstance(k, str) and _COUNT_KEY.match(k) for k in self.counts):
+            raise TypeError("count keys must match the report schema pattern")
         if self.mode is not None and self.mode not in MODES:
             raise ValueError("unknown mode")
 
@@ -68,6 +74,18 @@ def _fresh(night_id: str, now: float) -> dict[str, Any]:
             "abort_reason": None, "mode": None}  # fmt: skip
 
 
+def _well_formed(st: Mapping[str, Any]) -> bool:
+    """completed must be an in-order prefix of PHASES (no skipping GUARD); counters numeric; time finite."""
+    done = st.get("completed")
+    counts, mins = st.get("counts"), st.get("phases_min")
+    if not isinstance(done, list) or done != list(PHASES[: len(done)]):
+        return False
+    if not isinstance(counts, dict) or not isinstance(mins, dict) or not isinstance(st.get("started_s"), int | float):
+        return False
+    nums = [*counts.values(), *mins.values()]
+    return all(isinstance(v, int | float) and not isinstance(v, bool) for v in nums)
+
+
 class NightRunner:
     def __init__(self, state_path: Path, phases: Mapping[str, Phase], budget: NightBudget,
                  clock: Callable[[], float]) -> None:  # fmt: skip
@@ -79,19 +97,14 @@ class NightRunner:
     def _load(self, night_id: str) -> dict[str, Any]:
         try:
             st = json.loads(self.path.read_text(encoding="utf-8"))
-            if st.get("night_id") == night_id:
-                return dict(st)
-        except (OSError, ValueError):
+            if isinstance(st, dict) and st.get("night_id") == night_id and _well_formed(st):
+                return st
+        except (OSError, ValueError, RecursionError):
             pass
-        return _fresh(night_id, self.clock())
+        return _fresh(night_id, self.clock())  # unknown / tampered / other night => start this night fresh
 
     def _save(self, st: Mapping[str, Any]) -> None:
-        tmp = self.path.with_name(self.path.name + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(st, f, sort_keys=True)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, self.path)
+        atomic_write(self.path, json.dumps(st, sort_keys=True).encode("utf-8"))
 
     def _deadline(self, started: float) -> float:
         b = self.budget
@@ -118,8 +131,8 @@ class NightRunner:
             out, abort = self._run_phase(name, st)
             st["phases_min"][name] = round(st["phases_min"].get(name, 0.0) + (self.clock() - t0) / 60, 3)
             if out is not None:
-                for k, v in out.counts.items():
-                    st["counts"][k] = st["counts"].get(k, 0) + v
+                for k, v in out.counts.items():  # re-run phases (PRECHECK) report a fresh value, not a sum
+                    st["counts"][k] = v if name in ALWAYS_RERUN else st["counts"].get(k, 0) + v
                 st["mode"] = out.mode or st["mode"]
                 if not out.done:
                     abort = ErrorCode.E_WINDOW_EXHAUSTED.value

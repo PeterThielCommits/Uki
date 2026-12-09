@@ -1,6 +1,7 @@
 """Thermal governor (8.7, Appendix F.1) as a pure function: (config, state, OS report, headroom, now) -> directive.
 
-Heating downshifts immediately; cooling upshifts only after `upshift_after_s` (hysteresis). Duty 0 => save a
+Heating downshifts immediately; cooling upshifts only after the cooler reading has held for `upshift_after_s`
+(hysteresis timed from when cooling started, reset by any hotter reading). Duty 0 => save a
 checkpoint and pause until the coolest state has held for `critical_resume_after_s`. Unknown OS states count as hottest.
 State names and levels: iOS ProcessInfo.ThermalState, Android PowerManager.THERMAL_STATUS_* (SOURCES S-17, S-18).
 """
@@ -52,6 +53,7 @@ class GovernorState:
     paused: bool = False
     cool_since_s: float | None = None
     serious_events: int = 0
+    cooling_since_s: float | None = None  # first of the current run of cooler-than-held readings
 
     @staticmethod
     def start(cfg: GovernorConfig, reported: str, now: float) -> GovernorState:
@@ -67,12 +69,15 @@ class Directive:
 
 def _held_state(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
     if reported == gs.state:
-        return gs
+        return replace(gs, cooling_since_s=None)
     hotter = cfg.level(reported) > cfg.level(gs.state)
-    if not hotter and now - gs.since_s < cfg.upshift_after_s:
-        return gs  # hysteresis: keep the hotter level
+    if not hotter:
+        since = gs.cooling_since_s if gs.cooling_since_s is not None else now
+        if now - since < cfg.upshift_after_s:
+            return replace(gs, cooling_since_s=since)  # hysteresis: keep the hotter level until cooling is stable
     entering_serious = hotter and cfg.level(reported) >= cfg.level(cfg.save_from) > cfg.level(gs.state)
-    return replace(gs, state=reported, since_s=now, serious_events=gs.serious_events + int(entering_serious))
+    return replace(gs, state=reported, since_s=now, cooling_since_s=None,
+                   serious_events=gs.serious_events + int(entering_serious))  # fmt: skip
 
 
 def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
