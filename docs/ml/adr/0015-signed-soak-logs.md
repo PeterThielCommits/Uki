@@ -8,7 +8,10 @@
 3. **Подпись.** `mac = HMAC-SHA256(key, "uki-soak-v1\0mac\0" + head + outcome_line)`; блок `integrity {alg, key_id, n, chain_head, mac}` в `soak_night.v1`. Ключ ≥ 32 байт на устройство: Keychain / Android Keystore; в лаборатории — копия в JSON-файле **вне git** (`--keys`, `.gitignore`), в отчёт попадают только `key_id`.
 4. **Гейт.** `require_signed: true` в `configs/gate2_criteria.yaml` (поле обязательно, без умолчания). Неподписанный или изменённый лог → `unsigned_or_tampered`, это провал целостности: FAIL даже при `proposal`.
 5. Поле `duty` (скважность губернатора) входит в подписанную строку: Y считается в токенах на секунду вычислений (ADR-0014, сухой прогон).
-6. Golden `soak_chain.json` воспроизводится по одному JSON без кода uki (тест).
+6. **Ключ привязан к устройству** (ревью H1): файл ключей `{key_id: {device_id, key}}`, режим 0600, без дублей id и повторяющихся ключей; `verify` требует `key.device_id == meta.device_id`, иначе подпись одного устройства не годится для другого.
+7. **Точность подписи** (M1/M2): рекордер округляет числа до подписанной точности и хранит округлённое; `verify` отвергает значения тоньше подписанных (правка ниже точности не проходит); `-0` подписывается как `0`; `os_version`/`model_step` — только `[A-Za-z0-9._-]`, без `|`. Порты обязаны форматировать точной округлением half-even (Kotlin: `BigDecimal(x).setScale(n, HALF_EVEN)`).
+8. **Набор ночей** (H2/M3): подписанный манифест кампании `{campaign_id, device_id, chain_heads[0..n-1]}` (HMAC тем же ключом устройства). Гейт при `require_signed` требует: ночи устройства = 0..N−1 без пропусков (`night_gap`), одна кампания (`mixed_campaigns`), `chain_heads` манифеста равны головам разобранных ночей (`manifest_mismatch`), `campaign_id` ночи равен закреплённому в критериях (`wrong_campaign`). `synthetic` не засчитывается без явного разрешения. Все эти причины — FAIL даже при `proposal`. Критерии `status: fixed` без `require_signed` и `campaign_id` не загружаются (M4).
+9. Golden `soak_chain.json` воспроизводится по одному JSON без кода uki (тест).
 
 ## Альтернативы
 Асимметричная подпись (P-256 из Secure Enclave / StrongBox) — лучше: лаборатории не нужен секрет. Отложено: нет `cryptography` в зависимостях, а Secure Enclave не делает Ed25519 `[VERIFY: P-256 в порте]`. Канонический JSON — отклонён (разные сериализаторы float в Swift/Kotlin).

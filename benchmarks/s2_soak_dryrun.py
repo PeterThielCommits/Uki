@@ -15,6 +15,7 @@ from typing import Any
 from uki.eval.gate2 import analyze_night, gate_verdict, load_criteria
 from uki.lab.runio import write_run
 from uki.runtime.sim import ANDROID_MODEL, ThermalModel, simulate_soak
+from uki.runtime.soaklog import DeviceKey, SecretKey, sign_manifest
 from uki.runtime.thermal import ANDROID, IOS, GovernorConfig
 
 # per-target [ASSUMPTION] thermal models and sustained tok/s; illustrative only (no device data, Q1)
@@ -28,42 +29,52 @@ PLANNED = 100_000
 NIGHTS = 3
 
 
-def _logs(gov: dict[str, GovernorConfig], key: bytes) -> list[dict[str, Any]]:
+CAMPAIGN = "dryrun-campaign"
+
+
+def _logs(gov: dict[str, GovernorConfig], raw: dict[str, bytes]) -> list[dict[str, Any]]:
     out = []
     for dev, (os_name, model, tps) in DEVICES.items():
         for i in range(NIGHTS):
             m = replace(model, ambient_c=22.0 + 2 * i)  # three different nights
             out.append(simulate_soak(gov[os_name], m, device_id=dev, os_name=os_name, night_index=i,
-                                     planned_tokens=PLANNED, tps=tps, key_id="dryrun", key=key))  # fmt: skip
+                                     planned_tokens=PLANNED, tps=tps, key_id=f"k-{dev}", key=raw[dev], campaign_id=CAMPAIGN))  # fmt: skip
     return out
 
 
 def main() -> None:
     crit = load_criteria(Path("configs/gate2_criteria.yaml"))
-    key = secrets.token_bytes(32)  # ephemeral, in memory only
-    keys = {"dryrun": key}
-    governors = {"budget (ADR-0014)": {"ios": IOS, "android": ANDROID},
-                 "no budget": {"ios": replace(IOS, max_hot_run_s=None), "android": replace(ANDROID, max_hot_run_s=None)}}
+    raw = {d: secrets.token_bytes(32) for d in DEVICES}  # one ephemeral key per device, in memory only
+    keys = {f"k-{d}": DeviceKey(d, SecretKey(k)) for d, k in raw.items()}
+    governors = {
+        "budget (ADR-0014)": {"ios": IOS, "android": ANDROID},
+        "no budget": {"ios": replace(IOS, max_hot_run_s=None), "android": replace(ANDROID, max_hot_run_s=None)},
+    }
     result: dict[str, Any] = {}
     md = ["[SIMULATION] synthetic signed logs, shipped criteria (status: proposal => never PASS). Not device data.", ""]
     for name, gov in governors.items():
-        logs = _logs(gov, key)
-        v = gate_verdict(logs, crit, allow_synthetic=True, keys=keys)
-        per = {n["meta"]["device_id"] + f"#{n['meta']['night_index']}": analyze_night(n, crit, keys) for n in logs}
+        logs = _logs(gov, raw)
+        mans = [sign_manifest(CAMPAIGN, d, [n["integrity"]["chain_head"] for n in sorted(logs, key=lambda n: n["meta"]["night_index"])
+                                           if n["meta"]["device_id"] == d], key_id=f"k-{d}", key=raw[d]) for d in DEVICES]  # fmt: skip
+        v = gate_verdict(logs, crit, allow_synthetic=True, keys=keys, manifests=mans)
+        per = {(n["meta"]["device_id"], n["meta"]["night_index"]): analyze_night(n, crit, keys, True) for n in logs}
         result[name] = {"gate": v.verdict, "devices": {d: {"verdict": r.verdict, "reasons": list(r.reasons),
                         "night_min": r.duration_min} for d, r in v.devices.items()},
-                        "max_hot_run_min": {k: round(r.max_consecutive_hot_min, 1) for k, r in per.items()},
-                        "throughput_drop": {k: round(r.throughput_drop, 3) for k, r in per.items()}}  # fmt: skip
+                        "max_hot_run_min": {f"{k[0]}#{k[1]}": round(r.max_consecutive_hot_min, 1) for k, r in per.items()},
+                        "throughput_drop": {f"{k[0]}#{k[1]}": round(r.throughput_drop, 3) for k, r in per.items()}}  # fmt: skip
         md += [f"### governor: {name} — gate {v.verdict}", "", "| device | verdict | reasons | night min/med/max | max hot run (min) |",
                "|---|---|---|---|---|"]  # fmt: skip
         for d, r in v.devices.items():
-            hot = max(x for k, x in result[name]["max_hot_run_min"].items() if k.startswith(d))
+            hot = max((r2.max_consecutive_hot_min for (dd, _), r2 in per.items() if dd == d), default=0.0)
+            hot = round(hot, 1)
             span = " / ".join(f"{x:.0f}" for x in r.duration_min) if r.duration_min else "—"
             md.append(f"| {d} | {r.verdict} | {', '.join(r.reasons) or '—'} | {span} | {hot} |")
         md.append("")
-    tampered = _logs(governors["budget (ADR-0014)"], key)[0]
-    tampered["samples"][5]["thermal_state"] = "nominal" if tampered["samples"][5]["thermal_state"] != "nominal" else "fair"
-    caught = "unsigned_or_tampered" in analyze_night(tampered, crit, keys).failures
+    orig = _logs(governors["budget (ADR-0014)"], raw)[0]
+    smp = orig["samples"][5]
+    flipped = {**smp, "thermal_state": "nominal" if smp["thermal_state"] != "nominal" else "fair"}
+    tampered = {**orig, "samples": [*orig["samples"][:5], flipped, *orig["samples"][6:]]}
+    caught = "unsigned_or_tampered" in analyze_night(tampered, crit, keys, True).failures
     result["tamper_detected"] = caught
     md.append(f"Tamper check (one sample's thermal state edited after signing): detected = {caught}")
     cfg = {"suite": "s2/soak-dryrun", "planned_tokens": PLANNED, "nights": NIGHTS, "criteria": crit.model_dump(),
