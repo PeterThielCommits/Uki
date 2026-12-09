@@ -11,6 +11,9 @@ max_throughput_drop: 0.30        # [PROPOSAL] Y: 1 − (tokens per compute-secon
 max_battery_temp_c: 42.0         # [PROPOSAL] Z: Android battery temperature; iOS does not expose it [VERIFY vendor specs]
 require_signed: true             # ADR-0015: only logs whose HMAC chain verifies with the device key count
 campaign_id: null                # pinned to the real measurement campaign when the criteria become fixed (review M3)
+allowed_duty:                    # review M7: duty the shipped governor may use per OS state (= uki.runtime.thermal, pinned)
+  ios: {nominal: 1.0, fair: 0.75, serious: 0.3, critical: 0.0}
+  android: {none: 1.0, light: 1.0, moderate: 0.7, severe: 0.3, critical: 0.0, emergency: 0.0, shutdown: 0.0}
 target_devices:                  # device id -> OS whose thermal words its logs must use
   d1-iphone-flagship: ios
   d2-iphone-older: ios

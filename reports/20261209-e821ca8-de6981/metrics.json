@@ -1,0 +1,215 @@
+{
+  "budget (ADR-0014), carried across nights": {
+    "devices": {
+      "d1-iphone-flagship": {
+        "night_min": [
+          34.0,
+          35.0,
+          39.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d2-iphone-older": {
+        "night_min": [
+          184.5,
+          204.5,
+          228.5
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d3-android-flagship": {
+        "night_min": [
+          39.0,
+          42.5,
+          47.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d4-android-mid-kz": {
+        "night_min": [
+          272.5,
+          303.0,
+          341.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      }
+    },
+    "gate": "PROVISIONAL",
+    "max_hot_run_min": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.0,
+      "d1-iphone-flagship#2": 1.0,
+      "d2-iphone-older#0": 5.5,
+      "d2-iphone-older#1": 5.5,
+      "d2-iphone-older#2": 6.5,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "throughput_drop": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.0,
+      "d1-iphone-flagship#2": 0.0,
+      "d2-iphone-older#0": 0.0,
+      "d2-iphone-older#1": 0.0,
+      "d2-iphone-older#2": 0.0,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "total_night_min": 1770.5
+  },
+  "budget, every night from scratch": {
+    "devices": {
+      "d1-iphone-flagship": {
+        "night_min": [
+          34.0,
+          35.0,
+          39.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d2-iphone-older": {
+        "night_min": [
+          184.5,
+          204.5,
+          228.5
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d3-android-flagship": {
+        "night_min": [
+          39.0,
+          42.5,
+          47.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d4-android-mid-kz": {
+        "night_min": [
+          272.5,
+          303.0,
+          341.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      }
+    },
+    "gate": "PROVISIONAL",
+    "max_hot_run_min": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.0,
+      "d1-iphone-flagship#2": 1.0,
+      "d2-iphone-older#0": 5.5,
+      "d2-iphone-older#1": 5.5,
+      "d2-iphone-older#2": 5.0,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "throughput_drop": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.0,
+      "d1-iphone-flagship#2": 0.0,
+      "d2-iphone-older#0": 0.0,
+      "d2-iphone-older#1": 0.0,
+      "d2-iphone-older#2": 0.0,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "total_night_min": 1770.5
+  },
+  "no budget": {
+    "devices": {
+      "d1-iphone-flagship": {
+        "night_min": [
+          32.0,
+          34.0,
+          38.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d2-iphone-older": {
+        "night_min": [
+          187.5,
+          189.5,
+          231.0
+        ],
+        "reasons": [
+          "overheat_consecutive"
+        ],
+        "verdict": "PROVISIONAL"
+      },
+      "d3-android-flagship": {
+        "night_min": [
+          38.0,
+          42.0,
+          47.0
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      },
+      "d4-android-mid-kz": {
+        "night_min": [
+          272.0,
+          302.5,
+          340.5
+        ],
+        "reasons": [],
+        "verdict": "PROVISIONAL"
+      }
+    },
+    "gate": "PROVISIONAL",
+    "max_hot_run_min": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.5,
+      "d1-iphone-flagship#2": 9.0,
+      "d2-iphone-older#0": 60.5,
+      "d2-iphone-older#1": 46.5,
+      "d2-iphone-older#2": 40.5,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "throughput_drop": {
+      "d1-iphone-flagship#0": 0.0,
+      "d1-iphone-flagship#1": 0.0,
+      "d1-iphone-flagship#2": 0.0,
+      "d2-iphone-older#0": 0.0,
+      "d2-iphone-older#1": 0.0,
+      "d2-iphone-older#2": 0.0,
+      "d3-android-flagship#0": 0.0,
+      "d3-android-flagship#1": 0.0,
+      "d3-android-flagship#2": 0.0,
+      "d4-android-mid-kz#0": 0.0,
+      "d4-android-mid-kz#1": 0.0,
+      "d4-android-mid-kz#2": 0.0
+    },
+    "total_night_min": 1754.0
+  },
+  "tamper_detected": true
+}
