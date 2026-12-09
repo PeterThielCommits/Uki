@@ -7,11 +7,19 @@ from pathlib import Path
 import pytest
 
 from uki.core.errors import UkiError
-from uki.eval.gate2 import Criteria, analyze_night, gate_verdict, load_criteria, load_night
+from uki.eval import gate2 as _g
+from uki.eval.gate2 import Criteria, gate_verdict, load_criteria, load_night
+from uki.runtime.soaklog import DeviceKey, SecretKey
+
+
+def analyze_night(n, c, keys=None, allow_synthetic=True):  # fixtures here are synthetic by construction
+    return _g.analyze_night(n, c, keys, allow_synthetic)
+
 
 CRIT = Criteria(max_night_min=360, max_consecutive_hot_min=10, min_cool_break_min=5, max_throughput_drop=0.30,
-                max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="fixed", require_signed=False,
-                target_devices={"d1": "ios", "d2": "ios"})  # fmt: skip
+                max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="proposal", require_signed=False, campaign_id=None,
+                target_devices={"d1": "ios", "d2": "ios"}).model_copy(update={"status": "fixed"})  # fmt: skip
+# model_copy skips the validator on purpose: unit fixtures are unsigned, real fixed criteria must be signed (tested below)
 
 
 def _night(device="d1", minutes=300, hot_from=None, hot_len=0, drop=0.1, temp=38.0, completed=True, os_name="ios",
@@ -28,7 +36,7 @@ def _night(device="d1", minutes=300, hot_from=None, hot_len=0, drop=0.1, temp=38
                         "charging": True, "rss_mb": 1500.0})  # fmt: skip
     tokens = int(sum(smp["tokens_per_s"] * 30 for smp in samples))  # what the device reports it trained
     return {"meta": {"protocol": "9.2-v1", "device_id": device, "os": os_name, "os_version": "26", "night_index": night,
-                     "model_step": "qwen3-1.7b", "ambient_c": 22.0, "synthetic": True, "planned_tokens": max(1, tokens)},
+                     "model_step": "qwen3-1.7b", "campaign_id": "c1", "started_at": "2026-01-01T22:00:00Z", "ambient_c": 22.0, "synthetic": True, "planned_tokens": max(1, tokens)},
             "samples": samples,
             "outcome": {"completed": completed, "duration_min": float(minutes), "tokens_trained": tokens,
                         "abort_reason": None if completed else "E_THERMAL_CRITICAL"}}  # fmt: skip
@@ -298,7 +306,7 @@ def test_integrity_failure_is_never_softened_by_a_threshold_failure() -> None:
 
 
 def test_zero_cool_break_still_sees_continuous_heat() -> None:
-    crit = Criteria(**{**CRIT.model_dump(), "min_cool_break_min": 0})
+    crit = CRIT.model_copy(update={"min_cool_break_min": 0})
     r = analyze_night(_night(minutes=300, hot_from=0, hot_len=300), crit)
     assert r.max_consecutive_hot_min == pytest.approx(300.0) and "overheat_consecutive" in r.failures
 
@@ -354,6 +362,7 @@ def test_in_memory_logs_are_validated_too() -> None:
 
 # --- ADR-0015: signed soak logs --------------------------------------------------------------------------------------
 KEY = bytes(range(32))
+KEYS = {"dev-d1": DeviceKey("d1", SecretKey(KEY))}
 
 
 def _sign(n, key=KEY, key_id="dev-d1"):
@@ -365,24 +374,47 @@ def _sign(n, key=KEY, key_id="dev-d1"):
     return rec.finish(n["outcome"])
 
 
+def _signed_crit(**kw):
+    return Criteria(**{**CRIT.model_dump(), "status": "proposal", "require_signed": True, **kw})
+
+
 def test_signed_criteria_accept_only_verified_logs() -> None:
-    crit = Criteria(**{**CRIT.model_dump(), "require_signed": True})
+    crit = _signed_crit()
     signed = _sign(_night())
-    assert analyze_night(signed, crit, keys={"dev-d1": KEY}).ok
-    assert "unsigned_or_tampered" in analyze_night(_night(), crit, keys={"dev-d1": KEY}).failures
+    assert analyze_night(signed, crit, keys=KEYS).ok
+    assert "unsigned_or_tampered" in analyze_night(_night(), crit, keys=KEYS).failures
     assert "unsigned_or_tampered" in analyze_night(signed, crit, keys={}).failures
     tampered = {**signed, "samples": [{**smp, "thermal_state": "nominal"} for smp in signed["samples"]]}
     tampered["samples"][0] = {**tampered["samples"][0], "tokens_per_s": 999.0}
-    assert "unsigned_or_tampered" in analyze_night(tampered, crit, keys={"dev-d1": KEY}).failures
+    assert "unsigned_or_tampered" in analyze_night(tampered, crit, keys=KEYS).failures
+    other = {"dev-d1": DeviceKey("d2", SecretKey(KEY))}  # a key bound to another device must not verify
+    assert "unsigned_or_tampered" in analyze_night(signed, crit, keys=other).failures
 
 
 def test_signed_gate_verdict_end_to_end() -> None:
-    crit = Criteria(**{**CRIT.model_dump(), "require_signed": True})
-    nights = [_real(_sign(_night(d, night=i))) for d in ("d1", "d2") for i in range(3)]
-    assert gate_verdict(nights, crit).verdict == "FAIL"  # _real() flips `synthetic` after signing: tampered
-    nights = [_sign(_real(_night(d, night=i))) for d in ("d1", "d2") for i in range(3)]
-    assert gate_verdict(nights, crit, keys={"dev-d1": KEY}).verdict == "PASS"
-    assert gate_verdict(nights, crit).verdict == "FAIL"
+    from uki.runtime.soaklog import sign_manifest
+
+    crit = _signed_crit()
+    keys = {f"dev-{d}": DeviceKey(d, SecretKey(KEY if d == "d1" else bytes(range(1, 33)))) for d in ("d1", "d2")}
+    raw = {"d1": ("dev-d1", KEY), "d2": ("dev-d2", bytes(range(1, 33)))}
+    nights = [_sign(_night(d, night=i), key=raw[d][1], key_id=raw[d][0]) for d in ("d1", "d2") for i in range(3)]
+    mans = [sign_manifest("c1", d, [n["integrity"]["chain_head"] for n in nights if n["meta"]["device_id"] == d],
+                          key_id=raw[d][0], key=raw[d][1]) for d in ("d1", "d2")]  # fmt: skip
+    fixed = crit.model_copy(update={"status": "fixed", "campaign_id": "c1"})
+    assert gate_verdict(nights, fixed, allow_synthetic=True, keys=keys, manifests=mans).verdict == "PASS"
+    assert gate_verdict(nights, fixed, allow_synthetic=True, keys=keys).verdict == "FAIL"  # no manifest
+    assert gate_verdict(nights, fixed, allow_synthetic=False, keys=keys, manifests=mans).verdict == "FAIL"
+    assert gate_verdict(nights, fixed, allow_synthetic=True).verdict == "FAIL"  # no keys
+    wrong = fixed.model_copy(update={"campaign_id": "c2"})
+    assert gate_verdict(nights, wrong, allow_synthetic=True, keys=keys, manifests=mans).verdict == "FAIL"
+
+
+def test_fixed_criteria_must_require_signing_and_a_campaign() -> None:
+    base = {**CRIT.model_dump(), "status": "fixed"}
+    for kw in ({"require_signed": False, "campaign_id": "c1"}, {"require_signed": True, "campaign_id": None}):
+        with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
+            Criteria(**{**base, **kw})
+    assert Criteria(**{**base, "require_signed": True, "campaign_id": "c1"}).status == "fixed"
 
 
 def test_shipped_criteria_require_signed_logs() -> None:
@@ -400,12 +432,35 @@ def test_keys_file_is_validated(tmp_path: Path) -> None:
     from uki.eval.gate2 import load_keys
 
     f = tmp_path / "keys.json"
-    f.write_text(json.dumps({"dev-d1": KEY.hex()}), encoding="utf-8")
-    assert load_keys(f) == {"dev-d1": KEY}
-    for bad in ({"dev-d1": "zz"}, {"dev-d1": KEY.hex()[:32]}, {"Bad Id": KEY.hex()}, ["x"], {}):
-        f.write_text(json.dumps(bad), encoding="utf-8")
+    good = {"dev-d1": {"device_id": "d1", "key": KEY.hex()}}
+
+    def put(obj, mode=0o600):
+        f.write_text(json.dumps(obj) if not isinstance(obj, str) else obj, encoding="utf-8")
+        f.chmod(mode)
+
+    put(good)
+    k = load_keys(f)
+    assert k["dev-d1"].device_id == "d1" and k["dev-d1"].key.reveal() == KEY and KEY.hex() not in repr(k)
+    other = bytes(range(9, 41)).hex()
+    bads = [
+        {"dev-d1": {"device_id": "d1", "key": "zz"}},
+        {"dev-d1": {"device_id": "d1", "key": KEY.hex()[:32]}},
+        {"Bad Id": good["dev-d1"]},
+        {"dev-d1": KEY.hex()},
+        ["x"],
+        {},
+        {"dev-d1": {"device_id": "d1", "key": "00" * 32}},
+        {"dev-d1": {"device_id": "d1", "key": KEY.hex().upper()}},
+        {"dev-d1": good["dev-d1"], "dev-d2": {"device_id": "d2", "key": KEY.hex()}},  # one key, two ids
+        f'{{"dev-d1": {{"device_id": "d1", "key": "{KEY.hex()}"}}, "dev-d1": {{"device_id": "d2", "key": "{other}"}}}}',
+    ]
+    for bad in bads:
+        put(bad)
         with pytest.raises(UkiError):
             load_keys(f)
+    put(good, 0o644)  # group/world readable key file
+    with pytest.raises(UkiError):
+        load_keys(f)
 
 
 # --- Y measures OS throttling, not the governor's own duty cycling -------------------------------------------------------
@@ -444,3 +499,15 @@ def test_duty_is_signed_and_bounded(tmp_path: Path) -> None:
     n["samples"][0]["duty"] = 1.5
     with pytest.raises(UkiError):
         load_night(_write(tmp_path, json.dumps(n)))
+
+
+def test_mixed_or_tiny_duty_makes_throughput_unmeasurable() -> None:
+    n = _night(minutes=300, drop=0.0)
+    for k, smp in enumerate(n["samples"]):
+        if k < 400:
+            smp["duty"] = 1.0  # the rest of the samples carry no duty at all
+    assert "throughput_unmeasurable" in analyze_night(n, CRIT).failures
+    m = _night(minutes=300, drop=0.0)
+    for smp in m["samples"]:
+        smp["duty"] = 1e-4
+    assert "throughput_unmeasurable" in analyze_night(m, CRIT).failures

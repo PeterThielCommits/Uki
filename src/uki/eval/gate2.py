@@ -23,14 +23,15 @@ from pathlib import Path
 from typing import Any, Literal, NoReturn
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer, field_validator, model_validator
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
+from uki.eval.gate2_integrity import load_keys, load_manifest, set_failures
 from uki.runtime.hotrun import longest_hot_run_s
-from uki.runtime.soaklog import KEY_ID, MIN_KEY_BYTES, OS_STATES, verify
+from uki.runtime.soaklog import OS_STATES, DeviceKey, verify
 
 OsName = Literal["ios", "android"]
 STATES = OS_STATES  # one list per OS, shared with the device-side recorder (ADR-0015)
@@ -49,8 +50,18 @@ _FIXED_REASONS = frozenset({
     "duration", "not_completed", "too_few_nights", "not_measured", "log_incomplete", "sampling_gap",
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
     "timestamps_not_increasing", "workload_incomplete", "workload_mismatch", "workload_too_small",
-    "unsigned_or_tampered",
+    "unsigned_or_tampered", "synthetic", "wrong_campaign", "night_gap", "mixed_campaigns", "manifest_mismatch",
 })  # fmt: skip
+__all__ = [
+    "Criteria",
+    "analyze_night",
+    "gate_verdict",
+    "load_criteria",
+    "load_keys",
+    "load_manifest",
+    "load_night",
+    "render_md",
+]
 Verdict = Literal["PASS", "FAIL", "PROVISIONAL"]
 
 
@@ -61,11 +72,20 @@ class Criteria(BaseModel):
     min_nights: int = Field(ge=1, le=100)
     min_planned_tokens: int = Field(ge=1, le=1_000_000_000)  # a soak night must run a real night workload
     max_consecutive_hot_min: float = Field(ge=0, le=1440, allow_inf_nan=False)  # X
-    min_cool_break_min: float = Field(ge=0, le=1440, allow_inf_nan=False)  # a hot run ends only after this much real cooling
+    min_cool_break_min: float = Field(
+        ge=0, le=1440, allow_inf_nan=False
+    )  # a hot run ends only after this much real cooling
     max_throughput_drop: float = Field(ge=0, le=1, allow_inf_nan=False)  # Y
     max_battery_temp_c: float = Field(gt=0, le=100, allow_inf_nan=False)  # Z
     target_devices: Mapping[str, OsName] = Field(min_length=1)
     require_signed: bool  # ADR-0015: only logs whose HMAC chain verifies count; no default, never silently off
+    campaign_id: str | None  # pins the measurement campaign (no replay of older signed nights); required key
+
+    @model_validator(mode="after")
+    def _final_needs_evidence(self) -> Criteria:
+        if self.status == "fixed" and not (self.require_signed and self.campaign_id):
+            raise ValueError("fixed criteria require signed logs and a pinned campaign_id (review M3/M4)")
+        return self
 
     @field_validator("target_devices", mode="after")
     @classmethod
@@ -122,18 +142,6 @@ def load_criteria(path: Path) -> Criteria:
         _invalid()
 
 
-def load_keys(path: Path) -> dict[str, bytes]:
-    """Lab-side verification keys {key_id: hex} (ADR-0015). Kept outside git; ≥ 32-byte keys only."""
-    try:
-        raw = json.loads(read_capped(path, 64 * 1024).decode("utf-8"))
-        keys = {k: bytes.fromhex(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
-    except (UkiError, ValueError, AttributeError, TypeError):
-        _invalid()
-    if not keys or not all(KEY_ID.fullmatch(k) and len(v) >= MIN_KEY_BYTES for k, v in keys.items()):
-        _invalid()
-    return keys
-
-
 def load_night(path: Path) -> dict[str, Any]:
     """Untrusted file -> validated night, or UkiError(E_SCHEMA_INVALID); never any other exception."""
 
@@ -183,18 +191,22 @@ def _hot_run_min(iv: Sequence[Interval], hot: frozenset[str], cool_break_s: floa
     return longest_hot_run_s(((a, b, state in hot) for a, b, state, _ in iv), cool_break_s) / 60
 
 
+MIN_DUTY = 0.05  # below this the interval counts as paused (no compute)
 Rate = tuple[float, float]  # seconds of compute, tokens per compute-second
 
 
 def _rates(samples: Sequence[Mapping[str, Any]], iv: Sequence[Interval]) -> list[Rate]:
     """Compute throughput per interval: tok/s ÷ duty when the governor's duty is logged (paused intervals carry no
     compute and are skipped), plain tok/s for logs without duty. Y then measures OS throttling, not our own duty."""
+    logged = ["duty" in s and s["duty"] is not None for s in samples]
+    if any(logged) and not all(logged):
+        return []  # a mix would count unlogged pauses as full-duty compute: unmeasurable, never guessed
     out: list[Rate] = []
     for s, (a, b, _, tps) in zip(samples, iv, strict=True):
         duty = s.get("duty")
         if duty is None:
             out.append((b - a, tps))
-        elif duty > 0:
+        elif duty >= MIN_DUTY:  # a tiny self-reported duty would inflate tok/s ÷ duty
             out.append(((b - a) * duty, tps / duty))
     return out
 
@@ -219,13 +231,18 @@ def _drop(rates: Sequence[Rate]) -> float | None:
     return None if start <= 0 else max(0.0, 1 - _window_mean(rates[::-1], w) / start)
 
 
-def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, bytes] | None = None) -> NightResult:
+def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, DeviceKey] | None = None,
+                  allow_synthetic: bool = False) -> NightResult:  # fmt: skip
     _validate(night)
     meta, out, samples = night["meta"], night["outcome"], list(night["samples"])
     os_name, reported = meta["os"], float(out["duration_min"])
     fails: list[str] = []
+    if meta["synthetic"] and not allow_synthetic:
+        fails.append("synthetic")  # never evidence unless a test or dry run opts in
     if c.require_signed and not verify(night, keys or {}):
         fails.append("unsigned_or_tampered")
+    if c.campaign_id is not None and meta["campaign_id"] != c.campaign_id:
+        fails.append("wrong_campaign")
     if not out["completed"]:
         fails.append("not_completed")
     if meta["device_id"] in c.target_devices and c.target_devices[meta["device_id"]] != os_name:
@@ -261,7 +278,9 @@ def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, byte
                        tuple(fails))  # fmt: skip
 
 
-def _workload_failures(meta: Mapping[str, Any], out: Mapping[str, Any], iv: Sequence[Interval], c: Criteria) -> list[str]:
+def _workload_failures(
+    meta: Mapping[str, Any], out: Mapping[str, Any], iv: Sequence[Interval], c: Criteria
+) -> list[str]:
     planned, trained = int(meta["planned_tokens"]), int(out["tokens_trained"])
     integrated = sum((b - a) * tps for a, b, _, tps in iv)
     checks = (("workload_too_small", planned < c.min_planned_tokens),
@@ -296,19 +315,21 @@ def _device(results: Sequence[NightResult], c: Criteria, extra: Iterable[str] = 
 
 
 def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthetic: bool = False,
-                 keys: Mapping[str, bytes] | None = None) -> GateVerdict:
-    """Each (device, night_index) and each distinct sample log counts once; a repeat marks the device duplicate_night."""
+                 keys: Mapping[str, DeviceKey] | None = None,
+                 manifests: Sequence[Mapping[str, Any]] = ()) -> GateVerdict:  # fmt: skip
+    """Each (device, night_index) and each distinct sample log counts once; a repeat marks the device duplicate_night.
+    The remaining set per device must be gap-free, one campaign and (if signing is required) match its manifest."""
     nights = list(nights)
     for n in nights:
         _validate(n)
     usable = [n for n in nights if allow_synthetic or not n["meta"]["synthetic"]]
-    by_dev: dict[str, list[NightResult]] = {d: [] for d in c.target_devices}
+    kept: dict[str, list[Mapping[str, Any]]] = {d: [] for d in c.target_devices}
     dup: set[str] = set()
     seen_idx: set[tuple[str, int]] = set()
     seen_log: set[str] = set()
     for n in usable:
         dev = n["meta"]["device_id"]
-        if dev not in by_dev:
+        if dev not in kept:
             continue
         key, fp = (dev, int(n["meta"]["night_index"])), _fingerprint(n)
         if key in seen_idx or fp in seen_log:
@@ -316,10 +337,16 @@ def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthet
             continue
         seen_idx.add(key)
         seen_log.add(fp)
-        by_dev[dev].append(analyze_night(n, c, keys))
-    devices = {d: _device(r, c, ("duplicate_night",) if d in dup else ()) for d, r in by_dev.items()}
+        kept[dev].append(n)
+    devices = {}
+    for d, ns in kept.items():
+        extra = ["duplicate_night"] if d in dup else []
+        extra += set_failures(ns, manifests, keys or {}, c.require_signed)
+        devices[d] = _device([analyze_night(n, c, keys, allow_synthetic) for n in ns], c, extra)
     verdicts = {v.verdict for v in devices.values()}
-    gate: Verdict = "FAIL" if "FAIL" in verdicts or not devices else ("PROVISIONAL" if "PROVISIONAL" in verdicts else "PASS")
+    gate: Verdict = (
+        "FAIL" if "FAIL" in verdicts or not devices else ("PROVISIONAL" if "PROVISIONAL" in verdicts else "PASS")
+    )
     return GateVerdict(gate, devices)
 
 
@@ -328,5 +355,9 @@ def render_md(v: GateVerdict, c: Criteria) -> str:
     for d, r in v.devices.items():
         span = "—" if r.duration_min is None else " / ".join(f"{x:.0f}" for x in r.duration_min)
         rows.append(f"| {d} | {r.nights} | {span} | {r.verdict} | {', '.join(r.reasons) or '—'} |")
-    head = f"Gate 2 verdict: **{v.verdict}** (criteria status: {c.status}; ≤ {c.max_night_min:.0f} min, ≥ {c.min_nights} nights)"
+    signed = "required" if c.require_signed else "NOT required"
+    head = (
+        f"Gate 2 verdict: **{v.verdict}** (criteria status: {c.status}; ≤ {c.max_night_min:.0f} min, ≥ {c.min_nights} "
+        f"nights; signed logs: {signed}; campaign: {c.campaign_id or 'not pinned'})"
+    )
     return head + "\n\n" + "\n".join(rows)

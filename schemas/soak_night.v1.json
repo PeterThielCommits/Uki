@@ -22,7 +22,9 @@
         "model_step",
         "ambient_c",
         "synthetic",
-        "planned_tokens"
+        "planned_tokens",
+        "campaign_id",
+        "started_at"
       ],
       "properties": {
         "protocol": {
@@ -30,7 +32,7 @@
         },
         "device_id": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
         },
         "os": {
           "enum": [
@@ -40,15 +42,16 @@
         },
         "os_version": {
           "type": "string",
-          "maxLength": 32
+          "pattern": "^[A-Za-z0-9._-]{1,32}\\Z"
         },
         "night_index": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 100000
         },
         "model_step": {
           "type": "string",
-          "maxLength": 32
+          "pattern": "^[A-Za-z0-9._-]{1,32}\\Z"
         },
         "ambient_c": {
           "type": "number",
@@ -62,6 +65,14 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000000000
+        },
+        "campaign_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
+        },
+        "started_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\Z"
         }
       }
     },
@@ -168,7 +179,7 @@
             "string",
             "null"
           ],
-          "pattern": "^E_[A-Z_]+$"
+          "pattern": "^E_[A-Z_]+\\Z"
         },
         "tokens_trained": {
           "type": "integer",
@@ -227,7 +238,7 @@
         },
         "key_id": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
         },
         "n": {
           "type": "integer",
@@ -236,11 +247,11 @@
         },
         "chain_head": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "pattern": "^[0-9a-f]{64}\\Z"
         },
         "mac": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "pattern": "^[0-9a-f]{64}\\Z"
         }
       }
     }

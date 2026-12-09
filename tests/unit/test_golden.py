@@ -92,3 +92,10 @@ def test_soak_chain_vector_is_reproducible_from_the_json_alone() -> None:
         h = hashlib.sha256(h + line.encode()).digest()
     mac = hmac.new(bytes.fromhex(g["key_hex"]), domain + b"mac\x00" + h + e["outcome_line"].encode(), hashlib.sha256)
     assert h.hex() == e["integrity"]["chain_head"] and mac.hexdigest() == e["integrity"]["mac"]
+
+
+def test_budget_golden_covers_uncapped_and_floor_paths() -> None:
+    """Review: the x2-cap trace alone lets a port get the operation order or clamp order wrong."""
+    steps = json.loads((GOLDEN / "governor_ios_budget_uncapped.json").read_text())
+    budgets = [s["expect"]["budget_s"] for s in steps]
+    assert 300 * 300 / 570 in budgets and budgets[-1] == 60.0 and budgets[0] == 300.0

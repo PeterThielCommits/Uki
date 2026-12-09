@@ -21,3 +21,4 @@ htmlcov/
 *.keys.json
 keys.json
 data/soak/keys*
+*keys*.json

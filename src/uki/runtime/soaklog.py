@@ -3,7 +3,10 @@
 Every sample is turned into a fixed-format text line (portable: plain printf-style formatting, no JSON
 canonicalisation), chained with SHA-256 from a meta line, and the chain head plus an outcome line is MACed with
 HMAC-SHA256 under a per-device key (Keychain / Android Keystore on the device; never in git). Editing, dropping,
-inserting or reordering any sample, or changing meta (incl. `synthetic`) or the outcome, breaks verification.
+inserting or reordering any sample, or changing meta (incl. `synthetic`, campaign) or the outcome, breaks
+verification. The recorder rounds every number to its signed precision and the verifier rejects any value finer
+than that, so the analyzer reads exactly what was signed. A key verifies only nights of the device it belongs to.
+A signed manifest per (campaign, device) fixes the SET of nights, so leaving out a failing night is detected.
 Limit: whoever holds the key can sign a fabricated night — the key must stay on the device (R23).
 """
 
@@ -13,40 +16,105 @@ import hashlib
 import hmac
 import math
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import Any
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, NoReturn
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 from uki.core.schema import is_valid, is_valid_at
 
 ALG = "hmac-sha256-chain-v1"
+MANIFEST_ALG = "hmac-sha256-manifest-v1"
 DOMAIN = b"uki-soak-v1\x00"
 MIN_KEY_BYTES = 32
 MAX_SAMPLES = 5000
-KEY_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+KEY_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}\Z")
 OS_STATES: Mapping[str, frozenset[str]] = FrozenMap({
     "ios": frozenset({"nominal", "fair", "serious", "critical"}),  # ProcessInfo.ThermalState
     "android": frozenset({"none", "light", "moderate", "severe", "critical", "emergency", "shutdown"}),  # THERMAL_STATUS_*
 })  # fmt: skip
+SAMPLE_FMT: Mapping[str, str] = FrozenMap({"t_s": ".3f", "tokens_per_s": ".6f", "thermal_headroom": ".4f",
+                                           "battery_temp_c": ".3f", "battery_pct": ".3f", "rss_mb": ".3f",
+                                           "duty": ".4f"})  # fmt: skip
+META_FMT: Mapping[str, str] = FrozenMap({"ambient_c": ".3f"})
+OUTCOME_FMT: Mapping[str, str] = FrozenMap({"duration_min": ".3f"})
+
+
+class SecretKey:
+    """Key bytes that never show up in repr, str, pickles or dataclasses.asdict output."""
+
+    __slots__ = ("_b",)
+    _b: bytes
+
+    def __init__(self, raw: bytes) -> None:
+        if len(raw) < MIN_KEY_BYTES or not any(raw):
+            raise ValueError("soak log key must be >= 32 bytes and not all zero")
+        object.__setattr__(self, "_b", bytes(raw))
+
+    def reveal(self) -> bytes:
+        return bytes(self._b)
+
+    def __repr__(self) -> str:
+        return "SecretKey(***)"
+
+    __str__ = __repr__
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, SecretKey) and hmac.compare_digest(self._b, other._b)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise TypeError("SecretKey is immutable")
+
+    def __reduce__(self) -> NoReturn:
+        raise TypeError("SecretKey cannot be pickled")
+
+    def __copy__(self) -> SecretKey:
+        return self
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> SecretKey:
+        return self
+
+
+@dataclass(frozen=True)
+class DeviceKey:
+    """Lab-side verification key, bound to the one device it may sign for (security review H1)."""
+
+    device_id: str
+    key: SecretKey
 
 
 def _num(x: float | None, fmt: str) -> str:
-    return "-" if x is None else format(float(x), fmt)
+    return "-" if x is None else format(float(x) + 0.0, fmt)  # +0.0: -0.0 -> 0.0 (a JSON "-0" parses as int 0)
+
+
+def _exact(obj: Mapping[str, Any], fmts: Mapping[str, str]) -> bool:
+    """Every formatted number must round-trip: the analyzer must read exactly what was signed (review M1)."""
+    for k, fmt in fmts.items():
+        v = obj.get(k)
+        if v is not None and float(format(float(v), fmt)) != float(v):
+            return False
+    return True
+
+
+def _rounded(obj: Mapping[str, Any], fmts: Mapping[str, str]) -> dict[str, Any]:
+    return {k: (float(format(float(v), fmts[k])) if k in fmts and v is not None else v) for k, v in obj.items()}
 
 
 def meta_line(m: Mapping[str, Any]) -> str:
     return "|".join([m["protocol"], m["device_id"], m["os"], m["os_version"], str(int(m["night_index"])),
                      m["model_step"], _num(m["ambient_c"], ".3f"), "1" if m["synthetic"] else "0",
-                     str(int(m["planned_tokens"]))])  # fmt: skip
+                     str(int(m["planned_tokens"])), m["campaign_id"], m["started_at"]])  # fmt: skip
 
 
 def sample_line(s: Mapping[str, Any]) -> str:
-    return "|".join([_num(s["t_s"], ".3f"), _num(s["tokens_per_s"], ".6f"), s["thermal_state"],
-                     _num(s.get("thermal_headroom"), ".4f"), _num(s.get("battery_temp_c"), ".3f"),
-                     _num(s["battery_pct"], ".3f"), "1" if s["charging"] else "0", _num(s["rss_mb"], ".3f"),
-                     _num(s.get("duty"), ".4f")])  # fmt: skip
+    f = SAMPLE_FMT
+    return "|".join([_num(s["t_s"], f["t_s"]), _num(s["tokens_per_s"], f["tokens_per_s"]), s["thermal_state"],
+                     _num(s.get("thermal_headroom"), f["thermal_headroom"]),
+                     _num(s.get("battery_temp_c"), f["battery_temp_c"]), _num(s["battery_pct"], f["battery_pct"]),
+                     "1" if s["charging"] else "0", _num(s["rss_mb"], f["rss_mb"]), _num(s.get("duty"), f["duty"])])  # fmt: skip
 
 
 def outcome_line(o: Mapping[str, Any]) -> str:
@@ -69,31 +137,37 @@ def _bad() -> UkiError:
     return UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": 1})
 
 
+def _key_for(keys: Mapping[str, DeviceKey], key_id: Any, device_id: Any) -> bytes | None:
+    dk = keys.get(key_id) if isinstance(key_id, str) else None
+    return dk.key.reveal() if isinstance(dk, DeviceKey) and dk.device_id == device_id else None
+
+
 @dataclass(frozen=True)
 class SoakRecorder:
     """Immutable: `add` returns a new recorder. The chain head is kept incrementally."""
 
     meta: Mapping[str, Any]
     key_id: str
-    key: bytes = field(repr=False)
+    key: SecretKey
     samples: tuple[Mapping[str, Any], ...] = ()
     head: bytes = b""
 
     @staticmethod
     def start(meta: Mapping[str, Any], key_id: str, key: bytes) -> SoakRecorder:
-        if len(key) < MIN_KEY_BYTES:
-            raise ValueError("soak log key must be at least 32 bytes")
         if not KEY_ID.fullmatch(key_id):
             raise ValueError("bad key id")
-        if not is_valid_at("soak_night.v1", ("properties", "meta"), dict(meta)):
+        secret = SecretKey(key)
+        m = _rounded(meta, META_FMT)
+        if not is_valid_at("soak_night.v1", ("properties", "meta"), m):
             raise _bad()
-        frozen = FrozenMap(meta)
-        return SoakRecorder(frozen, key_id, bytes(key), (), _chain(frozen, ()))
+        frozen = FrozenMap(m)
+        return SoakRecorder(frozen, key_id, secret, (), _chain(frozen, ()))
 
     def add(self, sample: Mapping[str, Any]) -> SoakRecorder:
-        s = dict(sample)
-        ok = is_valid_at("soak_night.v1", ("properties", "samples", "items"), s)
-        ok = ok and all(math.isfinite(v) for v in s.values() if isinstance(v, float))
+        raw = dict(sample)
+        ok = all(math.isfinite(v) for v in raw.values() if isinstance(v, float))
+        s = _rounded(raw, SAMPLE_FMT) if ok else raw
+        ok = ok and is_valid_at("soak_night.v1", ("properties", "samples", "items"), s)
         ok = ok and s["thermal_state"] in OS_STATES[self.meta["os"]] and len(self.samples) < MAX_SAMPLES
         ok = ok and (not self.samples or s["t_s"] > self.samples[-1]["t_s"])
         if not ok:
@@ -102,23 +176,57 @@ class SoakRecorder:
         return SoakRecorder(self.meta, self.key_id, self.key, (*self.samples, FrozenMap(s)), head)
 
     def finish(self, outcome: Mapping[str, Any]) -> dict[str, Any]:
-        night = {"meta": dict(self.meta), "samples": [dict(s) for s in self.samples], "outcome": dict(outcome),
+        out = _rounded(outcome, OUTCOME_FMT)
+        night = {"meta": dict(self.meta), "samples": [dict(s) for s in self.samples], "outcome": out,
                  "integrity": {"alg": ALG, "key_id": self.key_id, "n": len(self.samples), "chain_head": self.head.hex(),
-                               "mac": _mac(self.key, self.head, outcome).hex()}}  # fmt: skip
+                               "mac": _mac(self.key.reveal(), self.head, out).hex()}}  # fmt: skip
         if not is_valid("soak_night.v1", night):
             raise _bad()
         return night
 
 
-def verify(night: Mapping[str, Any], keys: Mapping[str, bytes]) -> bool:
-    """True only if the log carries integrity data, its key is known and both chain head and MAC match."""
+def verify(night: Mapping[str, Any], keys: Mapping[str, DeviceKey]) -> bool:
+    """True only if the log carries integrity data from the key of ITS device, every number is exactly at the
+    signed precision, and both chain head and MAC match."""
     try:
-        integ = night["integrity"]
-        key = keys.get(integ["key_id"]) if integ["alg"] == ALG else None
+        integ, meta = night["integrity"], night["meta"]
+        key = _key_for(keys, integ["key_id"], meta["device_id"]) if integ["alg"] == ALG else None
         if key is None or integ["n"] != len(night["samples"]):
             return False
-        head = _chain(night["meta"], night["samples"])
+        exact = _exact(meta, META_FMT) and _exact(night["outcome"], OUTCOME_FMT)
+        if not (exact and all(_exact(s, SAMPLE_FMT) for s in night["samples"])):
+            return False
+        head = _chain(meta, night["samples"])
         mac = _mac(key, head, night["outcome"])
         return hmac.compare_digest(head.hex(), integ["chain_head"]) and hmac.compare_digest(mac.hex(), integ["mac"])
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return False
+
+
+def _manifest_mac(key: bytes, campaign_id: str, device_id: str, heads: Sequence[str]) -> str:
+    body = "|".join([campaign_id, device_id, str(len(heads)), *heads]).encode()
+    return hmac.new(key, DOMAIN + b"manifest\x00" + body, hashlib.sha256).hexdigest()
+
+
+def sign_manifest(campaign_id: str, device_id: str, chain_heads: Sequence[str], *, key_id: str,
+                  key: bytes) -> dict[str, Any]:  # fmt: skip
+    """End of a campaign on the device: sign the ordered list of its nights' chain heads (night_index 0..n-1)."""
+    m = {"alg": MANIFEST_ALG, "campaign_id": campaign_id, "device_id": device_id, "n": len(chain_heads),
+         "chain_heads": list(chain_heads), "key_id": key_id,
+         "mac": _manifest_mac(SecretKey(key).reveal(), campaign_id, device_id, chain_heads)}  # fmt: skip
+    if not is_valid("soak_manifest.v1", m):
+        raise _bad()
+    return m
+
+
+def verify_manifest(manifest: Mapping[str, Any], keys: Mapping[str, DeviceKey]) -> bool:
+    try:
+        if not is_valid("soak_manifest.v1", manifest) or manifest["n"] != len(manifest["chain_heads"]):
+            return False
+        key = _key_for(keys, manifest["key_id"], manifest["device_id"])
+        if key is None:
+            return False
+        want = _manifest_mac(key, manifest["campaign_id"], manifest["device_id"], manifest["chain_heads"])
+        return hmac.compare_digest(want, manifest["mac"])
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return False
