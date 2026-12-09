@@ -1,0 +1,85 @@
+"""DeviceProfile (section 5.2): validated, immutable. Numbers in `measured` exist only for measured devices (I-7)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from uki.core.errors import ErrorCode, UkiError
+
+_STRICT = ConfigDict(frozen=True, extra="forbid")
+
+
+class OsInfo(BaseModel):
+    model_config = _STRICT
+    name: Literal["ios", "android", "macos", "linux", "windows"]
+    version: str = Field(min_length=1, max_length=32)
+
+
+class Memory(BaseModel):
+    model_config = _STRICT
+    ram_gb: float = Field(gt=0, le=1024)
+    process_budget_gb: float | None = Field(default=None, gt=0, le=1024)  # None = not measured
+
+
+class Storage(BaseModel):
+    model_config = _STRICT
+    free_gb: float | None = Field(default=None, ge=0)
+
+
+class Thermal(BaseModel):
+    model_config = _STRICT
+    api: Literal["ios_thermal_state", "android_thermal_status", "none"]
+    headroom_api: bool = False
+
+
+class Power(BaseModel):
+    model_config = _STRICT
+    charge_detect: bool
+    idle_detect: bool
+
+
+class Measured(BaseModel):
+    model_config = _STRICT
+    train_tps: dict[str, float | None] = Field(default_factory=dict)  # ladder step name -> tokens/s (training)
+    sustained_ratio_6h: float | None = Field(default=None, gt=0, le=1)
+
+
+class DeviceProfile(BaseModel):
+    model_config = _STRICT
+    device_id: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
+    source: Literal["measured", "simulated"]
+    os: OsInfo
+    memory: Memory
+    storage: Storage
+    thermal: Thermal
+    power: Power
+    backends: tuple[str, ...]
+    measured: Measured
+
+    @model_validator(mode="after")
+    def _simulated_has_no_numbers(self) -> DeviceProfile:
+        has_numbers = any(v is not None for v in self.measured.train_tps.values())
+        has_numbers = has_numbers or self.measured.sustained_ratio_6h is not None
+        if self.source == "simulated" and (has_numbers or self.memory.process_budget_gb is not None):
+            raise ValueError("simulated profile must not carry measured values")
+        if any(v is not None and v < 0 for v in self.measured.train_tps.values()):
+            raise ValueError("train_tps must be non-negative")
+        return self
+
+
+def parse_profile(raw: Any) -> DeviceProfile:
+    try:
+        return DeviceProfile.model_validate(raw)
+    except ValidationError as e:
+        raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": e.error_count()}) from None
+
+
+def load_profile(path: Path) -> DeviceProfile:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": 1})
+    return parse_profile(raw)

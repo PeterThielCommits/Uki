@@ -1,0 +1,44 @@
+"""Single entry point. Never raises on untrusted input: failures become ImportIssue."""
+
+from __future__ import annotations
+
+from pathlib import PurePath
+
+from uki.core.errors import ErrorCode, UkiError
+from uki.core.logging_scrub import get_logger
+from uki.ingest.base import ImportContext, ImportIssue, ImportResult
+from uki.ingest.docx import parse_docx
+from uki.ingest.limits import Limits
+from uki.ingest.pdf import parse_pdf
+from uki.ingest.telegram import parse_telegram
+from uki.ingest.text import parse_text
+
+_AUDIO = {".ogg", ".oga", ".opus", ".mp3", ".m4a", ".wav"}
+log = get_logger("uki.ingest")
+
+
+def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportResult:
+    if ext == ".json":
+        return parse_telegram(data, ctx, limits)
+    if ext in {".txt", ".md", ".markdown"}:
+        return parse_text(data, ctx, "md" if ext != ".txt" else "txt")
+    if ext == ".pdf":
+        return parse_pdf(data, ctx, limits)
+    if ext == ".docx":
+        return parse_docx(data, ctx, limits)
+    return ImportResult(issues=(ImportIssue(ErrorCode.E_UNSUPPORTED),))  # audio: ASR is W2+ (ADR-0003)
+
+
+def import_bytes(name: str, data: bytes, ctx: ImportContext, limits: Limits | None = None) -> ImportResult:
+    lim = limits or Limits()
+    ext = PurePath(name).suffix.lower()
+    if len(data) > lim.max_file_bytes or (ext == ".json" and len(data) > lim.max_json_bytes):
+        return ImportResult(issues=(ImportIssue(ErrorCode.E_FILE_TOO_LARGE),))
+    try:
+        res = _route(ext, data, ctx, lim)
+    except UkiError as err:
+        res = ImportResult(issues=(ImportIssue(err.code),))
+    except Exception:  # noqa: BLE001 - untrusted-file boundary: one bad file must not kill the batch
+        res = ImportResult(issues=(ImportIssue(ErrorCode.E_PARSE_FAILED),))
+    log.info("import ext=%s records=%d issues=%d", ext, len(res.records), len(res.issues))
+    return res

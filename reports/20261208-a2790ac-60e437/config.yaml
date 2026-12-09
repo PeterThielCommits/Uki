@@ -1,0 +1,7 @@
+persona: p00
+reps:
+- 1
+- 10
+seed: 42
+steps: 40
+suite: w3_probe_control

@@ -1,0 +1,7 @@
+lr: 0.0003
+persona: p00
+reps:
+- 10
+seed: 42
+steps: 120
+suite: w3_probe_control

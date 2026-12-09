@@ -1,0 +1,12 @@
+# SIMULATED slot (9.1) — no device measured yet (Q1). All measured values must stay null (I-7).
+device_id: sim-d4-android-mid-kz
+source: simulated
+os: {name: android, version: "15"}   # [VERIFY] exact OS version fixed when the device is chosen
+memory: {ram_gb: 6, process_budget_gb: null}   # ram_gb = class assumption [HYPOTHESIS]
+storage: {free_gb: null}
+thermal: {api: android_thermal_status, headroom_api: true}
+power: {charge_detect: true, idle_detect: true}
+backends: [ggml_cpu]   # [HYPOTHESIS] until S-0 E1/E4
+measured:
+  train_tps: {qwen3-0.6b: null, qwen3-1.7b: null, qwen3-4b: null}
+  sustained_ratio_6h: null

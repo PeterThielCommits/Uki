@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uki.local/schemas/training_example.v1.json",
+  "title": "TrainingExample",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "lang",
+    "messages",
+    "source_ref",
+    "quality"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^ex_[0-9a-f]{16}$"
+    },
+    "kind": {
+      "enum": [
+        "style",
+        "knowledge",
+        "anchor",
+        "replay"
+      ]
+    },
+    "lang": {
+      "enum": [
+        "ru",
+        "kk",
+        "mixed"
+      ]
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "content",
+          "train"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "train": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 64
+    },
+    "source_ref": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      },
+      "maxItems": 64
+    },
+    "quality": {
+      "type": "object",
+      "required": [
+        "pii_clean"
+      ],
+      "properties": {
+        "pii_clean": {
+          "const": true
+        },
+        "grounded": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dedup_cluster": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "filters_passed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "maxItems": 32
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
