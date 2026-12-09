@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "soak_night.v1",
+  "title": "One measured night on a device (protocol 9.2): meta + 30 s samples + outcome. Numbers/enums only (I-2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meta",
+    "samples",
+    "outcome"
+  ],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "device_id",
+        "os",
+        "os_version",
+        "night_index",
+        "model_step",
+        "ambient_c",
+        "synthetic"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "9.2-v1"
+        },
+        "device_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "os": {
+          "enum": [
+            "ios",
+            "android"
+          ]
+        },
+        "os_version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "night_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_step": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "ambient_c": {
+          "type": "number"
+        },
+        "synthetic": {
+          "type": "boolean"
+        }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t_s",
+          "tokens_per_s",
+          "thermal_state",
+          "battery_pct",
+          "charging",
+          "rss_mb"
+        ],
+        "properties": {
+          "t_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "tokens_per_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "thermal_state": {
+            "enum": [
+              "nominal",
+              "fair",
+              "serious",
+              "critical",
+              "none",
+              "light",
+              "moderate",
+              "severe",
+              "emergency",
+              "shutdown"
+            ]
+          },
+          "thermal_headroom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "battery_temp_c": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "battery_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "charging": {
+            "type": "boolean"
+          },
+          "rss_mb": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completed",
+        "duration_min",
+        "abort_reason"
+      ],
+      "properties": {
+        "completed": {
+          "type": "boolean"
+        },
+        "duration_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "abort_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^E_[A-Z_]+$"
+        }
+      }
+    }
+  }
+}

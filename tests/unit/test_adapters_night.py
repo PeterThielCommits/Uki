@@ -256,7 +256,7 @@ def test_tampered_pointer_fails_safe_to_base(tmp_path: Path) -> None:
     st.put(_hdr("ad_1"), b"w")
     st.apply(Decision("accepted", scale=1.0), "ad_1")
     doc = json.loads((tmp_path / "current.json").read_text())
-    doc["history"][0]["scale"] = 1e9
+    doc["body"] = doc["body"].replace("1.0", "1e9")
     (tmp_path / "current.json").write_text(json.dumps(doc))
     assert st.current() is None and st.load_current() is None
     (tmp_path / "current.json").write_text("{not json")

@@ -1,0 +1,189 @@
+[
+ {
+  "expect": null,
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_NOT_CHARGING",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": false,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_USER_ACTIVE",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": false
+  }
+ },
+ {
+  "expect": "E_LOW_BATTERY",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 29.9,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": null,
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 30.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_LOW_BATTERY",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": true,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_LOW_STORAGE",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 1.99,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_WINDOW_EXHAUSTED",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": false,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_CANCELLED_BY_USER",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": true,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_OS_EXPIRED",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 55.0,
+   "cancelled": false,
+   "charging": true,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": true,
+   "user_idle": true
+  }
+ },
+ {
+  "expect": "E_NOT_CHARGING",
+  "policy": {
+   "min_battery_pct": 30.0,
+   "min_free_storage_gb": 2.0
+  },
+  "snapshot": {
+   "battery_pct": 5.0,
+   "cancelled": false,
+   "charging": false,
+   "free_storage_gb": 10.0,
+   "in_window": true,
+   "low_power_mode": false,
+   "os_expiring": false,
+   "user_idle": false
+  }
+ }
+]

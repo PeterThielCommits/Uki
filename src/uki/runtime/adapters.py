@@ -157,20 +157,19 @@ class AdapterStore:
             return []
         try:
             doc = json.loads(read_capped(p, _MAX_META))
-            body = json.dumps(doc["history"], sort_keys=True).encode()
-            if not hmac.compare_digest(str(doc["mac"]), self._mac(_MAC_POINTER, body)):
+            body = doc["body"]  # MAC is over the stored body string: no re-serialisation (portable to Swift/Kotlin)
+            if not isinstance(body, str) or not hmac.compare_digest(str(doc["mac"]), self._mac(_MAC_POINTER, body.encode())):
                 return []
-            out = [(str(e["id"]), float(e["scale"])) for e in doc["history"]]
-        except (UkiError, ValueError, KeyError, TypeError):
+            out = [(str(e["id"]), float(e["scale"])) for e in json.loads(body)]
+        except (UkiError, ValueError, KeyError, TypeError, RecursionError):
             return []  # tampered / corrupt pointer => fail safe: base model only, never an unvetted adapter
         ok = all(_ID.match(i) and math.isfinite(sc) and 0 < sc <= 1 for i, sc in out)
         return out if ok else []
 
     def _write_history(self, hist: list[tuple[str, float]]) -> None:
-        entries = [{"id": i, "scale": sc} for i, sc in hist]
-        body = json.dumps(entries, sort_keys=True).encode()
+        body = json.dumps([{"id": i, "scale": sc} for i, sc in hist], sort_keys=True, separators=(",", ":"))
         atomic_write(self.root / "current.json",
-                     json.dumps({"history": entries, "mac": self._mac(_MAC_POINTER, body)}).encode())  # fmt: skip
+                     json.dumps({"body": body, "mac": self._mac(_MAC_POINTER, body.encode())}).encode())  # fmt: skip
 
     def accepted_history(self) -> tuple[str, ...]:
         return tuple(i for i, _ in self._history())

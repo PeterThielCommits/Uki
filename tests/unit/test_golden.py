@@ -1,0 +1,57 @@
+"""The Python reference must reproduce the committed golden vectors (tests/golden/*.json) used by device ports.
+
+If this fails, either the change is a bug, or an intentional ADR-backed behaviour change: regenerate with
+`python tests/golden/generate.py` and say so in the commit message.
+"""
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.golden.generate import build
+
+GOLDEN = Path(__file__).resolve().parents[1] / "golden"
+FILES = sorted(build())
+
+
+def _close(a: Any, b: Any, path: str = "") -> None:
+    if isinstance(a, float) or isinstance(b, float):
+        assert isinstance(a, int | float) and isinstance(b, int | float), path
+        assert math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12), f"{path}: {a} != {b}"
+    elif isinstance(a, dict):
+        assert isinstance(b, dict) and set(a) == set(b), path
+        for k in a:
+            _close(a[k], b[k], f"{path}.{k}")
+    elif isinstance(a, list | tuple):
+        assert isinstance(b, list | tuple) and len(a) == len(b), path
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            _close(x, y, f"{path}[{i}]")
+    else:
+        assert a == b, f"{path}: {a!r} != {b!r}"
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_reference_matches_committed_golden(name: str) -> None:
+    committed = json.loads((GOLDEN / name).read_text(encoding="utf-8"))
+    fresh = json.loads(json.dumps(build()[name]))
+    _close(fresh, committed, name)
+
+
+def test_golden_set_is_complete() -> None:
+    on_disk = {p.name for p in GOLDEN.glob("*.json")}
+    assert on_disk == set(FILES)
+
+
+def test_goldens_cover_every_branch_of_interest() -> None:
+    plans = {c["name"]: c["expect"] for c in json.loads((GOLDEN / "plan_solver.json").read_text())}
+    assert {p["mode"] for p in plans.values()} == {"train_local", "companion", "rag_skills_only"}
+    assert {p["execution"] for p in plans.values()} >= {"background", "night_mode", None}
+    gov = json.loads((GOLDEN / "governor_ios.json").read_text())
+    assert any(s["expect"]["paused"] for s in gov) and any(s["expect"]["save_checkpoint"] for s in gov)
+    codes = {c["expect"] for c in json.loads((GOLDEN / "power_policy.json").read_text())}
+    assert len(codes) >= 8
+    decisions = {c["expect"]["decision"] for c in json.loads((GOLDEN / "guard_decide.json").read_text())}
+    assert decisions == {"accepted", "accepted_scaled", "rolled_back"}

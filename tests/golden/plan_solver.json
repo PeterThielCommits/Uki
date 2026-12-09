@@ -1,0 +1,579 @@
+[
+ {
+  "companion_available": false,
+  "duty": 0.6,
+  "expect": {
+   "execution": "night_mode",
+   "mode": "train_local",
+   "rejected": [],
+   "seq": 512,
+   "step": "qwen3-4b",
+   "tokens_per_night": 311040,
+   "train_mem_gb": 3.626
+  },
+  "min_tokens": 100000,
+  "name": "flagship",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 0.8,
+    "train_tps": {
+     "qwen3-0.6b": 250.0,
+     "qwen3-1.7b": 90.0,
+     "qwen3-4b": 40.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 4.5,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 0.6,
+  "expect": {
+   "execution": "night_mode",
+   "mode": "train_local",
+   "rejected": [
+    "qwen3-4b:tokens"
+   ],
+   "seq": 512,
+   "step": "qwen3-1.7b",
+   "tokens_per_night": 699839,
+   "train_mem_gb": 2.021
+  },
+  "min_tokens": 100000,
+  "name": "slow_4b",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 0.8,
+    "train_tps": {
+     "qwen3-1.7b": 90.0,
+     "qwen3-4b": 5.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 4.5,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 1.0,
+  "expect": {
+   "execution": "night_mode",
+   "mode": "train_local",
+   "rejected": [],
+   "seq": 256,
+   "step": "qwen3-4b",
+   "tokens_per_night": 972000,
+   "train_mem_gb": 3.383
+  },
+  "min_tokens": 1,
+  "name": "seq256_rescue",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 1.0,
+    "train_tps": {
+     "qwen3-4b": 60.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 3.98,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 0.6,
+  "expect": {
+   "execution": null,
+   "mode": "rag_skills_only",
+   "rejected": [
+    "qwen3-4b:unmeasured",
+    "qwen3-1.7b:unmeasured",
+    "qwen3-0.6b:unmeasured"
+   ],
+   "seq": null,
+   "step": null,
+   "tokens_per_night": 0,
+   "train_mem_gb": null
+  },
+  "min_tokens": 1,
+  "name": "unmeasured",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": null,
+    "train_tps": {}
+   },
+   "memory": {
+    "process_budget_gb": 8.0,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 1.0,
+  "expect": {
+   "execution": "night_mode",
+   "mode": "train_local",
+   "rejected": [
+    "qwen3-4b:memory",
+    "qwen3-1.7b:unmeasured"
+   ],
+   "seq": 512,
+   "step": "qwen3-0.6b",
+   "tokens_per_night": 16183800,
+   "train_mem_gb": 1.134
+  },
+  "min_tokens": 1,
+  "name": "unmeasured_budget",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 1.0,
+    "train_tps": {
+     "qwen3-0.6b": 999.0,
+     "qwen3-4b": 999.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": null,
+    "ram_gb": 6.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": true,
+  "duty": 1.0,
+  "expect": {
+   "execution": null,
+   "mode": "companion",
+   "rejected": [
+    "qwen3-4b:unmeasured",
+    "qwen3-1.7b:unmeasured",
+    "qwen3-0.6b:memory"
+   ],
+   "seq": null,
+   "step": null,
+   "tokens_per_night": 0,
+   "train_mem_gb": null
+  },
+  "min_tokens": 1,
+  "name": "weak_companion",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 1.0,
+    "train_tps": {
+     "qwen3-0.6b": 100.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 0.5,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 1.0,
+  "expect": {
+   "execution": null,
+   "mode": "rag_skills_only",
+   "rejected": [
+    "qwen3-4b:unmeasured",
+    "qwen3-1.7b:unmeasured",
+    "qwen3-0.6b:memory"
+   ],
+   "seq": null,
+   "step": null,
+   "tokens_per_night": 0,
+   "train_mem_gb": null
+  },
+  "min_tokens": 1,
+  "name": "weak_alone",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 1.0,
+    "train_tps": {
+     "qwen3-0.6b": 100.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 0.5,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 1.0,
+  "expect": {
+   "execution": null,
+   "mode": "rag_skills_only",
+   "rejected": [
+    "qwen3-4b:unmeasured",
+    "qwen3-1.7b:unmeasured",
+    "qwen3-0.6b:zero_tps"
+   ],
+   "seq": null,
+   "step": null,
+   "tokens_per_night": 0,
+   "train_mem_gb": null
+  },
+  "min_tokens": 1,
+  "name": "zero_tps",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": null,
+    "sustained_ratio_6h": 1.0,
+    "train_tps": {
+     "qwen3-0.6b": 0.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 8.0,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 0.6,
+  "expect": {
+   "execution": "background",
+   "mode": "train_local",
+   "rejected": [
+    "qwen3-4b:unmeasured"
+   ],
+   "seq": 512,
+   "step": "qwen3-1.7b",
+   "tokens_per_night": 437400,
+   "train_mem_gb": 2.021
+  },
+  "min_tokens": 100000,
+  "name": "background_gpu",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": true,
+    "sustained_ratio_6h": 0.9,
+    "train_tps": {
+     "qwen3-1.7b": 50.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 4.0,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ },
+ {
+  "companion_available": false,
+  "duty": 0.6,
+  "expect": {
+   "execution": "night_mode",
+   "mode": "train_local",
+   "rejected": [
+    "qwen3-4b:unmeasured"
+   ],
+   "seq": 512,
+   "step": "qwen3-1.7b",
+   "tokens_per_night": 437400,
+   "train_mem_gb": 2.021
+  },
+  "min_tokens": 100000,
+  "name": "night_mode_no_bg_gpu",
+  "profile": {
+   "backends": [
+    "ggml_cpu"
+   ],
+   "device_id": "golden",
+   "measured": {
+    "background_gpu": false,
+    "sustained_ratio_6h": 0.9,
+    "train_tps": {
+     "qwen3-1.7b": 50.0
+    }
+   },
+   "memory": {
+    "process_budget_gb": 4.0,
+    "ram_gb": 8.0
+   },
+   "os": {
+    "name": "android",
+    "version": "15"
+   },
+   "power": {
+    "charge_detect": true,
+    "idle_detect": true
+   },
+   "source": "measured",
+   "storage": {
+    "free_gb": 20.0
+   },
+   "thermal": {
+    "api": "android_thermal_status",
+    "headroom_api": true
+   }
+  },
+  "window": {
+   "finalize_min": 10,
+   "guard_min": 30,
+   "prep_min": 30,
+   "reserve_min": 20,
+   "window_min": 360
+  }
+ }
+]

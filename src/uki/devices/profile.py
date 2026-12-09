@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer, field_validator, model_validator
 
 from uki.core.errors import ErrorCode, UkiError
 
@@ -44,8 +46,18 @@ class Power(BaseModel):
 
 class Measured(BaseModel):
     model_config = _STRICT
-    train_tps: dict[str, float | None] = Field(default_factory=dict)  # ladder step name -> tokens/s (training)
+    train_tps: Mapping[str, float | None] = Field(default_factory=dict)  # ladder step -> training tokens/s
     sustained_ratio_6h: float | None = Field(default=None, gt=0, le=1)
+    background_gpu: bool | None = None  # S-0 E2/E4: training on GPU while app is in background (None = unknown)
+
+    @field_validator("train_tps", mode="after")
+    @classmethod
+    def _freeze(cls, v: Mapping[str, float | None]) -> Mapping[str, float | None]:
+        return MappingProxyType(dict(v))
+
+    @field_serializer("train_tps")
+    def _dump(self, v: Mapping[str, float | None]) -> dict[str, float | None]:
+        return dict(v)
 
 
 class DeviceProfile(BaseModel):
@@ -64,6 +76,7 @@ class DeviceProfile(BaseModel):
     def _simulated_has_no_numbers(self) -> DeviceProfile:
         has_numbers = any(v is not None for v in self.measured.train_tps.values())
         has_numbers = has_numbers or self.measured.sustained_ratio_6h is not None
+        has_numbers = has_numbers or self.measured.background_gpu is not None
         if self.source == "simulated" and (has_numbers or self.memory.process_budget_gb is not None):
             raise ValueError("simulated profile must not carry measured values")
         if any(v is not None and v < 0 for v in self.measured.train_tps.values()):

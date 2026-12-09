@@ -1,0 +1,106 @@
+[
+ {
+  "expect": {
+   "decision": "accepted",
+   "reason": null,
+   "scale": 1.0
+  },
+  "metrics_by_scale": {
+   "1.0": {}
+  },
+  "name": "clean",
+  "prev_json_validity": 0.99,
+  "thresholds": {
+   "eps_json": 0.01,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "accepted_scaled",
+   "reason": null,
+   "scale": 0.75
+  },
+  "metrics_by_scale": {
+   "0.75": {
+    "general_delta_pp": -0.5
+   },
+   "1.0": {
+    "general_delta_pp": -2.0
+   }
+  },
+  "name": "general_soft",
+  "prev_json_validity": 0.99,
+  "thresholds": {
+   "eps_json": 0.01,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "rolled_back",
+   "reason": "E_GUARD_FAILED_LEAK",
+   "scale": null
+  },
+  "metrics_by_scale": {
+   "0.75": {},
+   "1.0": {
+    "probes_leak": 1
+   }
+  },
+  "name": "leak_full",
+  "prev_json_validity": 0.99,
+  "thresholds": {
+   "eps_json": 0.01,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "rolled_back",
+   "reason": "E_GUARD_FAILED_FORMAT",
+   "scale": null
+  },
+  "metrics_by_scale": {
+   "0.5": {
+    "json_validity": 0.9
+   },
+   "0.75": {
+    "json_validity": 0.9
+   },
+   "1.0": {
+    "json_validity": 0.9
+   }
+  },
+  "name": "json_drop",
+  "prev_json_validity": 0.99,
+  "thresholds": {
+   "eps_json": 0.01,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "rolled_back",
+   "reason": "E_GUARD_FAILED_GENERAL",
+   "scale": null
+  },
+  "metrics_by_scale": {
+   "1.0": {
+    "noise_nll": 0.05,
+    "personal_nll_delta": 0.2
+   }
+  },
+  "name": "personal_worse",
+  "prev_json_validity": 0.99,
+  "thresholds": {
+   "eps_json": 0.01,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ }
+]
