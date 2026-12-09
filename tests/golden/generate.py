@@ -97,7 +97,7 @@ ANDROID_BATTERY_TRACE = [(0, "none", None, 38.0), (30, "none", None, 40.4), (60,
                          (90, "light", None, 41.0), (120, "light", None, 40.9), (150, "light", None, 41.0),
                          (180, "none", None, 40.4), (210, "none", None, 40.3), (270, "none", None, 40.2),
                          (300, "none", None, 40.1), (330, "none", None, "nan")]  # "nan": unreadable sensor (JSON has no NaN)  # fmt: skip
-# cautious window boundary: warm from 0; reading at 299 s still cautious, at 300 s released (`<`, not `<=`)
+# cautious window boundary: warm from 0; 299 s used -> still cautious, 300 s used -> released (`<`, not `<=`)
 IOS_CAUTIOUS_TRACE = [(0, "fair", None), (299, "fair", None), (300, "fair", None)]
 # dip guard boundary (budget 300 s): a dip at exactly run length 300 s extends the hold to the 300 s break
 IOS_DIPGUARD_CFG = {"max_hot_run_s": 300.0, "cautious_first_run_s": None}
@@ -119,7 +119,7 @@ def governor(cfg: Any, trace: list[tuple[Any, ...]], carried_budget_s: float | N
                     "expect": {"duty": d.duty, "save_checkpoint": d.save_checkpoint, "replan": d.replan,
                                "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events,
                                "budget_s": gs.budget(cfg), "calibrated": gs.calibrated,
-                               "warm_since_s": gs.warm_since_s, "battery_paused": gs.battery_paused}})  # fmt: skip
+                               "warm_used_s": gs.warm_used_s, "battery_paused": gs.battery_paused}})  # fmt: skip
     return out
 
 

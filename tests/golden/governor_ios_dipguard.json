@@ -12,7 +12,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -31,7 +31,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "fair",
@@ -50,7 +50,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "fair",
@@ -69,7 +69,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "fair",
@@ -88,7 +88,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": 600.0
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "fair",

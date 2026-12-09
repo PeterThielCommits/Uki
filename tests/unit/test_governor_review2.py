@@ -105,3 +105,11 @@ def test_replan_fires_with_the_default_config() -> None:
 def test_a_reheat_after_a_short_dip_is_one_event_not_two() -> None:
     trace = [(0, "serious"), (30, "fair"), (60, "serious")]
     assert _run(IOS, trace)[-1][2].serious_events == 1
+
+
+def test_a_device_oscillating_below_hot_spends_the_cautious_window_once() -> None:
+    """Per-stretch windows throttled such a device all night (night sim token share 0.959 -> 0.992 with this rule)."""
+    # 60 s warm, 180 s cool (longer than upshift_after_s, so each warm stretch is a new stretch)
+    trace = [(t, "fair" if t % 240 < 60 else "nominal") for t in range(0, 3600, 30)]
+    late = [d.duty for t, d, _ in _run(IOS, trace) if t >= 1800 and t % 240 < 60]
+    assert late and all(x == IOS.duty["fair"] for x in late)
