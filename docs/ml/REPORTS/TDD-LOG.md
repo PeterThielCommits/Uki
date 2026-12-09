@@ -24,3 +24,7 @@
 | S2 security review dc862bb (H1/H2/M1–M4, L3/L6) | `pytest tests/unit/test_soaklog.py` → 15 FAILED (ключ чужого устройства, точность, манифест), `test_gate2.py` → ошибка сбора (`campaign_id`) | soaklog 22, gate2 + pipeline зелёные | a1ae25e |
 | S2 code-review (пауза бюджета на тёплом устройстве, калибровка при редких чтениях, смесь duty) | `pytest -k warm_device` → пауза на `fair`/`light` не снималась; sparse → бюджет 120 вместо 60; mixed duty → drop 0,426 | 799 passed, покрытие 96,25 % | 25905c8, a1ae25e |
 | S2 хвосты ревью (перенос бюджета, критическая пауза, headroom в симе) | `pytest -k carried` → TypeError (нет параметра); critical → бюджет оставался 600 | 805+ passed | этот коммит |
+| S2 остаточные риски: страж провала, осторожная первая серия | `pytest -k "dip_guard or cautious or 9_min"` на губернаторе из main → 3 FAILED | зелёные | c5dd24b |
+| `governor_violation` | `pytest -k governors_own` → 1 FAILED | зелёный | 52edb95 |
+| Хранилище бюджета | `pytest tests/unit/test_budgetstore.py` → ModuleNotFoundError | 14 passed | 10be7d1 |
+| Страж батареи | `pytest -k battery` → TypeError (нет параметра `battery_temp_c`) | зелёные | e821ca8 |
