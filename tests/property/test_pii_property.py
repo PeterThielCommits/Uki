@@ -60,3 +60,41 @@ def test_redos_resistance() -> None:
         t = time.perf_counter()
         detect_spans(text)
         assert time.perf_counter() - t < 2.0
+
+
+# --- structural invariants over concatenations of valid numbers and words -----------------------------------------------
+_WORDS = st.sampled_from(
+    ["карта", "my", "IBAN", "тел.", "и", "thanks", "ok", "5000", "tenge", "ул. Абая 5", "-", "—", "\n", ".", ","]
+)
+_SEPARATORS = st.sampled_from([" ", "\n", "  ", " - ", ""])
+
+
+def _planted(seed: int, kind: str) -> str:
+    rng = random.Random(seed)
+    return {"card": make_card, "iin": make_iin, "iban": make_iban_kz, "phone": make_phone_kz}[kind](rng)
+
+
+_PIECE = st.one_of(
+    _WORDS,
+    st.builds(_planted, st.integers(0, 10**6), st.sampled_from(["card", "iin", "iban", "phone"])),
+)
+
+
+@given(st.lists(_PIECE, min_size=1, max_size=10), _SEPARATORS)
+@settings(max_examples=400, deadline=None)
+def test_spans_are_sorted_disjoint_and_in_range(pieces: list[str], sep: str) -> None:
+    text = sep.join(pieces)
+    spans = detect_spans(text)
+    for a, b in zip(spans, spans[1:], strict=False):
+        assert a.end <= b.start
+    assert all(0 <= s.start < s.end <= len(text) for s in spans)
+
+
+@given(st.lists(_PIECE, min_size=1, max_size=10), _SEPARATORS)
+@settings(max_examples=400, deadline=None)
+def test_no_valid_number_survives_scrub_whatever_it_is_glued_to(pieces: list[str], sep: str) -> None:
+    """Neighbouring numbers, words and separators must never hide a card / IIN / IBAN / phone from the scrubber."""
+    text = sep.join(pieces)
+    out = scrub(text, ScrubContext(author_role="user", salt=b"t")).text
+    left = [s.type for s in detect_spans(out) if s.type in {"card", "iin", "iban", "phone"}]
+    assert not left, (text, out, left)

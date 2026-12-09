@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import dropwhile
 
 from uki.core.types import Block, BlockKind
 
@@ -19,6 +20,9 @@ class Line:
 
 
 def assemble(lines: list[Line]) -> tuple[str, tuple[Block, ...]]:
+    """Join logical lines; block offsets index the returned text. Leading empty lines are dropped *before* the
+    offsets are counted: stripping them afterwards would shift every block by the removed newlines."""
+    lines = list(dropwhile(lambda ln: not ln.text, lines))
     parts: list[str] = []
     blocks: list[Block] = []
     pos = 0

@@ -380,3 +380,24 @@ def test_sweep_stale_jobs(tmp_path: Path) -> None:
 def test_limits_validated() -> None:
     with pytest.raises(ValueError):
         Limits(max_examples=0)
+
+
+# --- interrupts are not "bad datasets" ---------------------------------------------------------------------------
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_interrupt_during_upload_wipes_but_propagates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupt
+) -> None:
+    """Ctrl-C / sys.exit used to be swallowed and re-reported as E_DATASET_INVALID, so the companion could not be
+    stopped while an upload was being validated. The job directory must still be wiped."""
+    import uki.companion.session as sess
+
+    s = _offered(tmp_path)
+    blob, sha = _payload([_example(0)])
+    real = sess.detect_spans
+    monkeypatch.setattr(sess, "detect_spans", lambda text: (_ for _ in ()).throw(interrupt()))
+    with pytest.raises(interrupt):
+        s.upload(blob, sha, "192.168.1.10")
+    monkeypatch.setattr(sess, "detect_spans", real)
+    assert s.workdir is None
+    assert s.state in (SessionState.ABORTED, SessionState.WIPED)
+    assert not list(tmp_path.glob("job-*"))

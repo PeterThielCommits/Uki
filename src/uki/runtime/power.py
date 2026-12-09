@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from uki.core.errors import ErrorCode
@@ -21,8 +22,8 @@ class PowerSnapshot:
     def __post_init__(self) -> None:
         if not 0 <= self.battery_pct <= 100:
             raise ValueError("battery_pct out of range")
-        if self.free_storage_gb < 0:
-            raise ValueError("free_storage_gb < 0")
+        if not math.isfinite(self.free_storage_gb) or self.free_storage_gb < 0:
+            raise ValueError("free_storage_gb must be finite and >= 0")  # NaN < min is False: it would read as "enough"
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,11 @@ class PowerPolicy:
     min_free_storage_gb: float = 2.0  # [PROPOSAL] two checkpoints + adapter for the 4B step
 
     def __post_init__(self) -> None:
-        if not 0 <= self.min_battery_pct <= 100 or self.min_free_storage_gb < 0:
+        if (
+            not 0 <= self.min_battery_pct <= 100
+            or not math.isfinite(self.min_free_storage_gb)
+            or self.min_free_storage_gb < 0
+        ):
             raise ValueError("invalid PowerPolicy thresholds")
 
     def check(self, s: PowerSnapshot) -> ErrorCode | None:

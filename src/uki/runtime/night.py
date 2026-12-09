@@ -11,6 +11,7 @@ tampered state file (e.g. GUARD marked done out of order) is discarded and the n
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -50,8 +51,10 @@ class PhaseOutcome:
     mode: str | None = None
 
     def __post_init__(self) -> None:
-        if any(isinstance(v, bool) or not isinstance(v, int | float) for v in self.counts.values()):
-            raise TypeError("counts must be numeric")
+        if any(
+            isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) for v in self.counts.values()
+        ):
+            raise TypeError("counts must be finite numbers")
         if not all(isinstance(k, str) and _COUNT_KEY.match(k) for k in self.counts):
             raise TypeError("count keys must match the report schema pattern")
         if self.mode is not None and self.mode not in MODES:
@@ -75,15 +78,18 @@ def _fresh(night_id: str, now: float) -> dict[str, Any]:
 
 
 def _well_formed(st: Mapping[str, Any]) -> bool:
-    """completed must be an in-order prefix of PHASES (no skipping GUARD); counters numeric; time finite."""
+    """completed must be an in-order prefix of PHASES (no skipping GUARD); counters and time finite numbers;
+    mode one of the closed set (it is copied into the report)."""
     done = st.get("completed")
-    counts, mins = st.get("counts"), st.get("phases_min")
+    counts, mins, started = st.get("counts"), st.get("phases_min"), st.get("started_s")
     if not isinstance(done, list) or done != list(PHASES[: len(done)]):
         return False
-    if not isinstance(counts, dict) or not isinstance(mins, dict) or not isinstance(st.get("started_s"), int | float):
+    if not isinstance(counts, dict) or not isinstance(mins, dict):
         return False
-    nums = [*counts.values(), *mins.values()]
-    return all(isinstance(v, int | float) and not isinstance(v, bool) for v in nums)
+    if st.get("mode") is not None and st.get("mode") not in MODES:
+        return False
+    nums = [started, *counts.values(), *mins.values()]  # json.loads accepts NaN / Infinity: reject them here
+    return all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in nums)
 
 
 class NightRunner:

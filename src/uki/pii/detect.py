@@ -18,7 +18,9 @@ from uki.pii.validators import iban_ok, iin_checksum_ok, iin_ok, luhn_ok
 SECRET_TYPES = frozenset({"password", "card", "cvv", "otp", "api_key", "iin", "iban", "passport"})
 CONTACT_TYPES = frozenset({"phone", "email", "address"})
 
-_DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,40}}")
+_RUN_MAX_DIGITS = 41  # what one _DIGIT_RUN match can hold: 1 + the {3,40} repetitions
+_DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,{_RUN_MAX_DIGITS - 1}}}")
+_RUN_OVERLAP = 19  # longest card: a number cut by the cap of one match lies wholly inside the next one
 _HG = "[OoОоlI|З]"  # letter look-alikes of 0/1/3 (fold.py digitizes them only *inside* a number)
 _HG_DIGIT = {"O": "0", "o": "0", "О": "0", "о": "0", "l": "1", "I": "1", "|": "1", "З": "3"}
 _EDGE_EXT = re.compile(
@@ -40,9 +42,9 @@ _HEX = re.compile(r"(?<![0-9A-Fa-f])[0-9a-fA-F]{32,128}(?![0-9A-Fa-f])")
 _TOKENISH = re.compile(r"[A-Za-z0-9_\-+/=]{24,200}")
 _PW_KEY = r"(?:пароль|парол[ьяюе]|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|пин-?код|pin|cvv|cvc)\b"
 _PASSWORD = re.compile(
-    rf"(?i){_PW_KEY}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,3}}(\S+)"
+    rf"(?i)(?<!\[){_PW_KEY}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,3}}(\S+)"
 )
-_LABEL = re.compile(r"\[[A-Z_]{3,12}\][.,;!?)]*")
+_LABEL = re.compile(r"(?:\[[A-Z_]{3,12}\][.,;!?)]*)+")  # one or several scrub labels in a row: "[PASSWORD][PHONE]"
 _OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код")
 _ADDRESS = re.compile(
     r"(?i)(?:ул\.|улица|көшесі|проспект|пр\.|даңғылы|мкр\.?|микрорайон|шағынаудан)[^\n,.;]{0,40}"
@@ -72,22 +74,40 @@ def _classify_digits(digits: str, raw: str, context: str) -> str | None:
     return None
 
 
-def _window_hit(digits: str) -> tuple[int, int, str] | None:
-    """A valid card/IIN glued inside a longer digit run -> (start_idx, end_idx, type)."""
+def _window_hits(digits: str, text: str, pos: list[int]) -> list[tuple[int, int, str]]:
+    """Every valid number glued inside a longer digit run -> [(start_idx, end_idx, type)].
+
+    Card / IIN windows may sit anywhere (a card glued to other digits). Phone windows (11 digits from 7 or 8) must
+    begin and end at a separator, so a list of phones ("8 770 886 70 42\n8 755 819 64 82") is found without turning
+    every 7 or 8 of a long number into a phone. All windows are returned, not the first: a spurious checksum hit
+    overlapping the real number must not hide it. Overlaps merge in `_resolve`; over-removal is cheap."""
     n = len(digits)
-    for length in _CARD_WINDOWS:
-        for s in range(n - length + 1):
-            if digits[s] in "23456" and luhn_ok(digits[s : s + length]):
-                return s, s + length, "card"
-    for s in range(n - 11):
-        if iin_ok(digits[s : s + 12]):
-            return s, s + 12, "iin"
-    return None
+
+    def bounded(i: int, j: int) -> bool:  # digit i starts a token and digit j ends one (not inside a word / id)
+        before, after = text[pos[i] - 1 : pos[i]] if pos[i] else "", text[pos[j] + 1 : pos[j] + 2]
+        return not before.isalnum() and not after.isalnum()
+
+    hits = [(s, s + length, "card") for length in _CARD_WINDOWS for s in range(n - length + 1)
+            if digits[s] in "23456" and luhn_ok(digits[s : s + length])]  # fmt: skip
+    hits += [(s, s + 12, "iin") for s in range(n - 11) if iin_ok(digits[s : s + 12])]
+    hits += [(s, s + 11, "phone") for s in range(n - 10) if digits[s] in "78" and bounded(s, s + 10)]
+    return hits
+
+
+def _digit_runs(text: str) -> Iterable[re.Match[str]]:
+    """Digit runs of the folded text. A match is capped (ReDoS bound), so a run of more than the cap, e.g. three
+    card numbers in a row, would be cut mid-number and the cut one would leak. After a capped match the search
+    restarts `_RUN_OVERLAP` digits before its end, so the next match holds any number that straddled the cap."""
+    pos = 0
+    while (m := _DIGIT_RUN.search(text, pos)) is not None:
+        yield m
+        digit_at = [m.start() + i for i, c in enumerate(m.group(0)) if c.isdigit()]
+        pos = digit_at[-_RUN_OVERLAP] if len(digit_at) >= _RUN_MAX_DIGITS else m.end()
 
 
 def _number_spans(view: FoldedView) -> Iterable[Span]:
     text = view.folded
-    for m in _DIGIT_RUN.finditer(text):
+    for m in _digit_runs(text):
         raw = m.group(0).rstrip(" -.(")
         pos = [m.start() + i for i, c in enumerate(raw) if c.isdigit()]
         digits = "".join(text[p] for p in pos)
@@ -96,10 +116,10 @@ def _number_spans(view: FoldedView) -> Iterable[Span]:
         if kind:
             a, b = view.to_original(m.start(), m.start() + len(raw))
             yield Span(a, b, kind, "number")
-        elif len(digits) > 12 and (hit := _window_hit(digits)):
-            s, e, t = hit
-            a, b = view.to_original(pos[s], pos[e - 1] + 1)
-            yield Span(a, b, t, "window")
+        elif len(digits) > 12:
+            for s, e, t in _window_hits(digits, text, pos):
+                a, b = view.to_original(pos[s], pos[e - 1] + 1)
+                yield Span(a, b, t, "window")
     yield from _edge_spans(view)
 
 
@@ -162,6 +182,25 @@ def _entropy(s: str) -> float:
     return -sum(c / len(s) * math.log2(c / len(s)) for c in counts.values())
 
 
+def _iban_end(raw: str) -> int | None:
+    """End offset of the longest prefix of `raw` that is a valid IBAN and ends at a group boundary (end of the match,
+    a space or a hyphen). The matcher is greedy and swallows the words and numbers that follow an IBAN
+    ("KZ... thanks", "KZ... 5000 tenge"); the checksum of the whole then fails, so the IBAN must be cut out."""
+    ends = [i for i in range(len(raw), 0, -1) if i == len(raw) or raw[i] in " -"]
+    return next((e for e in ends if iban_ok(raw[:e])), None)
+
+
+def _iban_spans(text: str) -> Iterable[tuple[int, int]]:
+    pos = 0
+    while (m := _IBAN.search(text, pos)) is not None:
+        end = _iban_end(m.group(0))
+        if end is None:
+            pos = m.start() + 1
+        else:
+            yield m.start(), m.start() + end
+            pos = m.start() + end
+
+
 def _regex_spans(view: FoldedView) -> Iterable[Span]:
     text = view.folded
 
@@ -171,13 +210,11 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
 
     for m in _EMAIL.finditer(text):
         yield Span(*mapped(m), "email", "regex")
-    for m in _IBAN.finditer(text):
-        if iban_ok(m.group(0)):
-            yield Span(*mapped(m), "iban", "checksum")
+    for a, b in _iban_spans(text):
+        yield Span(*view.to_original(a, b), "iban", "checksum")
     if view.original != text:  # the fold may rewrite look-alike letters (O, I) inside an IBAN: try the raw text too
-        for m in _IBAN.finditer(view.original):
-            if iban_ok(m.group(0)):
-                yield Span(m.start(), m.end(), "iban", "checksum")
+        for a, b in _iban_spans(view.original):
+            yield Span(a, b, "iban", "checksum")
     for m in _KEYS.finditer(text):
         yield Span(*mapped(m), "api_key", "prefix")
     for m in _HEX.finditer(text):
@@ -201,16 +238,18 @@ def _name_spans(text: str, names: Iterable[str]) -> Iterable[Span]:
             yield Span(m.start(), m.end(), "person", "known_name")
 
 
-def _resolve(spans: list[Span]) -> list[Span]:
+_PRIORITY = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "password": 4, "otp": 5, "phone": 6, "email": 7,
+             "address": 8, "person": 9}  # fmt: skip
+
+
+def _merge(spans: list[Span]) -> list[Span]:
     """Merge overlapping spans; the longer/higher-priority one decides the type."""
-    priority = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "password": 4, "otp": 5, "phone": 6, "email": 7,
-                "address": 8, "person": 9}  # fmt: skip
-    spans.sort(key=lambda s: (s.start, -(s.end - s.start), priority.get(s.type, 99)))
+    spans.sort(key=lambda s: (s.start, -(s.end - s.start), _PRIORITY.get(s.type, 99)))
     out: list[Span] = []
     for s in spans:
         if out and s.start < out[-1].end:
             prev = out[-1]
-            if (s.end - s.start, -priority.get(s.type, 99)) > (prev.end - prev.start, -priority.get(prev.type, 99)):
+            if (s.end - s.start, -_PRIORITY.get(s.type, 99)) > (prev.end - prev.start, -_PRIORITY.get(prev.type, 99)):
                 out[-1] = Span(min(prev.start, s.start), max(prev.end, s.end), s.type, s.detector)
             else:
                 out[-1] = Span(prev.start, max(prev.end, s.end), prev.type, prev.detector)
@@ -219,7 +258,53 @@ def _resolve(spans: list[Span]) -> list[Span]:
     return out
 
 
+def _subtract(span: Span, cuts: list[Span], text: str) -> list[Span]:
+    """`span` minus the (sorted, disjoint) `cuts`; whitespace-only remainders are not worth a label."""
+    pieces, pos = [], span.start
+    for c in cuts:
+        if c.end <= pos or c.start >= span.end:
+            continue
+        if c.start > pos:
+            pieces.append(Span(pos, c.start, span.type, span.detector))
+        pos = max(pos, c.end)
+    if pos < span.end:
+        pieces.append(Span(pos, span.end, span.type, span.detector))
+    return [p for p in pieces if text[p.start : p.end].strip()]
+
+
+def _resolve(spans: list[Span], text: str) -> list[Span]:
+    """Secrets are resolved first and never absorbed by a longer non-secret span (a card inside an address
+    phrase must stay a card: the drop threshold and the index barrier key on the secret class); the other
+    types are merged among themselves and keep only what the secrets do not cover."""
+    secrets = _merge([s for s in spans if s.type in SECRET_TYPES])
+    rest = [p for s in _merge([s for s in spans if s.type not in SECRET_TYPES]) for p in _subtract(s, secrets, text)]
+    return sorted([*secrets, *rest], key=lambda s: (s.start, s.end))
+
+
+_MASK = "\x00"  # not a digit, a separator or a word character: it ends every digit run and token it touches
+_MAX_PASSES = 4
+
+
+def _masked(text: str, spans: Iterable[Span]) -> str:
+    chars = list(text)
+    for s in spans:
+        chars[s.start : s.end] = _MASK * (s.end - s.start)
+    return "".join(chars)
+
+
 def detect_spans(text: str, known_names: Iterable[str] = ()) -> list[Span]:
-    view = fold_for_detection(text)
-    spans = [*_number_spans(view), *_regex_spans(view), *_name_spans(text, known_names)]
-    return _resolve(spans)
+    """All PII spans, to a fixpoint: a number glued to a neighbour that is itself PII ("<phone> <iin>", an IBAN
+    followed by digits) is hidden inside one digit run or token until the neighbour is found, so the found spans are
+    masked (same length: offsets stay valid) and the text is scanned again until nothing new turns up."""
+    names = tuple(known_names)
+    spans: list[Span] = []
+    work = text
+    for _ in range(_MAX_PASSES):
+        view = fold_for_detection(work)
+        found = [*_number_spans(view), *_regex_spans(view), *_name_spans(work, names)]
+        new = [s for s in found if work[s.start : s.end].strip(_MASK)]  # a span over masked text only is not news
+        if not new:
+            break
+        spans.extend(new)
+        work = _masked(work, new)
+    return _resolve(spans, text)
