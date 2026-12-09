@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
+from types import MappingProxyType
 from typing import Any, TypeVar
 
 K = TypeVar("K")
@@ -11,10 +12,10 @@ V = TypeVar("V")
 
 class FrozenMap(Mapping[K, V]):
     __slots__ = ("_data",)
-    _data: dict[K, V]
+    _data: Mapping[K, V]
 
     def __init__(self, data: Mapping[K, V] | Iterable[tuple[K, V]] = ()) -> None:
-        object.__setattr__(self, "_data", dict(data))
+        object.__setattr__(self, "_data", MappingProxyType(dict(data)))  # read-only even via _data
 
     def __getitem__(self, key: K) -> V:
         return self._data[key]
@@ -27,6 +28,9 @@ class FrozenMap(Mapping[K, V]):
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise TypeError("FrozenMap is immutable")
+
+    def __hash__(self) -> int:  # TypeError for unhashable values, like tuple
+        return hash(frozenset(self._data.items()))
 
     def __reduce__(self) -> tuple[type[FrozenMap[K, V]], tuple[dict[K, V]]]:
         return (type(self), (dict(self._data),))

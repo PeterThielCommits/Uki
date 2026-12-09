@@ -49,6 +49,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -108,6 +109,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -164,6 +166,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -222,6 +225,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -282,6 +286,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -342,6 +347,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -402,6 +408,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -462,6 +469,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -520,6 +528,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,
@@ -578,6 +587,7 @@
    }
   },
   "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+  "train_mem_gb_rule": "round half to even, 3 decimals",
   "window": {
    "finalize_min": 10,
    "guard_min": 30,

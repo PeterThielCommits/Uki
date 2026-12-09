@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serial
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
+from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
 
 OsName = Literal["ios", "android"]
@@ -41,10 +42,14 @@ HOT: Mapping[str, frozenset[str]] = FrozenMap({
 SAMPLE_S = 30.0  # protocol 9.2 cadence
 MAX_GAP_S = 4 * SAMPLE_S  # a longer hole in the log means the night is not observed
 WINDOW_MIN = 30.0  # throughput windows at start / end of the night (shrunk to a third of short nights)
+WORKLOAD_TOL = 0.10  # reported tokens_trained vs ∫ tokens_per_s dt over the samples
+MIN_TEMP_COVERAGE = 0.95  # Android: share of samples that must carry a battery temperature
+MAX_LOG_BYTES = 8 * 1024 * 1024  # 5000 samples fit in ~1 MB; never parse an unbounded file
 # reasons that do not depend on the [PROPOSAL] thresholds X / Y / Z: they FAIL even while criteria are a proposal
 _FIXED_REASONS = frozenset({
     "duration", "not_completed", "too_few_nights", "not_measured", "log_incomplete", "sampling_gap",
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
+    "timestamps_not_increasing", "workload_incomplete", "workload_mismatch", "workload_too_small",
 })  # fmt: skip
 Verdict = Literal["PASS", "FAIL", "PROVISIONAL"]
 
@@ -54,6 +59,7 @@ class Criteria(BaseModel):
     status: Literal["proposal", "fixed"]
     max_night_min: float = Field(gt=0, le=1440, allow_inf_nan=False)
     min_nights: int = Field(ge=1, le=100)
+    min_planned_tokens: int = Field(ge=1, le=1_000_000_000)  # a soak night must run a real night workload
     max_consecutive_hot_min: float = Field(ge=0, le=1440, allow_inf_nan=False)  # X
     min_cool_break_min: float = Field(ge=0, le=1440, allow_inf_nan=False)  # a hot run ends only after this much real cooling
     max_throughput_drop: float = Field(ge=0, le=1, allow_inf_nan=False)  # Y
@@ -116,13 +122,23 @@ def load_criteria(path: Path) -> Criteria:
 
 
 def load_night(path: Path) -> dict[str, Any]:
+    """Untrusted file -> validated night, or UkiError(E_SCHEMA_INVALID); never any other exception."""
+
     def reject(_: str) -> NoReturn:  # NaN / Infinity are not JSON numbers (RFC 8259)
         _invalid()
 
-    obj = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject)
-    if not is_valid("soak_night.v1", obj):
+    try:
+        obj = json.loads(read_capped(path, MAX_LOG_BYTES).decode("utf-8"), parse_constant=reject)
+    except (UkiError, ValueError, RecursionError):  # size/symlink, UTF-8, JSON syntax, >4300-digit ints, nesting
         _invalid()
+    _validate(obj)
     return dict(obj)
+
+
+def _validate(night: Any) -> None:
+    if not isinstance(night, Mapping) or not is_valid("soak_night.v1", night):
+        _invalid()
+    _check_finite(night)
 
 
 def _check_finite(night: Mapping[str, Any]) -> None:
@@ -139,79 +155,104 @@ def _check_finite(night: Mapping[str, Any]) -> None:
     walk(night)
 
 
-def _intervals(samples: Sequence[Mapping[str, Any]]) -> list[tuple[float, float, str]]:
-    """Each sample covers [t_i, t_{i+1}); the last one covers one median cadence."""
+Interval = tuple[float, float, str, float]  # start s, end s, thermal state, tokens/s
+
+
+def _intervals(samples: Sequence[Mapping[str, Any]]) -> list[Interval]:
+    """Each sample covers [t_i, t_{i+1}); the last one covers one protocol cadence (timestamps strictly increase)."""
     ts = [float(s["t_s"]) for s in samples]
-    gaps = [b - a for a, b in zip(ts, ts[1:], strict=False)]
-    cadence = statistics.median(gaps) if gaps else SAMPLE_S
-    ends = [*ts[1:], ts[-1] + cadence]
-    return [(a, b, s["thermal_state"]) for a, b, s in zip(ts, ends, samples, strict=True)]
+    ends = [*ts[1:], ts[-1] + SAMPLE_S]
+    return [(a, b, s["thermal_state"], float(s["tokens_per_s"])) for a, b, s in zip(ts, ends, samples, strict=True)]
 
 
-def _hot_run_min(iv: Sequence[tuple[float, float, str]], hot: frozenset[str], cool_break_s: float) -> float:
-    """Longest wall-clock hot run; cool dips shorter than `cool_break_s` do not end it."""
+def _hot_run_min(iv: Sequence[Interval], hot: frozenset[str], cool_break_s: float) -> float:
+    """Longest wall-clock hot run; cool dips shorter than `cool_break_s` do not end it (contiguous heat never does)."""
     best, run_start, last_hot_end = 0.0, None, None
-    for a, b, state in iv:
+    for a, b, state, _ in iv:
         if state not in hot:
             continue
-        if run_start is None or last_hot_end is None or a - last_hot_end >= cool_break_s:
+        gap = 0.0 if last_hot_end is None else a - last_hot_end
+        if run_start is None or (gap > 0 and gap >= cool_break_s):
             run_start = a
         last_hot_end = b
         best = max(best, b - run_start)
     return best / 60
 
 
-def _drop(samples: Sequence[Mapping[str, Any]]) -> float | None:
+def _window_mean(iv: Sequence[Interval], lo: float, hi: float) -> float:
+    """Time-weighted mean tokens/s over [lo, hi): a burst of samples cannot outweigh the minutes around it."""
+    num = den = 0.0
+    for a, b, _, tps in iv:
+        w = max(0.0, min(b, hi) - max(a, lo))
+        num, den = num + w * tps, den + w
+    return num / den if den > 0 else 0.0
+
+
+def _drop(iv: Sequence[Interval]) -> float | None:
     """1 − mean(tok/s, last window) / mean(tok/s, first window); None if the start cannot be measured."""
-    t0, end = float(samples[0]["t_s"]), float(samples[-1]["t_s"])
+    t0, end = iv[0][0], iv[-1][1]
     w = min(WINDOW_MIN * 60, (end - t0) / 3)  # windows never overlap
-    first = [s["tokens_per_s"] for s in samples if s["t_s"] < t0 + w] or [samples[0]["tokens_per_s"]]
-    last = [s["tokens_per_s"] for s in samples if s["t_s"] > end - w] or [samples[-1]["tokens_per_s"]]
-    start = statistics.fmean(first)
-    return None if start <= 0 else max(0.0, 1 - statistics.fmean(last) / start)
+    start = _window_mean(iv, t0, t0 + w)
+    return None if start <= 0 else max(0.0, 1 - _window_mean(iv, end - w, end) / start)
 
 
 def analyze_night(night: Mapping[str, Any], c: Criteria) -> NightResult:
-    _check_finite(night)
-    meta, out = night["meta"], night["outcome"]
-    samples = sorted(night["samples"], key=lambda s: s["t_s"])
+    _validate(night)
+    meta, out, samples = night["meta"], night["outcome"], list(night["samples"])
     os_name, reported = meta["os"], float(out["duration_min"])
     fails: list[str] = []
     if not out["completed"]:
         fails.append("not_completed")
     if meta["device_id"] in c.target_devices and c.target_devices[meta["device_id"]] != os_name:
         fails.append("os_mismatch")
-    if len(samples) < 2:
-        fails.append("log_incomplete")
+    if any(b["t_s"] <= a["t_s"] for a, b in zip(samples, samples[1:], strict=False)):
+        fails.append("timestamps_not_increasing")  # restarts / merged runs / reordering: the night is not observed
+    if "timestamps_not_increasing" in fails:  # schema guarantees ≥ 2 samples
         return NightResult(meta["device_id"], reported, 0.0, 0.0, None, {}, tuple(fails))
-    span_s = float(samples[-1]["t_s"]) - float(samples[0]["t_s"])
+    iv = _intervals(samples)
+    span_s = iv[-1][1] - iv[0][0]
     duration = max(reported, span_s / 60)
     if reported * 60 > span_s + MAX_GAP_S:
         fails.append("log_incomplete")
-    if any(b["t_s"] - a["t_s"] > MAX_GAP_S for a, b in zip(samples, samples[1:], strict=False)):
+    if any(b - a > MAX_GAP_S for a, b, _, _ in iv):
         fails.append("sampling_gap")
     if any(s["thermal_state"] not in STATES[os_name] for s in samples):
         fails.append("thermal_state_os_mismatch")
-    iv = _intervals(samples)
+    fails += _workload_failures(meta, out, iv, c)
     by_state: dict[str, float] = {}
-    for a, b, state in iv:
+    for a, b, state, _ in iv:
         by_state[state] = by_state.get(state, 0.0) + (b - a) / 60
     hot_run = _hot_run_min(iv, HOT[os_name], c.min_cool_break_min * 60)
-    drop = _drop(samples)
+    drop = _drop(iv)
     temps = [float(s["battery_temp_c"]) for s in samples if s.get("battery_temp_c") is not None]
     checks = (("duration", duration > c.max_night_min),
               ("overheat_consecutive", hot_run > c.max_consecutive_hot_min),
               ("throughput_unmeasurable", drop is None),
               ("throughput_drop", drop is not None and drop > c.max_throughput_drop),
-              ("battery_temp_missing", os_name == "android" and not temps),
+              ("battery_temp_missing", os_name == "android" and len(temps) < MIN_TEMP_COVERAGE * len(samples)),
               ("battery_temp", bool(temps) and max(temps) > c.max_battery_temp_c))  # fmt: skip
     fails += [name for name, bad in checks if bad]
     return NightResult(meta["device_id"], duration, hot_run, drop or 0.0, max(temps) if temps else None, by_state,
                        tuple(fails))  # fmt: skip
 
 
+def _workload_failures(meta: Mapping[str, Any], out: Mapping[str, Any], iv: Sequence[Interval], c: Criteria) -> list[str]:
+    planned, trained = int(meta["planned_tokens"]), int(out["tokens_trained"])
+    integrated = sum((b - a) * tps for a, b, _, tps in iv)
+    checks = (("workload_too_small", planned < c.min_planned_tokens),
+              ("workload_incomplete", bool(out["completed"]) and trained < planned),
+              ("workload_mismatch", abs(integrated - trained) > WORKLOAD_TOL * max(trained, integrated, 1.0)))  # fmt: skip
+    return [name for name, bad in checks if bad]
+
+
 def _fingerprint(night: Mapping[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(night["samples"], sort_keys=True).encode()).hexdigest()
+    """Normalised content: order, int/float spelling, optional null keys and a constant time shift do not matter."""
+    smp = sorted(night["samples"], key=lambda x: x["t_s"])
+    t0 = float(smp[0]["t_s"]) if smp else 0.0
+    temp = [x.get("battery_temp_c") for x in smp]
+    rows = [(round(float(x["t_s"]) - t0, 3), round(float(x["tokens_per_s"]), 6), x["thermal_state"],
+             None if tc is None else round(float(tc), 3)) for x, tc in zip(smp, temp, strict=True)]  # fmt: skip
+    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
 def _device(results: Sequence[NightResult], c: Criteria, extra: Iterable[str] = ()) -> DeviceVerdict:
@@ -224,13 +265,16 @@ def _device(results: Sequence[NightResult], c: Criteria, extra: Iterable[str] = 
         reasons.append("too_few_nights")
     if not reasons:
         return DeviceVerdict("PASS" if c.status == "fixed" else "PROVISIONAL", (), len(results), span)
-    if c.status != "fixed" and not set(reasons) <= _FIXED_REASONS:
-        return DeviceVerdict("PROVISIONAL", tuple(reasons), len(results), span)
-    return DeviceVerdict("FAIL", tuple(reasons), len(results), span)
+    if c.status == "fixed" or set(reasons) & _FIXED_REASONS:  # an integrity failure is never softened
+        return DeviceVerdict("FAIL", tuple(reasons), len(results), span)
+    return DeviceVerdict("PROVISIONAL", tuple(reasons), len(results), span)
 
 
 def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthetic: bool = False) -> GateVerdict:
     """Each (device, night_index) and each distinct sample log counts once; a repeat marks the device duplicate_night."""
+    nights = list(nights)
+    for n in nights:
+        _validate(n)
     usable = [n for n in nights if allow_synthetic or not n["meta"]["synthetic"]]
     by_dev: dict[str, list[NightResult]] = {d: [] for d in c.target_devices}
     dup: set[str] = set()
@@ -240,7 +284,6 @@ def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthet
         dev = n["meta"]["device_id"]
         if dev not in by_dev:
             continue
-        _check_finite(n)
         key, fp = (dev, int(n["meta"]["night_index"])), _fingerprint(n)
         if key in seen_idx or fp in seen_log:
             dup.add(dev)

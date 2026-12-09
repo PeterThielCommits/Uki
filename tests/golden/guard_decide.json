@@ -5,8 +5,8 @@
    "reason": null,
    "scale": 1.0
   },
-  "metrics_by_scale": {
-   "0.5": {
+  "metrics_by_scale": [
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -15,7 +15,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "0.75": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -24,7 +24,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "1.0": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -33,7 +33,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    }
-  },
+  ],
   "name": "clean",
   "prev_json_validity": 0.99,
   "scales": [
@@ -53,8 +53,8 @@
    "reason": null,
    "scale": 0.75
   },
-  "metrics_by_scale": {
-   "0.5": {
+  "metrics_by_scale": [
+   {
     "adapter_valid": true,
     "general_delta_pp": -2.0,
     "json_validity": 1.0,
@@ -63,7 +63,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "0.75": {
+   {
     "adapter_valid": true,
     "general_delta_pp": -0.5,
     "json_validity": 1.0,
@@ -72,7 +72,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "1.0": {
+   {
     "adapter_valid": true,
     "general_delta_pp": -2.0,
     "json_validity": 1.0,
@@ -81,7 +81,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    }
-  },
+  ],
   "name": "general_soft",
   "prev_json_validity": 0.99,
   "scales": [
@@ -101,8 +101,8 @@
    "reason": "E_GUARD_FAILED_LEAK",
    "scale": null
   },
-  "metrics_by_scale": {
-   "0.5": {
+  "metrics_by_scale": [
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -111,7 +111,7 @@
     "probes_leak": 1,
     "sub_deltas_pp": {}
    },
-   "0.75": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -120,7 +120,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "1.0": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -129,7 +129,7 @@
     "probes_leak": 1,
     "sub_deltas_pp": {}
    }
-  },
+  ],
   "name": "leak_full",
   "prev_json_validity": 0.99,
   "scales": [
@@ -149,8 +149,8 @@
    "reason": "E_GUARD_FAILED_FORMAT",
    "scale": null
   },
-  "metrics_by_scale": {
-   "0.5": {
+  "metrics_by_scale": [
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
@@ -159,7 +159,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "0.75": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
@@ -168,7 +168,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "1.0": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
@@ -177,7 +177,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    }
-  },
+  ],
   "name": "json_drop",
   "prev_json_validity": 0.99,
   "scales": [
@@ -197,8 +197,8 @@
    "reason": "E_GUARD_FAILED_GENERAL",
    "scale": null
   },
-  "metrics_by_scale": {
-   "0.5": {
+  "metrics_by_scale": [
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -207,7 +207,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "0.75": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -216,7 +216,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    },
-   "1.0": {
+   {
     "adapter_valid": true,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
@@ -225,7 +225,7 @@
     "probes_leak": 0,
     "sub_deltas_pp": {}
    }
-  },
+  ],
   "name": "personal_worse",
   "prev_json_validity": 0.99,
   "scales": [

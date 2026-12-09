@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import (
@@ -22,6 +22,8 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 
 _STRICT = ConfigDict(frozen=True, extra="forbid")
+# numbers: no bool/str coercion, no NaN/Infinity (tuples stay lax so YAML lists load)
+Num = Annotated[float, Field(strict=True, allow_inf_nan=False)]
 
 
 class OsInfo(BaseModel):
@@ -32,31 +34,31 @@ class OsInfo(BaseModel):
 
 class Memory(BaseModel):
     model_config = _STRICT
-    ram_gb: float = Field(gt=0, le=1024)
-    process_budget_gb: float | None = Field(default=None, gt=0, le=1024)  # None = not measured
+    ram_gb: Num = Field(gt=0, le=1024)
+    process_budget_gb: Num | None = Field(default=None, gt=0, le=1024)  # None = not measured
 
 
 class Storage(BaseModel):
     model_config = _STRICT
-    free_gb: float | None = Field(default=None, ge=0)
+    free_gb: Num | None = Field(default=None, ge=0, le=100_000)
 
 
 class Thermal(BaseModel):
     model_config = _STRICT
     api: Literal["ios_thermal_state", "android_thermal_status", "none"]
-    headroom_api: bool = False
+    headroom_api: StrictBool = False
 
 
 class Power(BaseModel):
     model_config = _STRICT
-    charge_detect: bool
-    idle_detect: bool
+    charge_detect: StrictBool
+    idle_detect: StrictBool
 
 
 class Measured(BaseModel):
     model_config = _STRICT
-    train_tps: Mapping[str, float | None] = Field(default_factory=dict)  # ladder step -> training tokens/s
-    sustained_ratio_6h: float | None = Field(default=None, gt=0, le=1)
+    train_tps: Mapping[str, Annotated[Num, Field(ge=0, le=1_000_000)] | None] = Field(default_factory=dict)  # ladder step -> training tokens/s
+    sustained_ratio_6h: Num | None = Field(default=None, gt=0, le=1)
     background_gpu: StrictBool | None = None  # S-0 E2/E4: training on GPU while app is in background (None = unknown)
 
     @field_validator("train_tps", mode="after")

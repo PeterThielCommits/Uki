@@ -1,7 +1,8 @@
 """Lab TrainBackend over PyTorch + PEFT LoRA (CPU). Implements uki.runtime.chunk.TrainBackend.
 
 Determinism: the batch and the dropout RNG of step t are pure functions of (seed, t), so the backend needs no
-data cursor or RNG state beyond `global_step`; snapshot = LoRA weights + AdamW state (safetensors only, no pickle).
+data cursor or RNG state beyond `global_step`; snapshot = LoRA weights + AdamW state + lr (safetensors only, no
+pickle). All seeding happens inside `torch.random.fork_rng`, so the caller's global RNG is never touched.
 """
 
 from __future__ import annotations
@@ -21,8 +22,9 @@ class TorchLoraBackend:
                  batch: int = 2, seed: int = 42) -> None:  # fmt: skip
         cfg = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=0.05, task_type="CAUSAL_LM",
                          target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])  # fmt: skip
-        torch.manual_seed(seed)
-        self.model = get_peft_model(model, cfg)
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(seed)
+            self.model = get_peft_model(model, cfg)
         self.params = {n: p for n, p in self.model.named_parameters() if p.requires_grad}
         for p in self.params.values():
             p.data = p.data.float()
@@ -46,11 +48,12 @@ class TorchLoraBackend:
 
     def step(self) -> float:
         t = self._step + 1
-        torch.manual_seed(self.seed * 7_919 + t)  # dropout RNG = f(seed, t)
         ids = self._batch(t)
         self.model.train()
-        loss = self.model(input_ids=ids, labels=ids).loss
-        loss.backward()
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(self.seed * 7_919 + t)  # dropout RNG = f(seed, t)
+            loss = self.model(input_ids=ids, labels=ids).loss
+            loss.backward()
         torch.nn.utils.clip_grad_norm_(list(self.params.values()), 1.0)
         self.opt.step()
         self.opt.zero_grad(set_to_none=True)
@@ -67,7 +70,8 @@ class TorchLoraBackend:
             if s:
                 opt_t[f"{i}.exp_avg"], opt_t[f"{i}.exp_avg_sq"] = s["exp_avg"], s["exp_avg_sq"]
                 steps[str(i)] = float(s["step"])
-        meta = {"step": str(self._step), "tokens": str(self._tokens), "opt_steps": json.dumps(steps)}
+        meta = {"step": str(self._step), "tokens": str(self._tokens), "opt_steps": json.dumps(steps),
+                "lr": repr(float(self.opt.param_groups[0]["lr"]))}  # constant lr today; a schedule must resume too
         return {"adapter.safetensors": st_save(adapter, metadata=meta), "opt_state.safetensors": st_save(opt_t or {"_": torch.zeros(1)})}
 
     def restore(self, files: Mapping[str, bytes]) -> None:
@@ -77,6 +81,8 @@ class TorchLoraBackend:
         names = list(self.params)
         if set(adapter) != set(names):
             raise ValueError("adapter tensors do not match this model's LoRA parameters")
+        if float(meta.get("lr", "nan")) != float(self.opt.param_groups[0]["lr"]):
+            raise ValueError("snapshot learning rate differs from this backend's schedule")
         with torch.no_grad():
             for n in names:
                 self.params[n].copy_(adapter[n])

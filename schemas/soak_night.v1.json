@@ -21,7 +21,8 @@
         "night_index",
         "model_step",
         "ambient_c",
-        "synthetic"
+        "synthetic",
+        "planned_tokens"
       ],
       "properties": {
         "protocol": {
@@ -50,10 +51,17 @@
           "maxLength": 32
         },
         "ambient_c": {
-          "type": "number"
+          "type": "number",
+          "minimum": -40,
+          "maximum": 80
         },
         "synthetic": {
           "type": "boolean"
+        },
+        "planned_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
         }
       }
     },
@@ -74,11 +82,13 @@
         "properties": {
           "t_s": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 1000000
           },
           "tokens_per_s": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 1000000
           },
           "thermal_state": {
             "enum": [
@@ -98,13 +108,17 @@
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "minimum": 0,
+            "maximum": 100
           },
           "battery_temp_c": {
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "minimum": -40,
+            "maximum": 120
           },
           "battery_pct": {
             "type": "number",
@@ -116,7 +130,8 @@
           },
           "rss_mb": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 10000000
           }
         }
       },
@@ -128,7 +143,8 @@
       "required": [
         "completed",
         "duration_min",
-        "abort_reason"
+        "abort_reason",
+        "tokens_trained"
       ],
       "properties": {
         "completed": {
@@ -136,7 +152,8 @@
         },
         "duration_min": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 10000
         },
         "abort_reason": {
           "type": [
@@ -144,6 +161,11 @@
             "null"
           ],
           "pattern": "^E_[A-Z_]+$"
+        },
+        "tokens_trained": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
         }
       },
       "allOf": [

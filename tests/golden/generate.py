@@ -58,6 +58,7 @@ def plans() -> list[dict[str, Any]]:
         plan = solve(p, QWEN3_LADDER, NightWindow(), duty, min_tok, comp)
         out.append({"name": name, "profile": raw, "duty": duty, "min_tokens": min_tok, "companion_available": comp,
                     "window": asdict(NightWindow()), "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+                    "train_mem_gb_rule": "round half to even, 3 decimals",
                     "expect": asdict(plan)})  # fmt: skip
     return out
 
@@ -134,7 +135,7 @@ def guard_cases() -> list[dict[str, Any]]:
             return GuardMetrics(**full[s])
 
         d: Decision = decide(ev, prev_json_validity=0.99, th=th)
-        out.append({"name": name, "scales": list(SCALES), "metrics_by_scale": {str(k): v for k, v in full.items()},
+        out.append({"name": name, "scales": list(SCALES), "metrics_by_scale": [full[sc] for sc in SCALES],
                     "prev_json_validity": 0.99,
                     "thresholds": asdict(th), "expect": {"decision": d.decision, "scale": d.scale,
                                                          "reason": d.reason.value if d.reason else None}})  # fmt: skip

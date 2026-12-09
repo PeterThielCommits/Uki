@@ -4,6 +4,7 @@
 status: proposal
 max_night_min: 360
 min_nights: 3
+min_planned_tokens: 100000       # [PROPOSAL] a soak night runs a real night workload (Q12 dose-response; PlanSolver min_tokens)
 max_consecutive_hot_min: 10      # [PROPOSAL] X: minutes in a row at iOS serious+ / Android SEVERE+
 min_cool_break_min: 5            # [PROPOSAL] a hot run ends only after this many minutes below serious/SEVERE
 max_throughput_drop: 0.30        # [PROPOSAL] Y: 1 − (tok/s in the last 30 min / first 30 min)

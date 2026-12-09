@@ -10,7 +10,8 @@ from uki.core.errors import UkiError
 from uki.eval.gate2 import Criteria, analyze_night, gate_verdict, load_criteria, load_night
 
 CRIT = Criteria(max_night_min=360, max_consecutive_hot_min=10, min_cool_break_min=5, max_throughput_drop=0.30,
-                max_battery_temp_c=42.0, min_nights=3, status="fixed", target_devices={"d1": "ios", "d2": "ios"})  # fmt: skip
+                max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="fixed",
+                target_devices={"d1": "ios", "d2": "ios"})  # fmt: skip
 
 
 def _night(device="d1", minutes=300, hot_from=None, hot_len=0, drop=0.1, temp=38.0, completed=True, os_name="ios",
@@ -25,10 +26,12 @@ def _night(device="d1", minutes=300, hot_from=None, hot_len=0, drop=0.1, temp=38
         samples.append({"t_s": t, "tokens_per_s": 100.0 * (1 - drop * frac) + jitter, "thermal_state": states[hot],
                         "battery_temp_c": temp if os_name == "android" else None, "battery_pct": 60.0,
                         "charging": True, "rss_mb": 1500.0})  # fmt: skip
+    tokens = int(sum(smp["tokens_per_s"] * 30 for smp in samples))  # what the device reports it trained
     return {"meta": {"protocol": "9.2-v1", "device_id": device, "os": os_name, "os_version": "26", "night_index": night,
-                     "model_step": "qwen3-1.7b", "ambient_c": 22.0, "synthetic": True},
+                     "model_step": "qwen3-1.7b", "ambient_c": 22.0, "synthetic": True, "planned_tokens": max(1, tokens)},
             "samples": samples,
-            "outcome": {"completed": completed, "duration_min": float(minutes), "abort_reason": None if completed else "E_THERMAL_CRITICAL"}}  # fmt: skip
+            "outcome": {"completed": completed, "duration_min": float(minutes), "tokens_trained": tokens,
+                        "abort_reason": None if completed else "E_THERMAL_CRITICAL"}}  # fmt: skip
 
 
 def test_clean_night_passes() -> None:
@@ -182,9 +185,9 @@ def test_night_length_comes_from_samples_and_logs_must_cover_it() -> None:
     short = _night(minutes=10)
     short["outcome"]["duration_min"] = 300.0  # log cut short
     assert "log_incomplete" in analyze_night(short, CRIT).failures
-    for samples in ([], _night(minutes=10)["samples"][:1]):
-        r = analyze_night({**short, "samples": samples}, CRIT)
-        assert "log_incomplete" in r.failures
+    for samples in ([], _night(minutes=10)["samples"][:1]):  # schema: ≥ 2 samples, checked in memory too
+        with pytest.raises(UkiError):
+            analyze_night({**short, "samples": samples}, CRIT)
 
 
 def test_schema_needs_two_samples_and_consistent_outcome(tmp_path: Path) -> None:
@@ -254,3 +257,96 @@ def test_criteria_types_are_validated(tmp_path: Path, patch: str) -> None:
     c.write_text("".join(lines) + patch, encoding="utf-8")
     with pytest.raises(UkiError):
         load_criteria(c)
+
+
+# --- security re-review of 1355791 -------------------------------------------------------------------------------------
+def _real(n):
+    return {**n, "meta": {**n["meta"], "synthetic": False}}
+
+
+def test_timestamps_must_strictly_increase() -> None:
+    n = _night(minutes=300)
+    restarted = n["samples"][:300] + [{**smp, "t_s": smp["t_s"]} for smp in n["samples"][:300]]  # timer reset
+    assert "timestamps_not_increasing" in analyze_night({**n, "samples": restarted}, CRIT).failures
+    assert "timestamps_not_increasing" in analyze_night({**n, "samples": n["samples"][::-1]}, CRIT).failures
+
+
+def test_the_planned_workload_must_be_done_and_match_the_samples() -> None:
+    n = _night(minutes=300)
+    short = {**n, "outcome": {**n["outcome"], "tokens_trained": n["meta"]["planned_tokens"] // 2}}
+    assert "workload_incomplete" in analyze_night(short, CRIT).failures
+    inflated = {**n, "outcome": {**n["outcome"], "tokens_trained": n["outcome"]["tokens_trained"] * 2},
+                "meta": {**n["meta"], "planned_tokens": n["outcome"]["tokens_trained"] * 2}}  # fmt: skip
+    assert "workload_mismatch" in analyze_night(inflated, CRIT).failures
+    tiny = _night(minutes=1)  # a "night" of one minute proves nothing about a real workload
+    assert "workload_too_small" in analyze_night(tiny, CRIT).failures
+
+
+def test_duplicate_detection_survives_reformatting() -> None:
+    base = _real(_night("d1", night=0))
+    floats = {**base, "meta": {**base["meta"], "night_index": 1},
+              "samples": [{**smp, "t_s": float(smp["t_s"]) + 600.0, "thermal_headroom": None} for smp in base["samples"]]}  # fmt: skip
+    v = gate_verdict([base, floats, _real(_night("d1", night=2))], CRIT)
+    assert "duplicate_night" in v.devices["d1"].reasons and v.devices["d1"].verdict == "FAIL"
+
+
+def test_integrity_failure_is_never_softened_by_a_threshold_failure() -> None:
+    crit = Criteria(**{**CRIT.model_dump(), "status": "proposal"})
+    nights = [_night("d1", night=i, drop=0.5) for i in range(2)]  # too_few_nights + throughput_drop
+    v = gate_verdict(nights, crit, allow_synthetic=True)
+    assert v.devices["d1"].verdict == "FAIL"
+
+
+def test_zero_cool_break_still_sees_continuous_heat() -> None:
+    crit = Criteria(**{**CRIT.model_dump(), "min_cool_break_min": 0})
+    r = analyze_night(_night(minutes=300, hot_from=0, hot_len=300), crit)
+    assert r.max_consecutive_hot_min == pytest.approx(300.0) and "overheat_consecutive" in r.failures
+
+
+@pytest.mark.parametrize(
+    "blob",
+    [b"{not json", b"\xff\xfe\x00", b"[" * 100_000 + b"]" * 100_000, b'{"a": ' + b"9" * 5000 + b"}",
+     b" " * (9 * 1024 * 1024)],
+)  # fmt: skip
+def test_malformed_files_raise_uki_error_only(tmp_path: Path, blob: bytes) -> None:
+    f = tmp_path / "n.json"
+    f.write_bytes(blob)
+    with pytest.raises(UkiError):
+        load_night(f)
+
+
+@pytest.mark.parametrize(
+    ("where", "value"),
+    [("t_s", 10**400), ("tokens_per_s", 1.7e308), ("battery_temp_c", -273.0), ("rss_mb", 1e300)],
+)  # fmt: skip
+def test_schema_bounds_reject_absurd_numbers(tmp_path: Path, where: str, value: float) -> None:
+    n = _night(minutes=10, os_name="android")
+    n["samples"][-1][where] = value
+    with pytest.raises(UkiError):
+        load_night(_write(tmp_path, json.dumps(n)))
+
+
+def test_android_needs_battery_temperature_on_almost_every_sample() -> None:
+    n = _night(os_name="android", temp=55.0)
+    for smp in n["samples"][1:]:
+        smp["battery_temp_c"] = None
+    n["samples"][0]["battery_temp_c"] = 30.0
+    assert "battery_temp_missing" in analyze_night(n, CRIT).failures
+
+
+def test_throughput_windows_are_time_weighted() -> None:
+    n = _night(minutes=300, drop=0.6)
+    end = n["samples"][-1]["t_s"]
+    burst = [{**n["samples"][-1], "t_s": end + 0.01 * (k + 1), "tokens_per_s": 100.0} for k in range(1000)]
+    r = analyze_night({**n, "samples": n["samples"] + burst}, CRIT)
+    assert "throughput_drop" in r.failures
+
+
+def test_in_memory_logs_are_validated_too() -> None:
+    n = _night()
+    for smp in n["samples"]:
+        smp["tokens_per_s"] = True
+    with pytest.raises(UkiError):
+        analyze_night(n, CRIT)
+    with pytest.raises(UkiError):
+        gate_verdict([{"meta": {"synthetic": False, "device_id": "d1"}}], CRIT)
