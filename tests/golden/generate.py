@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -76,9 +76,19 @@ ANDROID_TRACE = [(0, "none", 0.2), (30, "none", 0.95), (60, "moderate", 0.8), (9
                  (400, "none", None), (1000, "none", None), (1030, "none", None)]  # fmt: skip
 
 
-# ADR-0014: 60 s budget pause, run ends at 150 s (R = 150 -> budget 60 x 420 / 150 = 168, capped at x2 = 120)
-IOS_BUDGET_TRACE = [(t, "serious", None) for t in range(0, 150, 30)] + [(t, "nominal", None) for t in range(150, 1200, 30)]
+# ADR-0014: 60 s budget pause, run ends at 150 s (R = 150 -> budget 60 x 300 / 150 = 120, capped at x2 = 120)
+IOS_BUDGET_TRACE = [(t, "serious", None) for t in range(0, 150, 30)] + [
+    (t, "nominal", None) for t in range(150, 1200, 30)
+]
 IOS_BUDGET_TRACE += [(t, "serious", None) for t in range(1200, 1350, 30)]
+
+
+# uncapped and floor paths: budget 300 s, run R = 570 (last hot reading 540, first cool 570) -> 300 x 300 / 570 = 157.894...; then R = 1530 -> floor 60
+IOS_BUDGET_UNCAPPED_CFG = {"max_hot_run_s": 300.0}  # everything else as IOS (target 300, floor 60, break 300)
+IOS_BUDGET_UNCAPPED_TRACE = [(t, "serious", None) for t in range(0, 570, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(570, 1500, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "serious", None) for t in range(1500, 3030, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(3030, 3600, 30)]
 
 
 def governor(cfg: Any, trace: list[tuple[int, str, float | None]]) -> list[dict[str, Any]]:
@@ -124,7 +134,9 @@ def parity_cases() -> list[dict[str, Any]]:
 
 
 def _metrics(m: GuardMetrics) -> dict[str, Any]:
-    return {f: dict(getattr(m, f)) if f == "sub_deltas_pp" else getattr(m, f) for f in GuardMetrics.__dataclass_fields__}
+    return {
+        f: dict(getattr(m, f)) if f == "sub_deltas_pp" else getattr(m, f) for f in GuardMetrics.__dataclass_fields__
+    }
 
 
 def guard_cases() -> list[dict[str, Any]]:
@@ -135,7 +147,10 @@ def guard_cases() -> list[dict[str, Any]]:
     out = []
     for name, per_scale in cases.items():
         # every scale gets its metrics written out in full: a port must not guess defaults or fallbacks
-        full = {sc: _metrics(GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(sc, per_scale[1.0])})) for sc in SCALES}
+        full = {
+            sc: _metrics(GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(sc, per_scale[1.0])}))
+            for sc in SCALES
+        }
 
         def ev(s: float, full: dict[float, dict[str, Any]] = full) -> GuardMetrics:
             return GuardMetrics(**full[s])
@@ -167,14 +182,49 @@ def soak_chain() -> dict[str, Any]:
     """ADR-0015 test vector: fixed-format lines, SHA-256 chain, HMAC over head + outcome line (test key only)."""
     from uki.runtime.soaklog import SoakRecorder, meta_line, outcome_line, sample_line
 
-    meta = {"protocol": "9.2-v1", "device_id": "d1-iphone-flagship", "os": "ios", "os_version": "26.1", "night_index": 2,
-            "model_step": "qwen3-1.7b", "ambient_c": 22.5, "synthetic": False, "planned_tokens": 100000}
-    samples = [{"t_s": 0, "tokens_per_s": 41.25, "thermal_state": "nominal", "thermal_headroom": None,
-                "battery_temp_c": None, "battery_pct": 81.0, "charging": True, "rss_mb": 2048.5},
-               {"t_s": 30.0, "tokens_per_s": 40.1234567, "thermal_state": "fair", "battery_pct": 81.25,
-                "charging": True, "rss_mb": 2050.0},
-               {"t_s": 60.5, "tokens_per_s": 0.0, "thermal_state": "serious", "thermal_headroom": 0.95,
-                "battery_temp_c": 36.75, "battery_pct": 81.5, "charging": False, "rss_mb": 2050.0}]
+    meta = {
+        "protocol": "9.2-v1",
+        "device_id": "d1-iphone-flagship",
+        "os": "ios",
+        "os_version": "26.1",
+        "night_index": 2,
+        "model_step": "qwen3-1.7b",
+        "campaign_id": "golden-campaign",
+        "started_at": "2026-01-01T22:00:00Z",
+        "ambient_c": 22.5,
+        "synthetic": False,
+        "planned_tokens": 100000,
+    }
+    samples = [
+        {
+            "t_s": 0,
+            "tokens_per_s": 41.25,
+            "thermal_state": "nominal",
+            "thermal_headroom": None,
+            "battery_temp_c": None,
+            "battery_pct": 81.0,
+            "charging": True,
+            "rss_mb": 2048.5,
+        },
+        {
+            "t_s": 30.0,
+            "tokens_per_s": 40.1234567,
+            "thermal_state": "fair",
+            "battery_pct": 81.25,
+            "charging": True,
+            "rss_mb": 2050.0,
+        },
+        {
+            "t_s": 60.5,
+            "tokens_per_s": 0.0,
+            "thermal_state": "serious",
+            "thermal_headroom": 0.95,
+            "battery_temp_c": 36.75,
+            "battery_pct": 81.5,
+            "charging": False,
+            "rss_mb": 2050.0,
+        },
+    ]
     outcome = {"completed": True, "duration_min": 1.5, "tokens_trained": 2437, "abort_reason": None}
     rec = SoakRecorder.start(meta, key_id="golden", key=bytes.fromhex(HMAC_KEY_HEX))
     for smp in samples:
@@ -189,6 +239,7 @@ def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
             "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
+            "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
             "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
 

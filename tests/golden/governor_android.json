@@ -127,7 +127,7 @@
  },
  {
   "expect": {
-   "budget_s": 81.29032258064517,
+   "budget_s": 60.0,
    "duty": 1.0,
    "held_state": "none",
    "paused": false,
@@ -141,7 +141,7 @@
  },
  {
   "expect": {
-   "budget_s": 81.29032258064517,
+   "budget_s": 60.0,
    "duty": 1.0,
    "held_state": "none",
    "paused": false,
