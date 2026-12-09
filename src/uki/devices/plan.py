@@ -18,6 +18,7 @@ CONSERVATIVE_SUSTAINED = 0.5  # unmeasured 6 h sustained ratio [PROPOSAL, ADR-00
 SEQ_OPTIONS = (512, 256)  # fallback ladder rung 2: shorter seq
 
 Mode = Literal["train_local", "companion", "rag_skills_only"]
+Execution = Literal["background", "night_mode"]  # night_mode = GO-NIGHT-MODE (8.5): app on screen, on charger
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class NightPlan:
     tokens_per_night: int = 0
     train_mem_gb: float | None = None
     rejected: tuple[str, ...] = ()  # "<step>:<why>" for the report (no user data)
+    execution: Execution | None = None  # only for train_local
 
 
 def _budget_gb(p: DeviceProfile) -> float:
@@ -86,7 +88,10 @@ def solve(
         for seq in SEQ_OPTIONS:
             mem = train_memory_gb(step, seq)
             if mem <= limit:
-                return NightPlan("train_local", step.name, seq, tokens, round(mem, 3), tuple(rejected))
+                # background only when S-0 measured GPU training in background; otherwise the honest default is
+                # night mode (foreground on charger), shown to the user as such (5.6: mode visible in the API)
+                execution: Execution = "background" if profile.measured.background_gpu is True else "night_mode"
+                return NightPlan("train_local", step.name, seq, tokens, round(mem, 3), tuple(rejected), execution)
         rejected.append(f"{step.name}:memory")
     mode: Mode = "companion" if companion_available else "rag_skills_only"
     return NightPlan(mode, rejected=tuple(rejected))

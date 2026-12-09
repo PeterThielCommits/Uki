@@ -188,3 +188,36 @@ def test_faster_device_never_fewer_tokens_on_same_step(t1: float, k: float) -> N
 def test_model_step_validation() -> None:
     with pytest.raises(ValueError):
         ModelStep("x", params=0, layers=1, hidden=1, intermediate=1, vocab=1, heads=1, kv_heads=1, head_dim=1, rank=1)
+
+
+# --- GO-NIGHT-MODE (8.5) -----------------------------------------------------------------------------------------------
+def _bg(flag):
+    raw = _profile(budget=4.0, tps={"qwen3-1.7b": 50.0}, sustained=0.9).model_dump()
+    raw["measured"]["background_gpu"] = flag
+    return parse_profile(raw)
+
+
+@pytest.mark.parametrize(("flag", "expected"), [(True, "background"), (False, "night_mode"), (None, "night_mode")])
+def test_execution_mode_follows_measured_background_gpu(flag, expected) -> None:
+    plan = solve(_bg(flag), QWEN3_LADDER, W, 0.6, 1, False)
+    assert plan.mode == "train_local" and plan.execution == expected
+
+
+def test_execution_only_set_for_local_training() -> None:
+    assert solve(_profile(budget=8.0, tps={}, sustained=None), QWEN3_LADDER, W, 0.6, 1, True).execution is None
+
+
+def test_train_tps_is_immutable_and_dumps() -> None:
+    p = _profile(tps={"qwen3-0.6b": 1.0})
+    with pytest.raises(TypeError):
+        p.measured.train_tps["qwen3-0.6b"] = 2.0  # type: ignore[index]
+    assert p.model_dump()["measured"]["train_tps"] == {"qwen3-0.6b": 1.0}
+
+
+def test_simulated_profile_cannot_claim_background_gpu() -> None:
+    raw = _profile().model_dump()
+    raw.update(source="simulated")
+    raw["memory"]["process_budget_gb"] = None
+    raw["measured"] = {"train_tps": {}, "sustained_ratio_6h": None, "background_gpu": True}
+    with pytest.raises(UkiError):
+        parse_profile(raw)

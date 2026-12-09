@@ -1,0 +1,10 @@
+# Gate 2 criteria (ТЗ: ночь ≤ 6 ч, без перегрева, на каждом целевом устройстве; 9.4: ≥ 3 ночи).
+# max_night_min and min_nights are fixed by the ТЗ. The three "no overheat" thresholds are [PROPOSAL] until
+# ADR-0013 fixes them from S-0 E1 data BEFORE E5; while status != fixed the analyzer can never output PASS.
+status: proposal
+max_night_min: 360
+min_nights: 3
+max_consecutive_hot_min: 10      # [PROPOSAL] X: minutes in a row at iOS serious+ / Android SEVERE+
+max_throughput_drop: 0.30        # [PROPOSAL] Y: 1 − (tok/s in the last 30 min / first 30 min)
+max_battery_temp_c: 42.0         # [PROPOSAL] Z: Android battery temperature; iOS does not expose it [VERIFY vendor specs]
+target_devices: [d1-iphone-flagship, d2-iphone-older, d3-android-flagship, d4-android-mid-kz]

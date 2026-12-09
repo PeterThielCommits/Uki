@@ -10,3 +10,4 @@ backends: [mlx_metal]   # [HYPOTHESIS] until S-0 E1/E4
 measured:
   train_tps: {qwen3-0.6b: null, qwen3-1.7b: null, qwen3-4b: null}
   sustained_ratio_6h: null
+  background_gpu: null   # S-0 E2/E4

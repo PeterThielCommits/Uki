@@ -1,0 +1,122 @@
+[
+ {
+  "expect": {
+   "infer_gb_4k": 3.215229776,
+   "lora_params": 33030144,
+   "train_gb": 3.6260094240000003
+  },
+  "seq": 512,
+  "step": {
+   "head_dim": 128,
+   "heads": 32,
+   "hidden": 2560,
+   "intermediate": 9728,
+   "kv_heads": 8,
+   "layers": 36,
+   "name": "qwen3-4b",
+   "params": 4020000000.0,
+   "rank": 16,
+   "vocab": 151936
+  }
+ },
+ {
+  "expect": {
+   "infer_gb_4k": 3.215229776,
+   "lora_params": 33030144,
+   "train_gb": 3.3828708640000005
+  },
+  "seq": 256,
+  "step": {
+   "head_dim": 128,
+   "heads": 32,
+   "hidden": 2560,
+   "intermediate": 9728,
+   "kv_heads": 8,
+   "layers": 36,
+   "name": "qwen3-4b",
+   "params": 4020000000.0,
+   "rank": 16,
+   "vocab": 151936
+  }
+ },
+ {
+  "expect": {
+   "infer_gb_4k": 1.787585472,
+   "lora_params": 17432576,
+   "train_gb": 2.021155776
+  },
+  "seq": 512,
+  "step": {
+   "head_dim": 128,
+   "heads": 16,
+   "hidden": 2048,
+   "intermediate": 6144,
+   "kv_heads": 8,
+   "layers": 28,
+   "name": "qwen3-1.7b",
+   "params": 1720574976,
+   "rank": 16,
+   "vocab": 151936
+  }
+ },
+ {
+  "expect": {
+   "infer_gb_4k": 1.787585472,
+   "lora_params": 17432576,
+   "train_gb": 1.8089502080000002
+  },
+  "seq": 256,
+  "step": {
+   "head_dim": 128,
+   "heads": 16,
+   "hidden": 2048,
+   "intermediate": 6144,
+   "kv_heads": 8,
+   "layers": 28,
+   "name": "qwen3-1.7b",
+   "params": 1720574976,
+   "rank": 16,
+   "vocab": 151936
+  }
+ },
+ {
+  "expect": {
+   "infer_gb_4k": 1.155040128,
+   "lora_params": 5046272,
+   "train_gb": 1.133806464
+  },
+  "seq": 512,
+  "step": {
+   "head_dim": 128,
+   "heads": 16,
+   "hidden": 1024,
+   "intermediate": 3072,
+   "kv_heads": 8,
+   "layers": 28,
+   "name": "qwen3-0.6b",
+   "params": 596049920,
+   "rank": 8,
+   "vocab": 151936
+  }
+ },
+ {
+  "expect": {
+   "infer_gb_4k": 1.155040128,
+   "lora_params": 5046272,
+   "train_gb": 0.949912448
+  },
+  "seq": 256,
+  "step": {
+   "head_dim": 128,
+   "heads": 16,
+   "hidden": 1024,
+   "intermediate": 3072,
+   "kv_heads": 8,
+   "layers": 28,
+   "name": "qwen3-0.6b",
+   "params": 596049920,
+   "rank": 8,
+   "vocab": 151936
+  }
+ }
+]
