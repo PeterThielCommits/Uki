@@ -148,3 +148,37 @@ def test_critical_pause_inside_a_long_run_shrinks_the_budget() -> None:
     trace = [(t, "serious") for t in range(0, 450, 30)] + [(t, "critical") for t in range(450, 900, 30)]
     trace += [(t, "nominal") for t in range(900, 1500, 30)]
     assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(600 * 300 / 900)  # run 900 s; was never measured
+
+
+def test_dip_guard_keeps_the_hot_duty_when_a_reheat_would_overrun_the_budget() -> None:
+    """Review case C: hot 0-270 s, cool dip from 300 s. A re-heat in the dip would merge into a run already >= the
+    budget, so the dip keeps the hot duty until the run has ended by the gate's rule (300 s break)."""
+    cfg = replace(IOS, max_hot_run_s=300.0, cautious_first_run_s=None)
+    trace = [(t, "serious") for t in range(0, 300, 30)] + [(t, "fair") for t in range(300, 660, 30)]
+    out = {t: d.duty for t, d, _ in _run(cfg, trace)}
+    assert out[450] == IOS.duty["serious"] and out[630] == IOS.duty["fair"]
+    off = {t: d.duty for t, d, _ in _run(replace(cfg, dip_guard=False), trace)}
+    assert off[450] == IOS.duty["fair"]  # before: full warm duty in the dip, which re-heats the device
+    short = [(0, "serious"), (30, "fair")] + [(t, "fair") for t in range(60, 400, 30)]  # 30 s blip: no guard
+    assert {t: d.duty for t, d, _ in _run(cfg, short)}[180] == IOS.duty["fair"]
+
+
+def test_cautious_first_run_only_on_an_uncalibrated_night_and_only_for_its_window() -> None:
+    trace = [(t, "fair") for t in range(0, 900, 30)]
+    out = {t: d.duty for t, d, _ in _run(IOS, trace)}
+    assert out[0] == out[270] == IOS.duty["serious"] and out[300] == out[870] == IOS.duty["fair"]
+    gs = GovernorState.start(IOS, "fair", 0.0, carried_budget_s=120.0)  # calibrated budget carried over
+    _, d = observe(IOS, gs, "fair", None, 0.0)
+    assert d.duty == IOS.duty["fair"]
+    off = replace(IOS, cautious_first_run_s=None)
+    assert {t: d.duty for t, d, _ in _run(off, trace)}[0] == IOS.duty["fair"]
+    with pytest.raises(ValueError):
+        replace(IOS, cautious_first_run_s=-1.0)
+
+
+def test_simulation_grid_hot_runs_stay_at_or_below_9_min_including_the_slow_cooler() -> None:
+    """[SIMULATION] the former exception (3 °C/min, τ 120: 13 min) is closed by the cautious first run."""
+    for heat in (0.3, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0):
+        for tau in (15.0, 30.0, 45.0, 60.0, 90.0, 120.0):
+            r = simulate_night(IOS, ThermalModel(heat_c_per_min_full=heat, tau_min=tau), 270, 10.0)
+            assert r.max_hot_run_min <= 9.0, (heat, tau, r.max_hot_run_min)

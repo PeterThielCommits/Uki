@@ -10,6 +10,9 @@ from uki.core.errors import ErrorCode
 from uki.runtime.power import PowerPolicy, PowerSnapshot
 from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe, pause_after_step
 
+# budget off: the ADR-0014 budget, cautious first run and dip guard have their own tests (test_governor_budget.py)
+PLAIN = replace(IOS, max_hot_run_s=None)
+
 OK = PowerSnapshot(charging=True, user_idle=True, battery_pct=55.0, low_power_mode=False, free_storage_gb=10.0,
                    in_window=True)  # fmt: skip
 POL = PowerPolicy()
@@ -62,9 +65,9 @@ def test_never_allows_training_off_charger_or_when_user_active(c: bool, i: bool,
 
 # --- C8 governor duty + critical pause -------------------------------------------------------------------------------
 def test_ios_duty_table() -> None:
-    gs = GovernorState.start(IOS, "nominal", now=0.0)
+    gs = GovernorState.start(PLAIN, "nominal", now=0.0)
     for state, duty in [("nominal", 1.0), ("fair", 0.75), ("serious", 0.30)]:
-        gs2, d = observe(IOS, GovernorState.start(IOS, state, 0.0), state, None, now=1.0)
+        gs2, d = observe(PLAIN, GovernorState.start(PLAIN, state, 0.0), state, None, now=1.0)
         assert d.duty == duty
     assert gs.state == "nominal"
 
@@ -102,14 +105,14 @@ def test_pause_after_step_matches_duty() -> None:
 
 # --- C9 hysteresis ----------------------------------------------------------------------------------------------------
 def test_cooling_does_not_upshift_before_hold_time() -> None:
-    gs = GovernorState.start(IOS, "nominal", 0.0)
-    gs, d = observe(IOS, gs, "serious", None, 10.0)
+    gs = GovernorState.start(PLAIN, "nominal", 0.0)
+    gs, d = observe(PLAIN, gs, "serious", None, 10.0)
     assert d.duty == 0.30 and d.save_checkpoint
-    gs, d = observe(IOS, gs, "nominal", None, 20.0)  # cooling starts at t=20
+    gs, d = observe(PLAIN, gs, "nominal", None, 20.0)  # cooling starts at t=20
     assert d.duty == 0.30
-    gs, d = observe(IOS, gs, "nominal", None, 20.0 + IOS.upshift_after_s - 1)
+    gs, d = observe(PLAIN, gs, "nominal", None, 20.0 + PLAIN.upshift_after_s - 1)
     assert d.duty == 0.30
-    gs, d = observe(IOS, gs, "nominal", None, 20.0 + IOS.upshift_after_s)
+    gs, d = observe(PLAIN, gs, "nominal", None, 20.0 + PLAIN.upshift_after_s)
     assert d.duty == 1.0
 
 
@@ -126,10 +129,10 @@ def test_long_hot_hold_then_single_cool_reading_does_not_upshift() -> None:
 
 
 def test_reheat_resets_cooling_timer() -> None:
-    gs = GovernorState.start(IOS, "serious", 0.0)
-    gs, _ = observe(IOS, gs, "nominal", None, 500.0)
-    gs, _ = observe(IOS, gs, "serious", None, 560.0)
-    gs, d = observe(IOS, gs, "nominal", None, 500.0 + IOS.upshift_after_s)
+    gs = GovernorState.start(PLAIN, "serious", 0.0)
+    gs, _ = observe(PLAIN, gs, "nominal", None, 500.0)
+    gs, _ = observe(PLAIN, gs, "serious", None, 560.0)
+    gs, d = observe(PLAIN, gs, "nominal", None, 500.0 + PLAIN.upshift_after_s)
     assert d.duty == 0.30
 
 
@@ -155,16 +158,16 @@ def test_ios_ignores_headroom() -> None:
 
 # --- C11 replan -------------------------------------------------------------------------------------------------------
 def test_repeated_serious_events_request_replan() -> None:
-    gs = GovernorState.start(IOS, "nominal", 0.0)
+    gs = GovernorState.start(PLAIN, "nominal", 0.0)
     t = 0.0
-    for _ in range(IOS.replan_after_serious_events):
+    for _ in range(PLAIN.replan_after_serious_events):
         t += 1000
-        gs, d = observe(IOS, gs, "serious", None, t)
+        gs, d = observe(PLAIN, gs, "serious", None, t)
         t += 1000
-        gs, d = observe(IOS, gs, "nominal", None, t)
-        t += IOS.upshift_after_s
-        gs, d = observe(IOS, gs, "nominal", None, t)  # cooling held long enough => back to nominal
-    assert gs.serious_events == IOS.replan_after_serious_events
+        gs, d = observe(PLAIN, gs, "nominal", None, t)
+        t += PLAIN.upshift_after_s
+        gs, d = observe(PLAIN, gs, "nominal", None, t)  # cooling held long enough => back to nominal
+    assert gs.serious_events == PLAIN.replan_after_serious_events
     assert d.replan
 
 

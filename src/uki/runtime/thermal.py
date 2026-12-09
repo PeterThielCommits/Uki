@@ -35,6 +35,8 @@ class GovernorConfig:
     hot_cool_break_s: float = DEFAULT_COOL_BREAK_S  # = Gate 2 min_cool_break_min
     target_hot_run_s: float | None = 300.0  # [PROPOSAL] 0.5 × X: calibration aims below the gate; None = fixed
     min_hot_budget_s: float = 60.0  # floor: never thrash below one minute of hot compute
+    cautious_first_run_s: float | None = 300.0  # [PROPOSAL] (sweep 300..1200 s) first warm-level stretch of an uncalibrated night
+    dip_guard: bool = True  # keep the hot duty through a cool dip whose re-heat would push the run past the budget
 
     def __post_init__(self) -> None:
         if self.max_hot_run_s is not None and not self.max_hot_run_s > 0:
@@ -43,6 +45,8 @@ class GovernorConfig:
             raise ValueError("hot_cool_break_s must be >= 0")
         if self.max_hot_run_s is not None and self.critical_resume_after_s < self.hot_cool_break_s:
             raise ValueError("critical_resume_after_s must be >= hot_cool_break_s (resuming inside a run extends it)")
+        if self.cautious_first_run_s is not None and not self.cautious_first_run_s >= 0:
+            raise ValueError("cautious_first_run_s must be >= 0 or None")
         if self.target_hot_run_s is not None and not self.target_hot_run_s >= self.min_hot_budget_s > 0:
             raise ValueError("need target_hot_run_s >= min_hot_budget_s > 0")
 
@@ -83,6 +87,8 @@ class GovernorState:
     hot: HotRun = HotRun()  # online hot-run tracker (ADR-0014)
     budget_s: float | None = None  # current hot-run budget; None = the configured initial one
     budget_paused_at_s: float | None = None  # when the last budget pause began (overshoot not yet measured)
+    calibrated: bool = False  # a run has been measured this night (or a calibrated budget was carried over)
+    warm_since_s: float | None = None  # first reading at the level just below hot (cautious first run)
     budget_pause: bool = False  # the current pause is a hot-run-budget pause (resumes when the run has ended)
 
     def budget(self, cfg: GovernorConfig) -> float | None:
@@ -97,7 +103,8 @@ class GovernorState:
             if not math.isfinite(carried_budget_s):
                 raise ValueError("carried_budget_s must be finite")
             carried = min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, carried_budget_s))
-        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0, budget_s=carried)
+        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0, budget_s=carried,
+                             calibrated=carried is not None)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -107,13 +114,26 @@ class Directive:
     replan: bool = False
 
 
+def _hold_s(cfg: GovernorConfig, gs: GovernorState, now: float) -> float:
+    """Hysteresis hold. Dip guard (ADR-0014): if a re-heat now would already make the gate's run (cool dips shorter
+    than the break are merged) reach the budget, stay at the hot level's duty until the run has ended by the gate's
+    rule — compute at full duty in the dip is what re-heats the device and stretches the run."""
+    budget = gs.budget(cfg)
+    hr = gs.hot
+    if not (cfg.dip_guard and budget is not None and cfg.is_hot(gs.state) and hr.run_start_s is not None):
+        return cfg.upshift_after_s
+    if now - hr.run_start_s >= budget:
+        return max(cfg.upshift_after_s, cfg.hot_cool_break_s)
+    return cfg.upshift_after_s
+
+
 def _held_state(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
     if reported == gs.state:
         return replace(gs, cooling_since_s=None)
     hotter = cfg.level(reported) > cfg.level(gs.state)
     if not hotter:
         since = gs.cooling_since_s if gs.cooling_since_s is not None else now
-        if now - since < cfg.upshift_after_s:
+        if now - since < _hold_s(cfg, gs, now):
             return replace(gs, cooling_since_s=since)  # hysteresis: keep the hotter level until cooling is stable
     entering_serious = hotter and cfg.level(reported) >= cfg.level(cfg.save_from) > cfg.level(gs.state)
     return replace(gs, state=reported, since_s=now, cooling_since_s=None,
@@ -153,7 +173,18 @@ def _calibrate(cfg: GovernorConfig, gs: GovernorState, now: float) -> GovernorSt
     # the budget. Scaling by target / R is exact if R ∝ budget and conservative if inertia is fixed; additive
     # error feedback oscillated in simulation. Growth is capped at ×2 per run.
     nxt = min(cur * cfg.target_hot_run_s / max(run, 1.0), 2 * cur)
-    return replace(gs, budget_s=min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, nxt)), budget_paused_at_s=None)
+    return replace(gs, budget_s=min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, nxt)), budget_paused_at_s=None,
+                   calibrated=True)  # fmt: skip
+
+
+def _cautious(cfg: GovernorConfig, gs: GovernorState, now: float) -> bool:
+    """Cautious first run: on an uncalibrated night, for the first `cautious_first_run_s` at the level just below hot,
+    compute at the hot level's duty. A fast heater with large thermal inertia overshoots far past the budget on its
+    first crossing (sim: 13 min at 3 °C/min, τ 120); a slow heater is released after the window and loses little."""
+    lim = cfg.cautious_first_run_s
+    if lim is None or cfg.max_hot_run_s is None or gs.calibrated or gs.warm_since_s is None:
+        return False
+    return cfg.level(gs.state) == cfg.level(cfg.save_from) - 1 and now - gs.warm_since_s < lim
 
 
 def observe(
@@ -175,6 +206,10 @@ def observe(
     new = _pause_update(cfg, new, reported, now)
     duty = 0.0 if new.paused else cfg.duty_of(new.state)
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows
+    if new.warm_since_s is None and cfg.level(new.state) == cfg.level(cfg.save_from) - 1:
+        new = replace(new, warm_since_s=now)
+    if _cautious(cfg, new, now):
+        duty = min(duty, cfg.duty_of(cfg.save_from))
     if cfg.preemptive_throttle_at is not None and cfg.preemptive_level and headroom is not None \
             and headroom > cfg.preemptive_throttle_at:  # fmt: skip
         duty = min(duty, cfg.duty_of(cfg.preemptive_level))
