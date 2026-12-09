@@ -35,7 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     for suite in ALL if args.suite == "all" else (args.suite,):
         script = ROOT / "benchmarks" / SUITES[suite]
-        argv = [str(script), *args.rest] if suite in SEEDLESS else [str(script), "--seed", str(args.seed), *args.rest]
+        rest = args.rest[1:] if args.rest[:1] == ["--"] else args.rest  # `uki bench --suite x -- --flag v`
+        argv = [str(script), *rest] if suite in SEEDLESS else [str(script), "--seed", str(args.seed), *rest]
         saved, sys.argv = sys.argv, argv
         try:
             runpy.run_path(str(script), run_name="__main__")

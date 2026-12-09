@@ -181,3 +181,13 @@ def test_cli_seedless_suites_get_no_seed_flag(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(cli, "ROOT", tmp_path)
     monkeypatch.setitem(cli.SUITES, "gate2-analyze", "argv.py")
     assert cli.main(["bench", "--suite", "gate2-analyze"]) == 0
+
+
+def test_cli_forwards_extra_args_without_the_separator(tmp_path, monkeypatch) -> None:
+    import uki.cli as cli
+
+    (tmp_path / "benchmarks").mkdir()
+    (tmp_path / "benchmarks" / "argv.py").write_text("import sys\nassert sys.argv[1:] == ['--seed', '42', '--steps', '3'], sys.argv\n")
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setitem(cli.SUITES, "s2-chaos", "argv.py")
+    assert cli.main(["bench", "--suite", "s2-chaos", "--", "--steps", "3"]) == 0
