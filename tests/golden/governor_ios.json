@@ -1,14 +1,18 @@
 [
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 0
+   "serious_events": 0,
+   "warm_since_s": null
   },
   "headroom": null,
   "reported": "nominal",
@@ -16,14 +20,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.3,
    "held_state": "fair",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 0
+   "serious_events": 0,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "fair",
@@ -31,14 +39,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
    "replan": false,
    "save_checkpoint": true,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "serious",
@@ -46,14 +58,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -61,14 +77,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -76,14 +96,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -91,14 +115,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
    "replan": false,
    "save_checkpoint": true,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "critical",
@@ -106,14 +134,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 60.0,
+   "calibrated": false,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -121,14 +153,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 75.0,
+   "calibrated": true,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": 30.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -136,14 +172,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 75.0,
+   "calibrated": true,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
    "replan": false,
    "save_checkpoint": false,
-   "serious_events": 1
+   "serious_events": 1,
+   "warm_since_s": null
   },
   "headroom": null,
   "reported": "nominal",
@@ -151,14 +191,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 75.0,
+   "calibrated": true,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
    "replan": true,
    "save_checkpoint": true,
-   "serious_events": 2
+   "serious_events": 2,
+   "warm_since_s": null
   },
   "headroom": null,
   "reported": "serious",
@@ -166,14 +210,18 @@
  },
  {
   "battery_temp_c": null,
+  "carried_budget_s": null,
   "expect": {
+   "battery_paused": false,
    "budget_s": 75.0,
+   "calibrated": true,
    "duty": 0.0,
    "held_state": "weird_state",
    "paused": true,
    "replan": true,
    "save_checkpoint": true,
-   "serious_events": 2
+   "serious_events": 2,
+   "warm_since_s": null
   },
   "headroom": null,
   "reported": "weird_state",

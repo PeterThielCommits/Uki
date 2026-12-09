@@ -51,10 +51,10 @@ def main() -> None:
     crit = load_criteria(Path("configs/gate2_criteria.yaml"))
     raw = {d: secrets.token_bytes(32) for d in DEVICES}  # one ephemeral key per device, in memory only
     keys = {f"k-{d}": DeviceKey(d, SecretKey(k)) for d, k in raw.items()}
-    budget = {"ios": IOS, "android": ANDROID}
+    shipped = {"ios": IOS, "android": ANDROID}
     governors = {
-        "budget (ADR-0014), carried across nights": (budget, True),
-        "budget, every night from scratch": (budget, False),
+        "budget (ADR-0014), carried across nights": (shipped, True),
+        "budget, every night from scratch": (shipped, False),
         "no budget": ({"ios": replace(IOS, max_hot_run_s=None), "android": replace(ANDROID, max_hot_run_s=None)}, False),
     }
     result: dict[str, Any] = {}
@@ -78,7 +78,7 @@ def main() -> None:
             span = " / ".join(f"{x:.0f}" for x in r.duration_min) if r.duration_min else "—"
             md.append(f"| {d} | {r.verdict} | {', '.join(r.reasons) or '—'} | {span} | {hot} |")
         md.append("")
-    orig = _logs(budget, raw)[0]
+    orig = _logs(shipped, raw)[0]
     smp = orig["samples"][5]
     flipped = {**smp, "thermal_state": "nominal" if smp["thermal_state"] != "nominal" else "fair"}
     tampered = {**orig, "samples": [*orig["samples"][:5], flipped, *orig["samples"][6:]]}
