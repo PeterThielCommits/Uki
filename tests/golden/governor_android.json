@@ -1,0 +1,156 @@
+[
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "none",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": 0.2,
+  "reported": "none",
+  "t": 0
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.7,
+   "held_state": "none",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": 0.95,
+  "reported": "none",
+  "t": 30
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.7,
+   "held_state": "moderate",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": 0.8,
+  "reported": "moderate",
+  "t": 60
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "severe",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 1
+  },
+  "headroom": 1.1,
+  "reported": "severe",
+  "t": 90
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "severe",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": 0.5,
+  "reported": "light",
+  "t": 120
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "light",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": 0.5,
+  "reported": "light",
+  "t": 250
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "light",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": 0.3,
+  "reported": "none",
+  "t": 280
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "emergency",
+   "paused": true,
+   "replan": true,
+   "save_checkpoint": true,
+   "serious_events": 2
+  },
+  "headroom": null,
+  "reported": "emergency",
+  "t": 310
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "emergency",
+   "paused": true,
+   "replan": true,
+   "save_checkpoint": false,
+   "serious_events": 2
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 400
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "none",
+   "paused": false,
+   "replan": true,
+   "save_checkpoint": false,
+   "serious_events": 2
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 1000
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "none",
+   "paused": false,
+   "replan": true,
+   "save_checkpoint": false,
+   "serious_events": 2
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 1030
+ }
+]

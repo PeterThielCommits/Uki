@@ -1,0 +1,15 @@
+governor: IOS defaults (App. B)
+heat:
+- 0.3
+- 0.8
+- 1.5
+suite: s2/night-sim-and-budgets
+tau:
+- 15.0
+- 30.0
+- 60.0
+thermal_thresholds_c:
+- 38.0
+- 42.0
+- 46.0
+train_min: 270

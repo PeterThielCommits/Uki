@@ -1,0 +1,18 @@
+# Gate 2 criteria (ТЗ: ночь ≤ 6 ч, без перегрева, на каждом целевом устройстве; 9.4: ≥ 3 ночи).
+# max_night_min and min_nights are fixed by the ТЗ. The three "no overheat" thresholds are [PROPOSAL] until
+# ADR-0013 fixes them from S-0 E1 data BEFORE E5; while status != fixed the analyzer can never output PASS.
+status: proposal
+max_night_min: 360
+min_nights: 3
+min_planned_tokens: 100000       # [PROPOSAL] a soak night runs a real night workload (Q12 dose-response; PlanSolver min_tokens)
+max_consecutive_hot_min: 10      # [PROPOSAL] X: minutes in a row at iOS serious+ / Android SEVERE+
+min_cool_break_min: 5            # [PROPOSAL] a hot run ends only after this many minutes below serious/SEVERE
+max_throughput_drop: 0.30        # [PROPOSAL] Y: 1 − (tokens per compute-second, last 30 min / first 30 min of compute; duty-aware)
+max_battery_temp_c: 42.0         # [PROPOSAL] Z: Android battery temperature; iOS does not expose it [VERIFY vendor specs]
+require_signed: true             # ADR-0015: only logs whose HMAC chain verifies with the device key count
+campaign_id: null                # pinned to the real measurement campaign when the criteria become fixed (review M3)
+target_devices:                  # device id -> OS whose thermal words its logs must use
+  d1-iphone-flagship: ios
+  d2-iphone-older: ios
+  d3-android-flagship: android
+  d4-android-mid-kz: android

@@ -1,0 +1,132 @@
+"""Gate-aware governor (ADR-0014): a hot run is stopped before Gate 2 could count it as overheating."""
+
+from dataclasses import replace
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from uki.runtime.hotrun import HotRun
+from uki.runtime.sim import ThermalModel, simulate_night
+from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe
+
+
+def _run(cfg, trace):
+    gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]))
+    out = []
+    for t, rep in trace:
+        gs, d = observe(cfg, gs, rep, None, float(t))
+        out.append((t, d, gs))
+    return out
+
+
+def test_defaults_carry_a_hot_run_budget_below_gate_x() -> None:
+    for cfg in (IOS, ANDROID):
+        assert cfg.max_hot_run_s == 60.0 and cfg.target_hot_run_s == 300.0 and cfg.hot_cool_break_s == 300.0
+
+
+def test_continuous_serious_pauses_when_the_budget_is_spent() -> None:
+    out = _run(IOS, [(t, "serious") for t in range(0, 900, 30)])
+    duty = {t: d.duty for t, d, _ in out}
+    assert duty[30] == 0.30 and duty[60] == 0.0 and all(duty[t] == 0.0 for t in range(60, 900, 30))
+    t_pause = next(t for t, d, _ in out if d.duty == 0.0)
+    assert next(d for t, d, _ in out if t == t_pause).save_checkpoint
+
+
+def test_without_budget_behaviour_is_unchanged() -> None:
+    out = _run(replace(IOS, max_hot_run_s=None), [(t, "serious") for t in range(0, 900, 30)])
+    assert all(d.duty == 0.30 for _, d, _ in out)
+
+
+def test_short_dip_does_not_refill_the_budget_but_real_cooling_does() -> None:
+    cfg = replace(IOS, max_hot_run_s=300.0)
+    trace = (
+        [(t, "serious") for t in range(0, 240, 30)] + [(240, "fair")] + [(t, "serious") for t in range(270, 330, 30)]
+    )
+    assert _run(cfg, trace)[-1][1].duty == 0.0  # 300 s of heat with a 30 s dip
+    trace = [(t, "serious") for t in range(0, 240, 30)] + [(t, "nominal") for t in range(240, 1200, 30)]
+    trace += [(t, "serious") for t in range(1200, 1260, 30)]
+    assert _run(cfg, trace)[-1][1].duty == 0.30
+
+
+def test_budget_pause_ends_when_the_gate_would_call_the_run_over() -> None:
+    trace = [(t, "serious") for t in range(0, 330, 30)] + [(t, "nominal") for t in range(330, 1200, 30)]
+    out = _run(IOS, trace)
+    resumed = [t for t, d, _ in out if t > 60 and d.duty > 0]
+    assert resumed and resumed[0] == 330 + max(IOS.hot_cool_break_s, IOS.upshift_after_s)
+
+
+def test_budget_pause_resumes_on_a_warm_device_that_never_reaches_the_coolest_level() -> None:
+    """Review H: a device settling at `fair` is not hot; it must resume (before: paused for the rest of the night)."""
+    trace = [(t, "serious") for t in range(0, 90, 30)] + [(t, "fair") for t in range(90, 3600, 30)]
+    d = _run(IOS, trace)[-1][1]
+    assert d.duty == IOS.duty["fair"]
+    trace = [(t, "severe") for t in range(0, 90, 30)] + [(t, "light") for t in range(90, 3600, 30)]
+    assert _run(ANDROID, trace)[-1][1].duty == ANDROID.duty["light"]
+    critical = [(t, "critical") for t in range(0, 90, 30)] + [(t, "fair") for t in range(90, 3600, 30)]
+    assert _run(IOS, critical)[-1][1].duty == 0.0  # a CRITICAL pause still waits for the coolest level
+
+
+@settings(max_examples=200, deadline=None)
+@given(st.lists(st.sampled_from(["nominal", "fair", "serious", "critical"]), min_size=1, max_size=120))
+def test_never_trains_once_the_hot_run_reaches_the_budget(seq: list[str]) -> None:
+    hr = HotRun.start()
+    for t, _d, gs in _run(IOS, [(30 * i, s) for i, s in enumerate(seq)]):
+        rep = seq[t // 30]
+        hr = hr.update(IOS.level(rep) >= IOS.level(IOS.save_from), float(t), IOS.hot_cool_break_s)
+        budget = gs.budget(IOS)
+        assert budget is not None and IOS.min_hot_budget_s <= budget <= max(IOS.target_hot_run_s, IOS.max_hot_run_s)
+        if hr.run_s(float(t)) >= budget:
+            assert _d.duty == 0.0 and gs.paused
+
+
+def test_simulation_reports_hot_runs_and_budget_shortens_them() -> None:
+    hot = ThermalModel(heat_c_per_min_full=0.8, tau_min=60.0)
+    v1 = simulate_night(replace(IOS, max_hot_run_s=None), hot, 270, 10.0)
+    v2 = simulate_night(IOS, hot, 270, 10.0)
+    assert v1.max_hot_run_min > 60 and v2.max_hot_run_min < v1.max_hot_run_min
+
+
+def test_budget_self_calibrates_from_the_measured_run() -> None:
+    cfg = replace(IOS, max_hot_run_s=300.0)
+    # pause at 300 s; device stays hot until 540 s -> run R = 540; next = 300 × 300 / 540
+    trace = [(t, "serious") for t in range(0, 540, 30)] + [(t, "nominal") for t in range(540, 1500, 30)]
+    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 300 / 540)
+    trace = [(t, "serious") for t in range(0, 330, 30)] + [(t, "nominal") for t in range(330, 1500, 30)]
+    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 300 / 330)  # cool device earns more
+    trace = [(t, "serious") for t in range(0, 90, 30)] + [(t, "nominal") for t in range(90, 1500, 30)]
+    assert _run(IOS, trace)[-1][2].budget(IOS) == 120.0  # growth capped at ×2 per run (60 -> 120, not 280)
+    trace = [(t, "serious") for t in range(0, 1500, 30)] + [(t, "nominal") for t in range(1500, 2400, 30)]
+    assert _run(IOS, trace)[-1][2].budget(IOS) == IOS.min_hot_budget_s  # huge inertia: floor
+    trace = [(t, "serious") for t in range(0, 330, 30)] + [(t, "nominal") for t in range(330, 600, 30)]
+    assert _run(cfg, trace)[-1][2].budget(cfg) == 300.0  # run not yet over by the gate's rule: no update
+
+
+def test_calibration_keeps_hot_runs_under_gate_x_in_simulation() -> None:
+    """[SIMULATION] RC grid up to 2 °C/min and tau 120 min: every hot run stays within X = 10 min (ADR-0014)."""
+    for heat in (0.5, 0.8, 1.0, 1.5, 2.0):
+        for tau in (15.0, 30.0, 45.0, 60.0, 90.0, 120.0):
+            r = simulate_night(IOS, ThermalModel(heat_c_per_min_full=heat, tau_min=tau), 270, 10.0)
+            assert r.max_hot_run_min <= 10.0, (heat, tau, r.max_hot_run_min)
+
+
+def test_config_validation() -> None:
+    with pytest.raises(ValueError):
+        replace(IOS, max_hot_run_s=0.0)
+    with pytest.raises(ValueError):
+        replace(IOS, hot_cool_break_s=-1.0)
+    with pytest.raises(ValueError):
+        replace(IOS, target_hot_run_s=30.0)  # below the floor
+
+
+def test_sparse_readings_still_calibrate_from_the_finished_run() -> None:
+    """Review: a hot reading arriving long after the run ended must not hide that run from calibration."""
+    dense = [(t, "serious") for t in range(0, 600, 30)] + [(t, "nominal") for t in range(600, 1000, 30)]
+    sparse = [(t, "serious") for t in range(0, 600, 30)] + [(1000, "serious"), (1030, "nominal")]
+    assert _run(IOS, dense)[-1][2].budget(IOS) == _run(IOS, sparse)[-1][2].budget(IOS) == IOS.min_hot_budget_s
+
+
+def test_critical_resume_cannot_be_shorter_than_the_cool_break() -> None:
+    with pytest.raises(ValueError):
+        replace(IOS, critical_resume_after_s=60.0)
+    assert replace(IOS, critical_resume_after_s=60.0, max_hot_run_s=None).critical_resume_after_s == 60.0

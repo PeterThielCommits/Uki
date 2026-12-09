@@ -1,0 +1,13 @@
+# SIMULATED slot (9.1) — no device measured yet (Q1). All measured values must stay null (I-7).
+device_id: sim-d1-iphone-flagship
+source: simulated
+os: {name: ios, version: "26"}   # [VERIFY] exact OS version fixed when the device is chosen
+memory: {ram_gb: 8, process_budget_gb: null}   # ram_gb = class assumption [HYPOTHESIS]
+storage: {free_gb: null}
+thermal: {api: ios_thermal_state, headroom_api: false}
+power: {charge_detect: true, idle_detect: true}
+backends: [mlx_metal]   # [HYPOTHESIS] until S-0 E1/E4
+measured:
+  train_tps: {qwen3-0.6b: null, qwen3-1.7b: null, qwen3-4b: null}
+  sustained_ratio_6h: null
+  background_gpu: null   # S-0 E2/E4

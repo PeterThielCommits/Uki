@@ -1,0 +1,632 @@
+[
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 0
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 30
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 60
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 90
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 120
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 150
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 180
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 210
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 240
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 270
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 300
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 330
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 360
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 390
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 420
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 450
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 480
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 510
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 540
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 570
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 600
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 630
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 660
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 690
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 720
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 750
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 780
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 810
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 840
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 870
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 900
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 930
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 960
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 990
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1020
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1050
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1080
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1110
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1140
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1170
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1200
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1230
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1260
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1290
+ },
+ {
+  "expect": {
+   "budget_s": 120.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1320
+ }
+]

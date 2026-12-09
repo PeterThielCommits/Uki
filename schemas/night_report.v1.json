@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "night_report.v1",
+  "title": "NightReport, device-local, numbers and closed enums only (A.7, I-2)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "night_id",
+    "abort_reason",
+    "phases_min",
+    "counts",
+    "completed",
+    "mode"
+  ],
+  "properties": {
+    "night_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]{1,32}$"
+    },
+    "abort_reason": {
+      "enum": [
+        "E_ADAPTER_INCOMPATIBLE",
+        "E_BACKEND_ERROR",
+        "E_CANCELLED_BY_USER",
+        "E_CHECKPOINT_CORRUPT",
+        "E_COMPANION_UNREACHABLE",
+        "E_DATASET_INVALID",
+        "E_DATA_INSUFFICIENT",
+        "E_GUARD_FAILED_FORMAT",
+        "E_GUARD_FAILED_GENERAL",
+        "E_GUARD_FAILED_LEAK",
+        "E_LOW_BATTERY",
+        "E_LOW_MEMORY",
+        "E_LOW_STORAGE",
+        "E_NOT_CHARGING",
+        "E_OS_EXPIRED",
+        "E_PII_GATE_FAILED",
+        "E_THERMAL_CRITICAL",
+        "E_USER_ACTIVE",
+        "E_WINDOW_EXHAUSTED",
+        null
+      ]
+    },
+    "phases_min": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "propertyNames": {
+        "enum": [
+          "PRECHECK",
+          "INGEST_DELTA",
+          "SCRUB",
+          "DATASET_DELTA",
+          "PLAN",
+          "TRAIN",
+          "GUARD",
+          "DECIDE",
+          "REPORT",
+          "CLEANUP"
+        ]
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "propertyNames": {
+        "pattern": "^[a-z0-9_]{1,48}$"
+      }
+    },
+    "completed": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "PRECHECK",
+          "INGEST_DELTA",
+          "SCRUB",
+          "DATASET_DELTA",
+          "PLAN",
+          "TRAIN",
+          "GUARD",
+          "DECIDE",
+          "REPORT",
+          "CLEANUP"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "mode": {
+      "enum": [
+        "train_local",
+        "companion",
+        "rag_skills_only",
+        null
+      ]
+    }
+  }
+}
