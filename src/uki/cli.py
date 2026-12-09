@@ -13,8 +13,14 @@ SUITES = {
     "pii": "m3_pii_eval.py",
     "train-lab": "w3_lab_lora.py",
     "license": "license_audit.py",
+    "s2-night-sim": "s2_night_sim.py",
+    "gate2-analyze": "gate2_analyze.py",
+    "s2-parity": "s2_parity_lab.py",
+    "s2-chaos": "s2_chaos_resume_lab.py",
 }
-ALL = ("pii", "base-select-tokenization", "license")  # cheap, network-free after first cache fill; heavy suites are explicit
+# cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos) are explicit
+ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze")
+SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze"})  # deterministic scripts without --seed
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -23,13 +29,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("bench")
     b.add_argument("--suite", default="all", choices=[*SUITES, "all"])
-    b.add_argument("--device", default="lab", help="reserved: only the lab device exists in Stage 1")
+    b.add_argument("--device", default="lab", help="reserved: only the lab device exists (no target devices, Q1)")
     b.add_argument("--seed", type=int, default=42)
     b.add_argument("rest", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
     for suite in ALL if args.suite == "all" else (args.suite,):
         script = ROOT / "benchmarks" / SUITES[suite]
-        argv = [str(script)] if suite == "license" else [str(script), "--seed", str(args.seed), *args.rest]
+        argv = [str(script), *args.rest] if suite in SEEDLESS else [str(script), "--seed", str(args.seed), *args.rest]
         saved, sys.argv = sys.argv, argv
         try:
             runpy.run_path(str(script), run_name="__main__")
