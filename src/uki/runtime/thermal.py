@@ -3,6 +3,11 @@
 Heating downshifts immediately; cooling upshifts only after the cooler reading has held for `upshift_after_s`
 (hysteresis timed from when cooling started, reset by any hotter reading). Duty 0 => save a
 checkpoint and pause until the coolest state has held for `critical_resume_after_s`. Unknown OS states count as hottest.
+Gate-aware budget (ADR-0014): once the current hot run (uki.runtime.hotrun — the definition Gate 2 measures) reaches
+the budget (initially `max_hot_run_s`), the governor pauses the same way, so a night is stopped before it can
+overheat by the gate's rule. Self-calibration: once the paused run has really ended (cool for `hot_cool_break_s`),
+the governor knows the run length R the gate would count — budget plus the device's thermal inertia — and corrects
+the next budget multiplicatively: budget × target / R (growth ≤ ×2 per run).
 State names and levels: iOS ProcessInfo.ThermalState, Android PowerManager.THERMAL_STATUS_* (SOURCES S-17, S-18).
 """
 
@@ -11,6 +16,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
+
+from uki.runtime.hotrun import DEFAULT_COOL_BREAK_S, HotRun
 
 
 @dataclass(frozen=True)
@@ -23,6 +30,21 @@ class GovernorConfig:
     preemptive_throttle_at: float | None = None  # Android headroom (1.0 = SEVERE throttling)
     preemptive_level: str | None = None
     replan_after_serious_events: int = 2
+    max_hot_run_s: float | None = 60.0  # [PROPOSAL] cautious initial budget, grown by calibration; None = off
+    hot_cool_break_s: float = DEFAULT_COOL_BREAK_S  # = Gate 2 min_cool_break_min
+    target_hot_run_s: float | None = 420.0  # [PROPOSAL] 0.7 × X: calibration aims below the gate; None = fixed
+    min_hot_budget_s: float = 60.0  # floor: never thrash below one minute of hot compute
+
+    def __post_init__(self) -> None:
+        if self.max_hot_run_s is not None and not self.max_hot_run_s > 0:
+            raise ValueError("max_hot_run_s must be > 0 or None")
+        if not self.hot_cool_break_s >= 0:
+            raise ValueError("hot_cool_break_s must be >= 0")
+        if self.target_hot_run_s is not None and not self.target_hot_run_s >= self.min_hot_budget_s > 0:
+            raise ValueError("need target_hot_run_s >= min_hot_budget_s > 0")
+
+    def is_hot(self, state: str) -> bool:
+        return self.level(state) >= self.level(self.save_from)
 
     def level(self, state: str) -> int:
         return self.levels.index(state) if state in self.levels else len(self.levels) - 1
@@ -54,6 +76,12 @@ class GovernorState:
     cool_since_s: float | None = None
     serious_events: int = 0
     cooling_since_s: float | None = None  # first of the current run of cooler-than-held readings
+    hot: HotRun = HotRun()  # online hot-run tracker (ADR-0014)
+    budget_s: float | None = None  # current hot-run budget; None = the configured initial one
+    budget_paused_at_s: float | None = None  # when the last budget pause began (overshoot not yet measured)
+
+    def budget(self, cfg: GovernorConfig) -> float | None:
+        return self.budget_s if self.budget_s is not None else cfg.max_hot_run_s
 
     @staticmethod
     def start(cfg: GovernorConfig, reported: str, now: float) -> GovernorState:
@@ -91,13 +119,36 @@ def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: fl
     return replace(gs, cool_since_s=cool_since)
 
 
+def _calibrate(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
+    """After a budget pause, once the run has ended by the gate's rule: budget += target − measured run length."""
+    hr = gs.hot
+    if gs.budget_paused_at_s is None or hr.cool_since_s is None or hr.run_start_s is None:
+        return gs
+    if now - hr.cool_since_s < cfg.hot_cool_break_s:
+        return gs  # a re-heat now would still extend the same run
+    if cfg.target_hot_run_s is None:
+        return replace(gs, budget_paused_at_s=None)
+    run = hr.cool_since_s - hr.run_start_s
+    cur = gs.budget(cfg) or cfg.target_hot_run_s
+    # multiplicative: the run is budget + inertia, and a longer budget heats the device further, so inertia grows with
+    # the budget. Scaling by target / R is exact if R ∝ budget and conservative if inertia is fixed; additive
+    # error feedback oscillated in simulation. Growth is capped at ×2 per run.
+    nxt = min(cur * cfg.target_hot_run_s / max(run, 1.0), 2 * cur)
+    return replace(gs, budget_s=min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, nxt)), budget_paused_at_s=None)
+
+
 def observe(
     cfg: GovernorConfig, gs: GovernorState, reported: str, headroom: float | None, now: float
 ) -> tuple[GovernorState, Directive]:
     prev_level = cfg.level(gs.state)
     new = _held_state(cfg, gs, reported, now) if not gs.paused else gs
-    if not gs.paused and cfg.duty_of(new.state) == 0.0:
-        new = replace(new, paused=True, cool_since_s=None)
+    new = _calibrate(cfg, replace(new, hot=gs.hot.update(cfg.is_hot(reported), now, cfg.hot_cool_break_s)),
+                     reported, now)  # fmt: skip
+    budget = new.budget(cfg)
+    over_budget = budget is not None and new.hot.run_s(now) >= budget
+    if not gs.paused and (cfg.duty_of(new.state) == 0.0 or over_budget):
+        new = replace(new, paused=True, cool_since_s=None,
+                      budget_paused_at_s=now if over_budget and cfg.max_hot_run_s is not None else None)  # fmt: skip
     new = _pause_update(cfg, new, reported, now)
     duty = 0.0 if new.paused else cfg.duty_of(new.state)
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows

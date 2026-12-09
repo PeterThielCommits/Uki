@@ -71,3 +71,10 @@ def test_goldens_spell_out_every_rule_a_port_needs() -> None:
         for metrics in c["metrics_by_scale"]:  # every evaluated scale is written out in full
             assert set(metrics) == {"general_delta_pp", "sub_deltas_pp", "personal_nll_delta", "noise_nll",
                                     "probes_leak", "json_validity", "adapter_valid"}  # fmt: skip
+
+
+def test_budget_golden_covers_pause_and_calibration() -> None:
+    steps = json.loads((GOLDEN / "governor_ios_budget.json").read_text())
+    budgets = {s["expect"]["budget_s"] for s in steps}
+    assert 60.0 in budgets and 120.0 in budgets
+    assert any(s["expect"]["paused"] and s["reported"] == "serious" for s in steps)

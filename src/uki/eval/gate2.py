@@ -29,6 +29,7 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
+from uki.runtime.hotrun import longest_hot_run_s
 
 OsName = Literal["ios", "android"]
 STATES: Mapping[str, frozenset[str]] = FrozenMap({
@@ -166,17 +167,8 @@ def _intervals(samples: Sequence[Mapping[str, Any]]) -> list[Interval]:
 
 
 def _hot_run_min(iv: Sequence[Interval], hot: frozenset[str], cool_break_s: float) -> float:
-    """Longest wall-clock hot run; cool dips shorter than `cool_break_s` do not end it (contiguous heat never does)."""
-    best, run_start, last_hot_end = 0.0, None, None
-    for a, b, state, _ in iv:
-        if state not in hot:
-            continue
-        gap = 0.0 if last_hot_end is None else a - last_hot_end
-        if run_start is None or (gap > 0 and gap >= cool_break_s):
-            run_start = a
-        last_hot_end = b
-        best = max(best, b - run_start)
-    return best / 60
+    """Longest hot run in minutes, by the definition the governor also enforces online (ADR-0014)."""
+    return longest_hot_run_s(((a, b, state in hot) for a, b, state, _ in iv), cool_break_s) / 60
 
 
 def _window_mean(iv: Sequence[Interval], lo: float, hi: float) -> float:

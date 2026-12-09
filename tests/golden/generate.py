@@ -76,6 +76,11 @@ ANDROID_TRACE = [(0, "none", 0.2), (30, "none", 0.95), (60, "moderate", 0.8), (9
                  (400, "none", None), (1000, "none", None), (1030, "none", None)]  # fmt: skip
 
 
+# ADR-0014: 60 s budget pause, run ends at 150 s (R = 150 -> budget 60 x 420 / 150 = 168, capped at x2 = 120)
+IOS_BUDGET_TRACE = [(t, "serious", None) for t in range(0, 150, 30)] + [(t, "nominal", None) for t in range(150, 1200, 30)]
+IOS_BUDGET_TRACE += [(t, "serious", None) for t in range(1200, 1350, 30)]
+
+
 def governor(cfg: Any, trace: list[tuple[int, str, float | None]]) -> list[dict[str, Any]]:
     gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]))
     out = []
@@ -83,7 +88,8 @@ def governor(cfg: Any, trace: list[tuple[int, str, float | None]]) -> list[dict[
         gs, d = observe(cfg, gs, rep, head, float(t))
         out.append({"t": t, "reported": rep, "headroom": head,
                     "expect": {"duty": d.duty, "save_checkpoint": d.save_checkpoint, "replan": d.replan,
-                               "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events}})  # fmt: skip
+                               "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events,
+                               "budget_s": gs.budget(cfg)}})  # fmt: skip
     return out
 
 
@@ -160,6 +166,7 @@ def crypto() -> dict[str, Any]:
 def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
+            "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
             "parity.json": parity_cases(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
 
