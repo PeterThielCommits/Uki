@@ -5,6 +5,7 @@ Never trains locally on an unmeasured step (no train_tps) — conservative by co
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -16,6 +17,7 @@ MEM_HEADROOM = 0.85  # plan may use at most 85% of the process budget (5.3)
 CONSERVATIVE_BUDGET_FRACTION = 0.25  # unmeasured process budget => 25% of RAM [PROPOSAL, ADR-0010]
 CONSERVATIVE_SUSTAINED = 0.5  # unmeasured 6 h sustained ratio [PROPOSAL, ADR-0010]
 SEQ_OPTIONS = (512, 256)  # fallback ladder rung 2: shorter seq
+TOKENS_EPS = 1e-6  # tokens = floor(x + eps): robust to float multiplication order in device ports (golden)
 
 Mode = Literal["train_local", "companion", "rag_skills_only"]
 Execution = Literal["background", "night_mode"]  # night_mode = GO-NIGHT-MODE (8.5): app on screen, on charger
@@ -81,7 +83,8 @@ def solve(
         if tps is None or tps <= 0:
             rejected.append(f"{step.name}:{'unmeasured' if tps is None else 'zero_tps'}")
             continue
-        tokens = int(tps * sustained * duty * window.train_seconds)
+        # floor with a 1e-6 guard: 5.0*0.8*0.6*16200 = 699839.99… in IEEE order; ports may multiply in any order
+        tokens = math.floor(tps * sustained * duty * window.train_seconds + TOKENS_EPS)
         if tokens < min_tokens:
             rejected.append(f"{step.name}:tokens")
             continue

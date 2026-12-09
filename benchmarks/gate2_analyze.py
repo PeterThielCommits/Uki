@@ -23,7 +23,7 @@ def main() -> None:
     files = sorted(args.logs.glob("*.json")) if args.logs.exists() else []
     v = gate_verdict([load_night(f) for f in files], crit)
     md = render_md(v, crit)
-    cfg = {"suite": "gate2/analyze", "criteria": asdict(crit), "logs": [f.name for f in files]}
+    cfg = {"suite": "gate2/analyze", "criteria": crit.model_dump(), "logs": [f.name for f in files]}
     print(write_run(cfg, {"verdict": v.verdict, "devices": {d: asdict(r) for d, r in v.devices.items()}}, md))
     print(md)
 

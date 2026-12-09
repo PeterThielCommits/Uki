@@ -119,7 +119,8 @@
             "minimum": 0
           }
         }
-      }
+      },
+      "minItems": 2
     },
     "outcome": {
       "type": "object",
@@ -144,7 +145,41 @@
           ],
           "pattern": "^E_[A-Z_]+$"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "abort_reason": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "abort_reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

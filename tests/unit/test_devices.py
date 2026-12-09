@@ -221,3 +221,25 @@ def test_simulated_profile_cannot_claim_background_gpu() -> None:
     raw["measured"] = {"train_tps": {}, "sustained_ratio_6h": None, "background_gpu": True}
     with pytest.raises(UkiError):
         parse_profile(raw)
+
+
+# --- review of 4198ae9 -------------------------------------------------------------------------------------------------
+def test_profile_deep_copies_and_pickles() -> None:
+    import copy
+    import pickle
+
+    p = _profile(tps={"qwen3-0.6b": 1.0})
+    for q in (p.model_copy(deep=True), copy.deepcopy(p), pickle.loads(pickle.dumps(p))):
+        assert q == p and q.measured.train_tps["qwen3-0.6b"] == 1.0
+
+
+@pytest.mark.parametrize("flag", [1, 0, "true", "yes"])
+def test_background_gpu_must_be_a_real_bool(flag) -> None:
+    with pytest.raises(UkiError):
+        _bg(flag)
+
+
+def test_tokens_per_night_do_not_depend_on_float_multiplication_order() -> None:
+    """A Swift/Kotlin port may multiply in another order; floor must not flip (90*0.8*0.6*16200 = 699839.99…)."""
+    p = _profile(budget=8.0, tps={"qwen3-1.7b": 90.0}, sustained=0.8)
+    assert solve(p, QWEN3_LADDER, NightWindow(), 0.6, 1, False).tokens_per_night == 699840

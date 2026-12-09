@@ -55,3 +55,16 @@ def test_goldens_cover_every_branch_of_interest() -> None:
     assert len(codes) >= 8
     decisions = {c["expect"]["decision"] for c in json.loads((GOLDEN / "guard_decide.json").read_text())}
     assert decisions == {"accepted", "accepted_scaled", "rolled_back"}
+
+
+def test_goldens_spell_out_every_rule_a_port_needs() -> None:
+    """Review of 4198ae9: a port must not depend on unwritten Python behaviour."""
+    for c in json.loads((GOLDEN / "plan_solver.json").read_text()):
+        assert c["tokens_rule"] == "floor(tps * sustained * duty * train_seconds + 1e-6)"
+    for c in json.loads((GOLDEN / "parity.json").read_text()):
+        assert c["quantile_method"] == "linear"
+    for c in json.loads((GOLDEN / "guard_decide.json").read_text()):
+        assert [float(s) for s in c["scales"]] == [1.0, 0.75, 0.5]
+        for metrics in c["metrics_by_scale"].values():  # every evaluated scale is written out in full
+            assert set(metrics) == {"general_delta_pp", "sub_deltas_pp", "personal_nll_delta", "noise_nll",
+                                    "probes_leak", "json_validity", "adapter_valid"}  # fmt: skip
