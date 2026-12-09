@@ -15,7 +15,7 @@ def test_round_trip_feeds_the_next_night(tmp_path: Path) -> None:
     carried = load_budget(f, "d1")
     assert carried == 180.0
     gs = GovernorState.start(IOS, "nominal", 0.0, carried_budget_s=carried)
-    assert gs.budget(IOS) == 180.0 and gs.calibrated
+    assert gs.budget(IOS) == 180.0 and not gs.calibrated  # a carried budget is not tonight's measurement
 
 
 @pytest.mark.parametrize(
