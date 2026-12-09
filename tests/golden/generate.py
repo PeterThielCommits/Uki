@@ -91,21 +91,35 @@ IOS_BUDGET_UNCAPPED_TRACE += [(t, "serious", None) for t in range(1500, 3030, 30
 IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(3030, 3600, 30)]
 
 
-# Z-aware battery guard (Android): below 41.0, at 41.0 (hot duty), at 41.75 (stop), back below
-ANDROID_BATTERY_TRACE = [(0, "none", None, 38.0), (30, "none", None, 41.0), (60, "light", None, 41.75),
-                         (90, "light", None, 41.2), (120, "none", None, 40.5)]  # fmt: skip
+# Z-aware battery guard (Android, guard 40.5, stop 41.0, readings on the 0.1 °C grid a device reports): hot duty at
+# the guard, pause + checkpoint at the stop, held through 40.9 / 41.0, resume only 120 s after the first reading below
+ANDROID_BATTERY_TRACE = [(0, "none", None, 38.0), (30, "none", None, 40.4), (60, "none", None, 40.5),
+                         (90, "light", None, 41.0), (120, "light", None, 40.9), (150, "light", None, 41.0),
+                         (180, "none", None, 40.4), (210, "none", None, 40.3), (270, "none", None, 40.2),
+                         (300, "none", None, 40.1), (330, "none", None, "nan")]  # "nan": unreadable sensor (JSON has no NaN)  # fmt: skip
+# cautious window boundary: warm from 0; reading at 299 s still cautious, at 300 s released (`<`, not `<=`)
+IOS_CAUTIOUS_TRACE = [(0, "fair", None), (299, "fair", None), (300, "fair", None)]
+# dip guard boundary (budget 300 s): a dip at exactly run length 300 s extends the hold to the 300 s break
+IOS_DIPGUARD_CFG = {"max_hot_run_s": 300.0, "cautious_first_run_s": None}
+IOS_DIPGUARD_TRACE = [(0, "serious", None), (299, "fair", None), (300, "fair", None), (420, "fair", None),
+                      (600, "fair", None)]  # fmt: skip
+# carried budget: the night starts at 120 s and stays cautious (review H1)
+IOS_CARRY_BUDGET_S = 120.0
+IOS_CARRY_TRACE = [(0, "fair", None), (30, "serious", None), (150, "serious", None), (180, "nominal", None)]
 
 
-def governor(cfg: Any, trace: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
-    gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]))
+def governor(cfg: Any, trace: list[tuple[Any, ...]], carried_budget_s: float | None = None) -> list[dict[str, Any]]:
+    gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]), carried_budget_s)
     out = []
     for t, rep, head, *rest in trace:
         batt = rest[0] if rest else None
-        gs, d = observe(cfg, gs, rep, head, float(t), batt)
+        gs, d = observe(cfg, gs, rep, head, float(t), float(batt) if batt is not None else None)
         out.append({"t": t, "reported": rep, "headroom": head, "battery_temp_c": batt,
+                    "carried_budget_s": carried_budget_s,
                     "expect": {"duty": d.duty, "save_checkpoint": d.save_checkpoint, "replan": d.replan,
                                "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events,
-                               "budget_s": gs.budget(cfg)}})  # fmt: skip
+                               "budget_s": gs.budget(cfg), "calibrated": gs.calibrated,
+                               "warm_since_s": gs.warm_since_s, "battery_paused": gs.battery_paused}})  # fmt: skip
     return out
 
 
@@ -246,6 +260,9 @@ def build() -> dict[str, Any]:
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
             "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
             "governor_android_battery.json": governor(ANDROID, ANDROID_BATTERY_TRACE),
+            "governor_ios_cautious.json": governor(IOS, IOS_CAUTIOUS_TRACE),
+            "governor_ios_dipguard.json": governor(replace(IOS, **IOS_DIPGUARD_CFG), IOS_DIPGUARD_TRACE),
+            "governor_ios_carry.json": governor(IOS, IOS_CARRY_TRACE, IOS_CARRY_BUDGET_S),
             "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
             "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip

@@ -44,12 +44,13 @@ class SimResult:
     throttle_events: int = 0
     mean_duty: float = 0.0
     max_hot_run_min: float = 0.0  # Gate 2 rule (ADR-0014) over the reported states
+    final_budget_s: float | None = None  # budget to carry to the next night (None: never calibrated, nothing carried)
 
 
-def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: float,
-                   governed: bool = True) -> SimResult:  # fmt: skip
+def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: float, governed: bool = True,
+                   carried_budget_s: float | None = None) -> SimResult:  # fmt: skip
     temp, now, tokens, duty_sum = m.start_c, 0.0, 0.0, 0.0
-    gs = GovernorState.start(cfg, m.state(temp), 0.0)
+    gs = GovernorState.start(cfg, m.state(temp), 0.0, carried_budget_s)
     by_state: dict[str, float] = {}
     hot_iv: list[tuple[float, float, bool]] = []
     peak, steps = temp, int(minutes * 60 / DT_S)
@@ -64,7 +65,8 @@ def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: fl
         hot_iv.append((now, now + DT_S, cfg.is_hot(reported)))
         peak, now = max(peak, temp), now + DT_S
     hot_min = longest_hot_run_s(hot_iv, cfg.hot_cool_break_s) / 60
-    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1), hot_min)
+    carry = gs.budget_s if gs.calibrated else carried_budget_s
+    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1), hot_min, carry)
 
 
 def required_tps(tokens: int, train_min: float, duty: float) -> float:
@@ -86,9 +88,11 @@ def _headroom(m: ThermalModel, temp: float) -> float:
     return round(max(0.0, min(2.0, (temp - m.ambient_c) / max(severe - m.ambient_c, 1e-6))), 4)
 
 
-def simulate_soak(cfg: GovernorConfig, m: ThermalModel, **kw: Any) -> dict[str, Any]:
-    """[SIMULATION] one soak night as a signed soak_night.v1 log; see `simulate_soak_carry`."""
-    return simulate_soak_carry(cfg, m, **kw)[0]
+def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
+                  planned_tokens: int, tps: float, key_id: str, key: bytes, **opts: Any) -> dict[str, Any]:  # fmt: skip
+    """[SIMULATION] one soak night as a signed soak_night.v1 log; options as in `simulate_soak_carry`."""
+    return simulate_soak_carry(cfg, m, device_id=device_id, os_name=os_name, night_index=night_index,
+                               planned_tokens=planned_tokens, tps=tps, key_id=key_id, key=key, **opts)[0]  # fmt: skip
 
 
 def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
@@ -108,9 +112,10 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
     while tokens < planned_tokens and now + DT_S <= max_minutes * 60:
         reported = m.state(temp)
         head = _headroom(m, temp) if os_name == "android" else None
-        gs, d = observe(cfg, gs, reported, head, now, round(temp, 3) if os_name == "android" else None)
+        batt = round(temp, 1) if os_name == "android" else None  # 0.1 °C steps [ASSUMPTION, S-24 VERIFY]
+        gs, d = observe(cfg, gs, reported, head, now, batt)
         rec = rec.add({"t_s": now, "tokens_per_s": tps * d.duty, "thermal_state": reported,
-                       "battery_temp_c": round(temp, 3) if os_name == "android" else None, "battery_pct": 80.0,
+                       "battery_temp_c": batt, "battery_pct": 80.0,
                        "thermal_headroom": head,
                        "charging": True, "rss_mb": rss_mb, "duty": d.duty})  # fmt: skip
         tokens += tps * d.duty * DT_S
@@ -119,4 +124,4 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
     done = tokens >= planned_tokens
     log = rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),
                       "abort_reason": None if done else "E_WINDOW_EXHAUSTED"})  # fmt: skip
-    return log, (gs.budget_s if gs.calibrated else None)
+    return log, (gs.budget_s if gs.calibrated else carried_budget_s)

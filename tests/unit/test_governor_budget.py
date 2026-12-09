@@ -167,9 +167,9 @@ def test_cautious_first_run_only_on_an_uncalibrated_night_and_only_for_its_windo
     trace = [(t, "fair") for t in range(0, 900, 30)]
     out = {t: d.duty for t, d, _ in _run(IOS, trace)}
     assert out[0] == out[270] == IOS.duty["serious"] and out[300] == out[870] == IOS.duty["fair"]
-    gs = GovernorState.start(IOS, "fair", 0.0, carried_budget_s=120.0)  # calibrated budget carried over
+    gs = GovernorState.start(IOS, "fair", 0.0, carried_budget_s=120.0)  # a carried budget keeps it cautious (review H1)
     _, d = observe(IOS, gs, "fair", None, 0.0)
-    assert d.duty == IOS.duty["fair"]
+    assert d.duty == IOS.duty["serious"]
     off = replace(IOS, cautious_first_run_s=None)
     assert {t: d.duty for t, d, _ in _run(off, trace)}[0] == IOS.duty["fair"]
     with pytest.raises(ValueError):
@@ -185,16 +185,16 @@ def test_simulation_grid_hot_runs_stay_at_or_below_9_min_including_the_slow_cool
 
 
 def test_battery_guard_keeps_android_under_gate_z() -> None:
-    """Gate 2 Z (battery temperature) is a hard line: at the guard compute at the hot duty, above guard + margin stop."""
+    """Gate 2 Z (battery temperature) is a hard line: at the guard compute at the hot duty; at guard + margin pause
+    (checkpoint, test_governor_review2.py covers the resume hysteresis)."""
+    g, stop = ANDROID.battery_guard_c, ANDROID.battery_guard_c + ANDROID.battery_stop_margin_c
     gs = GovernorState.start(ANDROID, "none", 0.0)
-    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=40.9)
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=g - 0.1)
     assert d.duty == 1.0
-    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=41.0)
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=g)
     assert d.duty == ANDROID.duty["severe"]
-    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=41.0 + ANDROID.battery_stop_margin_c)
-    assert d.duty == 0.0
-    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=float("nan"))  # broken sensor: no guess
-    assert d.duty == 1.0
+    gs2, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=stop)
+    assert d.duty == 0.0 and d.save_checkpoint and gs2.battery_paused
     _, d = observe(IOS, GovernorState.start(IOS, "nominal", 0.0), "nominal", None, 1.0, battery_temp_c=50.0)
     assert d.duty == 1.0  # iOS exposes no battery temperature; the guard is off there
     with pytest.raises(ValueError):
@@ -202,10 +202,15 @@ def test_battery_guard_keeps_android_under_gate_z() -> None:
 
 
 def test_simulated_android_nights_stay_under_z() -> None:
-    """[SIMULATION, battery temp = device temp ASSUMPTION] the hot Android profile never crosses Z = 42 °C."""
+    """[SIMULATION, battery temp = device temp ASSUMPTION] the hot Android profile stays under Z = 42 °C and still
+    finishes 100k tokens at ambient 24 °C; at 26 °C it does not fit the 6 h window (reported risk, not hidden)."""
     from uki.runtime.sim import ANDROID_MODEL, simulate_soak
 
-    m = replace(ANDROID_MODEL, heat_c_per_min_full=1.5, tau_min=60.0, ambient_c=26.0)
-    n = simulate_soak(ANDROID, m, device_id="d4", os_name="android", night_index=0, planned_tokens=100_000, tps=25.0,
-                      key_id="k-d4", key=bytes(range(32, 64)))  # fmt: skip
-    assert max(s["battery_temp_c"] for s in n["samples"]) <= 42.0 and n["outcome"]["completed"]
+    outcome = {}
+    for amb in (24.0, 26.0):
+        m = replace(ANDROID_MODEL, heat_c_per_min_full=1.5, tau_min=60.0, ambient_c=amb)
+        n = simulate_soak(ANDROID, m, device_id="d4", os_name="android", night_index=0, planned_tokens=100_000,
+                          tps=25.0, key_id="k-d4", key=bytes(range(32, 64)))  # fmt: skip
+        assert max(s["battery_temp_c"] for s in n["samples"]) <= 42.0
+        outcome[amb] = n["outcome"]["completed"]
+    assert outcome == {24.0: True, 26.0: False}

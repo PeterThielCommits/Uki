@@ -37,7 +37,7 @@ class GovernorConfig:
     min_hot_budget_s: float = 60.0  # floor: never thrash below one minute of hot compute
     cautious_first_run_s: float | None = 300.0  # [PROPOSAL] (sweep 300..1200 s) first warm-level stretch of an uncalibrated night
     battery_guard_c: float | None = None  # Z-aware: at this battery temperature compute at the hot level's duty
-    battery_stop_margin_c: float = 0.75  # ... and stop computing this much above it (Android BatteryManager temp)
+    battery_stop_margin_c: float = 0.5  # ... and pause (checkpoint) this much above it (Android BatteryManager temp)
     dip_guard: bool = True  # keep the hot duty through a cool dip whose re-heat would push the run past the budget
 
     def __post_init__(self) -> None:
@@ -47,10 +47,13 @@ class GovernorConfig:
             raise ValueError("hot_cool_break_s must be >= 0")
         if self.max_hot_run_s is not None and self.critical_resume_after_s < self.hot_cool_break_s:
             raise ValueError("critical_resume_after_s must be >= hot_cool_break_s (resuming inside a run extends it)")
-        if self.cautious_first_run_s is not None and not self.cautious_first_run_s >= 0:
-            raise ValueError("cautious_first_run_s must be >= 0 or None")
-        if not self.battery_stop_margin_c > 0:
-            raise ValueError("battery_stop_margin_c must be > 0")
+        if self.cautious_first_run_s is not None and not (math.isfinite(self.cautious_first_run_s)
+                                                          and self.cautious_first_run_s >= 0):  # fmt: skip
+            raise ValueError("cautious_first_run_s must be finite >= 0 or None")
+        if not (math.isfinite(self.battery_stop_margin_c) and self.battery_stop_margin_c > 0):
+            raise ValueError("battery_stop_margin_c must be finite > 0")
+        if self.battery_guard_c is not None and not math.isfinite(self.battery_guard_c):
+            raise ValueError("battery_guard_c must be finite or None")
         if self.target_hot_run_s is not None and not self.target_hot_run_s >= self.min_hot_budget_s > 0:
             raise ValueError("need target_hot_run_s >= min_hot_budget_s > 0")
 
@@ -77,7 +80,7 @@ ANDROID = GovernorConfig(
     save_from="severe",
     preemptive_throttle_at=0.9,
     preemptive_level="moderate",
-    battery_guard_c=41.0,  # [PROPOSAL] Z (42 °C, configs/gate2_criteria.yaml) − 1 °C
+    battery_guard_c=40.5,  # [PROPOSAL] Z (42 °C) − 1.5 °C; sweep 40.5/41.0 × margin 0.3/0.5/0.75 (ADR-0014 add. 3)
 )
 
 
@@ -92,8 +95,10 @@ class GovernorState:
     hot: HotRun = HotRun()  # online hot-run tracker (ADR-0014)
     budget_s: float | None = None  # current hot-run budget; None = the configured initial one
     budget_paused_at_s: float | None = None  # when the last budget pause began (overshoot not yet measured)
-    calibrated: bool = False  # a run has been measured this night (or a calibrated budget was carried over)
-    warm_since_s: float | None = None  # first reading at the level just below hot (cautious first run)
+    calibrated: bool = False  # a run has been measured THIS night (a carried budget does not count: review H1)
+    warm_since_s: float | None = None  # start of the current stretch at the level just below hot (cautious first run)
+    battery_paused: bool = False  # Z guard: paused above guard + margin until held below the guard (review H3)
+    battery_cool_since_s: float | None = None
     budget_pause: bool = False  # the current pause is a hot-run-budget pause (resumes when the run has ended)
 
     def budget(self, cfg: GovernorConfig) -> float | None:
@@ -108,8 +113,8 @@ class GovernorState:
             if not math.isfinite(carried_budget_s):
                 raise ValueError("carried_budget_s must be finite")
             carried = min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, carried_budget_s))
-        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0, budget_s=carried,
-                             calibrated=carried is not None)  # fmt: skip
+        # a carried budget is a starting point, not a measurement of tonight: the cautious first run still applies
+        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0, budget_s=carried)
 
 
 @dataclass(frozen=True)
@@ -140,9 +145,7 @@ def _held_state(cfg: GovernorConfig, gs: GovernorState, reported: str, now: floa
         since = gs.cooling_since_s if gs.cooling_since_s is not None else now
         if now - since < _hold_s(cfg, gs, now):
             return replace(gs, cooling_since_s=since)  # hysteresis: keep the hotter level until cooling is stable
-    entering_serious = hotter and cfg.level(reported) >= cfg.level(cfg.save_from) > cfg.level(gs.state)
-    return replace(gs, state=reported, since_s=now, cooling_since_s=None,
-                   serious_events=gs.serious_events + int(entering_serious))  # fmt: skip
+    return replace(gs, state=reported, since_s=now, cooling_since_s=None)
 
 
 def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
@@ -192,11 +195,43 @@ def _cautious(cfg: GovernorConfig, gs: GovernorState, now: float) -> bool:
     return cfg.level(gs.state) == cfg.level(cfg.save_from) - 1 and now - gs.warm_since_s < lim
 
 
-def _battery_cap(cfg: GovernorConfig, battery_temp_c: float | None) -> float:
+def _battery_update(cfg: GovernorConfig, gs: GovernorState, temp: float | None, now: float) -> GovernorState:
+    """Z guard state machine: pause (with checkpoint) at guard + margin; resume only after `upshift_after_s` below the
+    guard. A non-finite reading is unknown and counts as hot (fail-closed); no reading at all leaves the state as is."""
     g = cfg.battery_guard_c
-    if g is None or battery_temp_c is None or not math.isfinite(battery_temp_c) or battery_temp_c < g:
+    if g is None or temp is None:
+        return gs
+    hot = not math.isfinite(temp) or temp >= g
+    if math.isfinite(temp) and temp >= g + cfg.battery_stop_margin_c:
+        return replace(gs, battery_paused=True, battery_cool_since_s=None)
+    if not gs.battery_paused:
+        return gs
+    if hot:
+        return replace(gs, battery_cool_since_s=None)
+    since = gs.battery_cool_since_s if gs.battery_cool_since_s is not None else now
+    if now - since >= cfg.upshift_after_s:
+        return replace(gs, battery_paused=False, battery_cool_since_s=None)
+    return replace(gs, battery_cool_since_s=since)
+
+
+def _battery_cap(cfg: GovernorConfig, gs: GovernorState, temp: float | None) -> float:
+    if gs.battery_paused:
+        return 0.0
+    g = cfg.battery_guard_c
+    if g is None or temp is None:
         return 1.0
-    return 0.0 if battery_temp_c >= g + cfg.battery_stop_margin_c else cfg.duty_of(cfg.save_from)
+    return cfg.duty_of(cfg.save_from) if (not math.isfinite(temp) or temp >= g) else 1.0
+
+
+def _warm_update(cfg: GovernorConfig, gs: GovernorState, now: float) -> GovernorState:
+    """Track ONE stretch at the warm level (review M3): leaving it for a cooler level ends the stretch."""
+    warm = cfg.level(cfg.save_from) - 1
+    lvl = cfg.level(gs.state)
+    if lvl < warm:
+        return replace(gs, warm_since_s=None) if gs.warm_since_s is not None else gs
+    if lvl == warm and gs.warm_since_s is None:
+        return replace(gs, warm_since_s=now)
+    return gs
 
 
 def observe(
@@ -207,6 +242,9 @@ def observe(
     gs = _calibrate(cfg, gs, now)  # measure a finished run BEFORE this reading can start the next one (sparse readings)
     new = _held_state(cfg, gs, reported, now) if not gs.paused else gs
     new = replace(new, hot=gs.hot.update(cfg.is_hot(reported), now, cfg.hot_cool_break_s))
+    if new.hot.run_start_s is not None and new.hot.run_start_s != gs.hot.run_start_s:
+        # one serious event per hot run by the gate's rule (review M4: the held state hides re-entries)
+        new = replace(new, serious_events=new.serious_events + 1)
     budget = new.budget(cfg)
     over_budget = budget is not None and new.hot.run_s(now) >= budget  # a re-heat inside a dip keeps the run's start
     if not gs.paused and (cfg.duty_of(new.state) == 0.0 or over_budget):
@@ -219,16 +257,16 @@ def observe(
     new = _pause_update(cfg, new, reported, now)
     duty = 0.0 if new.paused else cfg.duty_of(new.state)
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows
-    if new.warm_since_s is None and cfg.level(new.state) == cfg.level(cfg.save_from) - 1:
-        new = replace(new, warm_since_s=now)
-    duty = min(duty, _battery_cap(cfg, battery_temp_c))  # Gate 2 Z (battery temperature) is a hard line too
+    new = _warm_update(cfg, new, now)
+    new = _battery_update(cfg, new, battery_temp_c, now)
+    duty = min(duty, _battery_cap(cfg, new, battery_temp_c))  # Gate 2 Z (battery temperature) is a hard line too
     if _cautious(cfg, new, now):
         duty = min(duty, cfg.duty_of(cfg.save_from))
     if cfg.preemptive_throttle_at is not None and cfg.preemptive_level and headroom is not None \
             and headroom > cfg.preemptive_throttle_at:  # fmt: skip
         duty = min(duty, cfg.duty_of(cfg.preemptive_level))
     became_hot = cfg.level(new.state) >= cfg.level(cfg.save_from) and cfg.level(new.state) > prev_level
-    save = (new.paused and not gs.paused) or became_hot
+    save = (new.paused and not gs.paused) or became_hot or (new.battery_paused and not gs.battery_paused)
     return new, Directive(duty, save, new.serious_events >= cfg.replan_after_serious_events)
 
 
