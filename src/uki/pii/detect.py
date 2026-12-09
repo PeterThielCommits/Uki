@@ -40,12 +40,29 @@ _KEYS = re.compile(
 )
 _HEX = re.compile(r"(?<![0-9A-Fa-f])[0-9a-fA-F]{32,128}(?![0-9A-Fa-f])")
 _TOKENISH = re.compile(r"[A-Za-z0-9_\-+/=]{24,200}")
-_PW_KEY = r"(?:пароль|парол[ьяюе]|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|пин-?код|pin|cvv|cvc)\b"
+_PW_KEY = r"(?:пароль|парол[ьяюе]|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|(?<![^\W\d_])(?:пин-?код|пин|pin)|cvv2?|cvc2?)\b"
 _PASSWORD = re.compile(
     rf"(?i)(?<!\[){_PW_KEY}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,3}}(\S+)"
 )
+_PASSPORT = re.compile(  # the document number after its name: "паспорт N12345678", "удостоверение личности № 045678912"
+    r"(?i)(?:паспорт\w{0,3}|passport|удостоверени\w{1,3}\s{1,3}личности|жеке\s{1,3}куәлік\w{0,3})"
+    r"(?:[\s:№#.,\-]|no|nr|серия|серии|номер\w{0,2}|и|series|number|нөмірі|kz|n|[a-z]{2}(?=\s{0,3}\d)){0,14}?"
+    r"((?:[A-Za-zА-Яа-я]{1,2}\s{0,2})?\d(?:[ \-]?\d){5,11})"
+)
+_PHRASE = re.compile(  # a passphrase / seed phrase runs to the end of the sentence (several words)
+    r"(?i)(?:парольн\w{1,3}\s{1,3}фраз\w{0,3}|секретн\w{1,3}\s{1,3}(?:слово|фраза|код)\w{0,2}"
+    r"|(?:seed|recovery|secret)\s{1,3}(?:phrase|word|code)|сид-?фраз\w{0,3}|мнемоническ\w{1,6}\s{1,3}фраз\w{0,3})"
+    r"(?:\s{0,3}(?:is|это|[—:=-])){0,2}\s{0,3}([^\n.!?;]{1,160})"
+)
 _LABEL = re.compile(r"(?:\[[A-Z_]{3,12}\][.,;!?)]*)+")  # one or several scrub labels in a row: "[PASSWORD][PHONE]"
-_OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код")
+_OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код|token|токен|подтвержд|verif")
+_OTP_BEFORE = 64  # "Ваш код подтверждения для входа в сервис Kaspi: 482913" keeps the word 48 characters back
+# the number comes first: "482913 is your verification code", "4829 - никому не сообщайте", "Use 482913 to verify"
+_OTP_AFTER = re.compile(
+    r"(?i)\s{0,3}(?:[—–\-:,]\s{0,3})?(?:[\w\-]{1,20}\s{1,3}){0,3}?"
+    r"(?:код|code|otp|смс|sms|verify|verif\w*|подтвержд\w*|никому)"
+)
+_OTP_GROUPS = re.compile(r"\d{4,8}(?:\s{1,3}\d{4,8})+")
 _ADDRESS = re.compile(
     r"(?i)(?:ул\.|улица|көшесі|проспект|пр\.|даңғылы|мкр\.?|микрорайон|шағынаудан)[^\n,.;]{0,40}"
     r"(?:,?\s{0,3}(?:д\.|дом|үй)?\s{0,3}\d{1,4}[а-яa-z]?)?(?:,?\s{0,3}(?:кв\.|квартира|пәтер)\s{0,3}\d{1,4})?"
@@ -61,7 +78,7 @@ class Span:
     detector: str
 
 
-def _classify_digits(digits: str, raw: str, context: str) -> str | None:
+def _classify_digits(digits: str, raw: str, context: str, after: str = "") -> str | None:
     n = len(digits)
     if 13 <= n <= 19 and luhn_ok(digits):
         return "card"
@@ -69,7 +86,10 @@ def _classify_digits(digits: str, raw: str, context: str) -> str | None:
         return "iin"
     if (n == 11 and digits[0] in "78") or (raw.startswith("+") and 10 <= n <= 15):
         return "phone"
-    if 4 <= n <= 8 and _OTP_CTX.search(context):
+    in_context = bool(_OTP_CTX.search(context)) or bool(_OTP_AFTER.match(after))
+    if 4 <= n <= 8 and in_context:
+        return "otp"
+    if in_context and _OTP_GROUPS.fullmatch(raw.strip()):  # "код 482913 482913": codes in a row, not one long number
         return "otp"
     return None
 
@@ -111,12 +131,12 @@ def _number_spans(view: FoldedView) -> Iterable[Span]:
         raw = m.group(0).rstrip(" -.(")
         pos = [m.start() + i for i, c in enumerate(raw) if c.isdigit()]
         digits = "".join(text[p] for p in pos)
-        context = text[max(0, m.start() - 40) : m.start()]
-        kind = _classify_digits(digits, raw, context)
+        context = text[max(0, m.start() - _OTP_BEFORE) : m.start()]
+        kind = _classify_digits(digits, raw, context, text[m.start() + len(raw) : m.start() + len(raw) + 48])
         if kind:
             a, b = view.to_original(m.start(), m.start() + len(raw))
             yield Span(a, b, kind, "number")
-        elif len(digits) > 12:
+        if kind in (None, "otp") and len(digits) > 12:  # codes in a row may hide a card behind them
             for s, e, t in _window_hits(digits, text, pos):
                 a, b = view.to_original(pos[s], pos[e - 1] + 1)
                 yield Span(a, b, t, "window")
@@ -138,7 +158,7 @@ def _edge_kind(text: str, start: int, end: int, types: frozenset[str]) -> str | 
     if sum(c.isdigit() for c in chars) < 0.5 * len(chars):
         return None  # mostly letters: a word, not a disguised number
     digits = "".join(_HG_DIGIT.get(c, c) for c in chars)
-    kind = _classify_digits(digits, run, text[max(0, start - 40) : start])
+    kind = _classify_digits(digits, run, text[max(0, start - _OTP_BEFORE) : start], text[end : end + 48])
     return kind if kind in types else None
 
 
@@ -228,6 +248,11 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
         if _LABEL.fullmatch(m.group(1)):
             continue  # already a scrub label: keeps scrub idempotent and the output gate quiet
         yield Span(*mapped(m, 1), "password", "context")  # whole token removed (over-removal is cheap)
+    for m in _PHRASE.finditer(text):
+        if not _LABEL.fullmatch(m.group(1).strip()):
+            yield Span(*mapped(m, 1), "password", "context")
+    for m in _PASSPORT.finditer(text):
+        yield Span(*mapped(m, 1), "passport", "context")
     for m in _ADDRESS.finditer(text):
         yield Span(*mapped(m), "address", "context")
 
@@ -238,8 +263,8 @@ def _name_spans(text: str, names: Iterable[str]) -> Iterable[Span]:
             yield Span(m.start(), m.end(), "person", "known_name")
 
 
-_PRIORITY = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "password": 4, "otp": 5, "phone": 6, "email": 7,
-             "address": 8, "person": 9}  # fmt: skip
+_PRIORITY = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "passport": 4, "password": 5, "otp": 6, "phone": 7,
+             "email": 8, "address": 9, "person": 10}  # fmt: skip
 
 
 def _merge(spans: list[Span]) -> list[Span]:
