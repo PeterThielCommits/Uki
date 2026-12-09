@@ -14,4 +14,6 @@ schemas/     JSON schemas for records and reports
 configs/     Gate and governor criteria
 ```
 
-Run `make verify` (tests, coverage >= 80%, privacy suite, license audit) before committing.
+Set up once with `make setup` (creates `.venv` with the core, docs and dev extras via `uv`; the lab extras are
+`uv pip install --python .venv/bin/python -e '.[lab]'`). Run `make verify` (lint, mypy --strict, tests with
+coverage >= 80%, privacy suite, license audit) before committing.
