@@ -10,7 +10,7 @@ from uki.core.errors import UkiError
 from uki.eval.gate2 import Criteria, analyze_night, gate_verdict, load_criteria, load_night
 
 CRIT = Criteria(max_night_min=360, max_consecutive_hot_min=10, min_cool_break_min=5, max_throughput_drop=0.30,
-                max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="fixed",
+                max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="fixed", require_signed=False,
                 target_devices={"d1": "ios", "d2": "ios"})  # fmt: skip
 
 
@@ -350,3 +350,59 @@ def test_in_memory_logs_are_validated_too() -> None:
         analyze_night(n, CRIT)
     with pytest.raises(UkiError):
         gate_verdict([{"meta": {"synthetic": False, "device_id": "d1"}}], CRIT)
+
+
+# --- ADR-0015: signed soak logs --------------------------------------------------------------------------------------
+KEY = bytes(range(32))
+
+
+def _sign(n, key=KEY, key_id="dev-d1"):
+    from uki.runtime.soaklog import SoakRecorder
+
+    rec = SoakRecorder.start(n["meta"], key_id=key_id, key=key)
+    for smp in n["samples"]:
+        rec = rec.add(smp)
+    return rec.finish(n["outcome"])
+
+
+def test_signed_criteria_accept_only_verified_logs() -> None:
+    crit = Criteria(**{**CRIT.model_dump(), "require_signed": True})
+    signed = _sign(_night())
+    assert analyze_night(signed, crit, keys={"dev-d1": KEY}).ok
+    assert "unsigned_or_tampered" in analyze_night(_night(), crit, keys={"dev-d1": KEY}).failures
+    assert "unsigned_or_tampered" in analyze_night(signed, crit, keys={}).failures
+    tampered = {**signed, "samples": [{**smp, "thermal_state": "nominal"} for smp in signed["samples"]]}
+    tampered["samples"][0] = {**tampered["samples"][0], "tokens_per_s": 999.0}
+    assert "unsigned_or_tampered" in analyze_night(tampered, crit, keys={"dev-d1": KEY}).failures
+
+
+def test_signed_gate_verdict_end_to_end() -> None:
+    crit = Criteria(**{**CRIT.model_dump(), "require_signed": True})
+    nights = [_real(_sign(_night(d, night=i))) for d in ("d1", "d2") for i in range(3)]
+    assert gate_verdict(nights, crit).verdict == "FAIL"  # _real() flips `synthetic` after signing: tampered
+    nights = [_sign(_real(_night(d, night=i))) for d in ("d1", "d2") for i in range(3)]
+    assert gate_verdict(nights, crit, keys={"dev-d1": KEY}).verdict == "PASS"
+    assert gate_verdict(nights, crit).verdict == "FAIL"
+
+
+def test_shipped_criteria_require_signed_logs() -> None:
+    crit = load_criteria(Path(__file__).resolve().parents[2] / "configs" / "gate2_criteria.yaml")
+    assert crit.require_signed is True
+
+
+def test_require_signed_has_no_silent_default() -> None:
+    raw = {k: v for k, v in CRIT.model_dump().items() if k != "require_signed"}
+    with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
+        Criteria(**raw)
+
+
+def test_keys_file_is_validated(tmp_path: Path) -> None:
+    from uki.eval.gate2 import load_keys
+
+    f = tmp_path / "keys.json"
+    f.write_text(json.dumps({"dev-d1": KEY.hex()}), encoding="utf-8")
+    assert load_keys(f) == {"dev-d1": KEY}
+    for bad in ({"dev-d1": "zz"}, {"dev-d1": KEY.hex()[:32]}, {"Bad Id": KEY.hex()}, ["x"], {}):
+        f.write_text(json.dumps(bad), encoding="utf-8")
+        with pytest.raises(UkiError):
+            load_keys(f)

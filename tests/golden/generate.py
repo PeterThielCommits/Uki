@@ -163,12 +163,34 @@ def crypto() -> dict[str, Any]:
             "checkpoint_manifest": {"file_bytes_hex": weights.hex(), "expect": "sha256:" + hashlib.sha256(weights).hexdigest()}}  # fmt: skip
 
 
+def soak_chain() -> dict[str, Any]:
+    """ADR-0015 test vector: fixed-format lines, SHA-256 chain, HMAC over head + outcome line (test key only)."""
+    from uki.runtime.soaklog import SoakRecorder, meta_line, outcome_line, sample_line
+
+    meta = {"protocol": "9.2-v1", "device_id": "d1-iphone-flagship", "os": "ios", "os_version": "26.1", "night_index": 2,
+            "model_step": "qwen3-1.7b", "ambient_c": 22.5, "synthetic": False, "planned_tokens": 100000}
+    samples = [{"t_s": 0, "tokens_per_s": 41.25, "thermal_state": "nominal", "thermal_headroom": None,
+                "battery_temp_c": None, "battery_pct": 81.0, "charging": True, "rss_mb": 2048.5},
+               {"t_s": 30.0, "tokens_per_s": 40.1234567, "thermal_state": "fair", "battery_pct": 81.25,
+                "charging": True, "rss_mb": 2050.0},
+               {"t_s": 60.5, "tokens_per_s": 0.0, "thermal_state": "serious", "thermal_headroom": 0.95,
+                "battery_temp_c": 36.75, "battery_pct": 81.5, "charging": False, "rss_mb": 2050.0}]
+    outcome = {"completed": True, "duration_min": 1.5, "tokens_trained": 2437, "abort_reason": None}
+    rec = SoakRecorder.start(meta, key_id="golden", key=bytes.fromhex(HMAC_KEY_HEX))
+    for smp in samples:
+        rec = rec.add(smp)
+    night = rec.finish(outcome)
+    return {"key_hex": HMAC_KEY_HEX, "meta": meta, "samples": samples, "outcome": outcome,
+            "expect": {"meta_line": meta_line(meta), "sample_lines": [sample_line(x) for x in samples],
+                       "outcome_line": outcome_line(outcome), "integrity": night["integrity"]}}  # fmt: skip
+
+
 def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
             "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
-            "parity.json": parity_cases(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
+            "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
 
 
 def main() -> None:

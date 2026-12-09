@@ -1,0 +1,66 @@
+{
+ "expect": {
+  "integrity": {
+   "alg": "hmac-sha256-chain-v1",
+   "chain_head": "1d9da0950d9502934770f2de245c08aa16614518e9499c7fa2cb1da277549dd1",
+   "key_id": "golden",
+   "mac": "4a4724f20e6bbf83e68304073d940246b7ba8df28f30d370774d8fabaf108a2c",
+   "n": 3
+  },
+  "meta_line": "9.2-v1|d1-iphone-flagship|ios|26.1|2|qwen3-1.7b|22.500|0|100000",
+  "outcome_line": "1|1.500|2437|-",
+  "sample_lines": [
+   "0.000|41.250000|nominal|-|-|81.000|1|2048.500",
+   "30.000|40.123457|fair|-|-|81.250|1|2050.000",
+   "60.500|0.000000|serious|0.9500|36.750|81.500|0|2050.000"
+  ]
+ },
+ "key_hex": "00000000000000000000000000000000ffffffffffffffffffffffffffffffff",
+ "meta": {
+  "ambient_c": 22.5,
+  "device_id": "d1-iphone-flagship",
+  "model_step": "qwen3-1.7b",
+  "night_index": 2,
+  "os": "ios",
+  "os_version": "26.1",
+  "planned_tokens": 100000,
+  "protocol": "9.2-v1",
+  "synthetic": false
+ },
+ "outcome": {
+  "abort_reason": null,
+  "completed": true,
+  "duration_min": 1.5,
+  "tokens_trained": 2437
+ },
+ "samples": [
+  {
+   "battery_pct": 81.0,
+   "battery_temp_c": null,
+   "charging": true,
+   "rss_mb": 2048.5,
+   "t_s": 0,
+   "thermal_headroom": null,
+   "thermal_state": "nominal",
+   "tokens_per_s": 41.25
+  },
+  {
+   "battery_pct": 81.25,
+   "charging": true,
+   "rss_mb": 2050.0,
+   "t_s": 30.0,
+   "thermal_state": "fair",
+   "tokens_per_s": 40.1234567
+  },
+  {
+   "battery_pct": 81.5,
+   "battery_temp_c": 36.75,
+   "charging": false,
+   "rss_mb": 2050.0,
+   "t_s": 60.5,
+   "thermal_headroom": 0.95,
+   "thermal_state": "serious",
+   "tokens_per_s": 0.0
+  }
+ ]
+}

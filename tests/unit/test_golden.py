@@ -78,3 +78,17 @@ def test_budget_golden_covers_pause_and_calibration() -> None:
     budgets = {s["expect"]["budget_s"] for s in steps}
     assert 60.0 in budgets and 120.0 in budgets
     assert any(s["expect"]["paused"] and s["reported"] == "serious" for s in steps)
+
+
+def test_soak_chain_vector_is_reproducible_from_the_json_alone() -> None:
+    """What a Swift/Kotlin port does: only lines from the JSON + SHA-256 + HMAC, no uki code (ADR-0015)."""
+    import hashlib
+    import hmac
+
+    g = json.loads((GOLDEN / "soak_chain.json").read_text())
+    e, domain = g["expect"], b"uki-soak-v1\x00"
+    h = hashlib.sha256(domain + e["meta_line"].encode()).digest()
+    for line in e["sample_lines"]:
+        h = hashlib.sha256(h + line.encode()).digest()
+    mac = hmac.new(bytes.fromhex(g["key_hex"]), domain + b"mac\x00" + h + e["outcome_line"].encode(), hashlib.sha256)
+    assert h.hex() == e["integrity"]["chain_head"] and mac.hexdigest() == e["integrity"]["mac"]
