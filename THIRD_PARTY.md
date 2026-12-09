@@ -15,7 +15,7 @@
 | lab only | safetensors | 0.8.0 | Apache Software License | green |
 | lab only | scipy | 1.18.1 | BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. All | green |
 | lab only | tokenizers | 0.23.3 | Apache Software License | green |
-| lab only | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause  | green |
+| lab only | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause | green |
 | lab only | transformers | 5.27.0 | Apache 2.0 License | green |
 | weights (candidate) | Qwen/Qwen3-0.6B@c1899de | - | apache-2.0 | green |
 | weights (candidate) | Qwen/Qwen3-1.7B@70d244c | - | apache-2.0 | green |
