@@ -10,6 +10,7 @@ from uki.core.errors import UkiError
 from uki.eval import gate2 as _g
 from uki.eval.gate2 import Criteria, gate_verdict, load_criteria, load_night
 from uki.runtime.soaklog import DeviceKey, SecretKey
+from uki.runtime.thermal import ANDROID, IOS
 
 
 def analyze_night(n, c, keys=None, allow_synthetic=True):  # fixtures here are synthetic by construction
@@ -18,6 +19,7 @@ def analyze_night(n, c, keys=None, allow_synthetic=True):  # fixtures here are s
 
 CRIT = Criteria(max_night_min=360, max_consecutive_hot_min=10, min_cool_break_min=5, max_throughput_drop=0.30,
                 max_battery_temp_c=42.0, min_nights=3, min_planned_tokens=100_000, status="proposal", require_signed=False, campaign_id=None,
+                allowed_duty={"ios": dict(IOS.duty), "android": dict(ANDROID.duty)},
                 target_devices={"d1": "ios", "d2": "ios"}).model_copy(update={"status": "fixed"})  # fmt: skip
 # model_copy skips the validator on purpose: unit fixtures are unsigned, real fixed criteria must be signed (tested below)
 
@@ -517,15 +519,56 @@ def test_a_log_that_breaks_the_governors_own_rules_fails_even_under_a_proposal()
     """R23 residual: a fabricated or patched night tends to compute where our governor never would."""
     n = _night(minutes=300)
     assert "governor_violation" not in analyze_night(n, CRIT).failures
-    crit = {**n["samples"][10], "thermal_state": "critical"}  # tokens while the OS reports critical
-    bad = {**n, "samples": [*n["samples"][:10], crit, *n["samples"][11:]]}
+    crit = [{**smp, "thermal_state": "critical"} for smp in n["samples"][10:13]]  # tokens while the OS says critical
+    bad = {**n, "samples": [*n["samples"][:10], *crit, *n["samples"][13:]]}
+    one = {**n, "samples": [*n["samples"][:10], crit[0], *n["samples"][11:]]}  # one sample at a transition: no verdict
+    assert "governor_violation" not in analyze_night(one, CRIT).failures
     assert "governor_violation" in analyze_night(bad, CRIT).failures
-    over = [{**smp, "duty": 1.0, "thermal_state": "serious" if k == 5 else smp["thermal_state"]}
-            for k, smp in enumerate(n["samples"])]  # duty 1.0 at serious: the governor allows 0.3
+    over = [{**smp, "duty": 1.0, "thermal_state": "serious" if k in (5, 6, 7) else smp["thermal_state"]}
+            for k, smp in enumerate(n["samples"])]  # duty 1.0 at serious, sustained: the governor allows 0.3
     assert "governor_violation" in analyze_night({**n, "samples": over}, CRIT).failures
-    paused = [{**smp, "duty": 0.0 if k == 7 else 1.0} for k, smp in enumerate(n["samples"])]  # tokens at duty 0
+    paused = [{**smp, "duty": 0.0 if k in (7, 8, 9) else 1.0} for k, smp in enumerate(n["samples"])]  # tokens at 0
     assert "governor_violation" in analyze_night({**n, "samples": paused}, CRIT).failures
     proposal = CRIT.model_copy(update={"status": "proposal"})
     v = gate_verdict([{**bad, "meta": {**bad["meta"], "night_index": i}} for i in range(3)], proposal,
                      allow_synthetic=True)  # fmt: skip
     assert v.devices["d1"].verdict == "FAIL"
+
+
+def test_governor_check_tolerates_legitimate_recorders() -> None:
+    """Review H2: a recorder logging the previous interval's rate/duty next to the current state, a measured duty
+    with jitter, or one critical sample with tokens (pause at a step boundary) is not a violation."""
+    from dataclasses import replace
+
+    from uki.runtime.sim import ANDROID_MODEL, ThermalModel, simulate_soak
+
+    key = bytes(range(32, 64))
+    logs = [simulate_soak(IOS, ThermalModel(heat_c_per_min_full=2.0, tau_min=60.0), device_id="d1", os_name="ios",
+                          night_index=0, planned_tokens=100_000, tps=40.0, key_id="k", key=key),
+            simulate_soak(ANDROID, replace(ANDROID_MODEL, heat_c_per_min_full=1.5, tau_min=60.0), device_id="d3",
+                          os_name="android", night_index=0, planned_tokens=100_000, tps=40.0, key_id="k", key=key)]  # fmt: skip
+    for n in logs:
+        smp = n["samples"]
+        assert "governor_violation" not in analyze_night(n, CRIT).failures
+        lagged = [smp[0]] + [{**cur, "duty": prev["duty"], "tokens_per_s": prev["tokens_per_s"]}
+                             for prev, cur in zip(smp, smp[1:], strict=False)]  # fmt: skip
+        assert "governor_violation" not in analyze_night({**n, "samples": lagged}, CRIT).failures
+        jitter = [{**s, "duty": round(min(1.0, s["duty"] * 1.005), 4)} for s in smp]  # measured duty, +0.5 %
+        assert "governor_violation" not in analyze_night({**n, "samples": jitter}, CRIT).failures
+    off = CRIT.model_copy(update={"allowed_duty": None})
+    assert "governor_violation" not in analyze_night(bad_two := {**logs[0], "samples": [
+        {**s, "thermal_state": "critical"} for s in logs[0]["samples"]]}, off).failures and bad_two
+
+
+def test_allowed_duty_is_pinned_and_validated(tmp_path: Path) -> None:
+    shipped = load_criteria(Path(__file__).resolve().parents[2] / "configs" / "gate2_criteria.yaml")
+    assert shipped.allowed_duty is not None
+    assert dict(shipped.allowed_duty["ios"]) == dict(IOS.duty)  # the shipped governor obeys the pinned table
+    assert dict(shipped.allowed_duty["android"]) == dict(ANDROID.duty)
+    base = CRIT.model_dump()
+    for bad in ({"ios": dict(IOS.duty)}, {"ios": {**IOS.duty, "fair": 1.5}, "android": dict(ANDROID.duty)},
+                {"ios": {"nominal": 1.0}, "android": dict(ANDROID.duty)}):
+        with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
+            Criteria(**{**base, "allowed_duty": bad})
+    with pytest.raises(Exception):  # noqa: B017
+        Criteria(**{**base, "status": "fixed", "require_signed": True, "campaign_id": "c1", "allowed_duty": None})
