@@ -1,0 +1,19 @@
+{
+  "bit_exact": true,
+  "kills_at": [
+    2,
+    5,
+    9,
+    10,
+    19,
+    22
+  ],
+  "loss_first": 3.6509952545166016,
+  "loss_last": 1.7393845319747925,
+  "max_abs_loss_diff": 0.0,
+  "replayed_steps": 12,
+  "restarts": 6,
+  "resumes_from_ckpt": 5,
+  "steps": 24,
+  "wall_s": 86.9
+}
