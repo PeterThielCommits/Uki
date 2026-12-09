@@ -13,8 +13,9 @@
 | W6–7 | `uki.runtime.{adapters,night}`, `uki.eval.parity`, схемы `adapter_header.v1`, `night_report.v1` | 582bfbe, 46d78de, 1e5ef34 |
 | W8–10 | `uki.companion.{netguard,pairing,session}`, бюджеты RAM/диска (формула) | 719613d, 164a629 |
 | W11–12 | `uki.runtime.sim` `[SIMULATION]`, ревью и исправления, этот отчёт, `GATE2.md` | e2a08ea… |
+| W11–12 (доп.) | golden-векторы для порта (`tests/golden/`), анализатор Гейта 2 `uki.eval.gate2` + схема `soak_night.v1` + `configs/gate2_criteria.yaml`, GO-NIGHT-MODE в PlanSolver, этапные наборы в `uki bench` | 4198ae9, 985e17d, 1355791 |
 
-Ревью: `code-reviewer` (3 HIGH, 5 MEDIUM) и `security-reviewer` (3 HIGH, 7 MEDIUM). Все HIGH и MEDIUM исправлены и закрыты регрессионными тестами (e2a08ea). Часть LOW (изменяемый dict в замороженном профиле, глобальный RNG в лаб-бэкенде, сохранение шага lr-планировщика) оставлена, см. §6.
+Ревью: `code-reviewer` (3 HIGH, 5 MEDIUM) и `security-reviewer` (3 HIGH, 7 MEDIUM). Все HIGH и MEDIUM исправлены и закрыты регрессионными тестами (e2a08ea). Второе ревью (`code-reviewer`, 4198ae9: golden, анализатор, план) — вердикт BLOCK: 1 CRITICAL (NaN в логе пропускал провальную ночь), 6 HIGH, 5 MEDIUM; все исправлены в 1355791 с тестами на каждый сценарий; сценарии ревьюера перепроверены — теперь FAIL/отказ. Часть LOW (изменяемый dict в замороженном профиле, глобальный RNG в лаб-бэкенде, сохранение шага lr-планировщика) оставлена, см. §6.
 
 ## 3. Результаты
 ### 3.1 Тесты `[MEASURED]`
@@ -56,6 +57,9 @@ make verify
 python benchmarks/s2_chaos_resume_lab.py --seed 42 --steps 24 --kills 6
 python benchmarks/s2_parity_lab.py --seed 42
 python benchmarks/s2_night_sim.py
+python benchmarks/gate2_analyze.py --logs data/soak   # Гейт 2 по логам soak_night.v1
+# то же одной командой (I-5): uki bench --suite {s2-night-sim|gate2-analyze|s2-parity|s2-chaos}
+PYTHONPATH=src:. python tests/golden/generate.py       # перегенерация golden (только с ADR)
 ```
 
 ## 5. Сравнение с baseline
@@ -66,8 +70,9 @@ python benchmarks/s2_night_sim.py
 2. Python-эталон — исполняемая спецификация, а не код для устройств. Swift/Kotlin не написаны (нет Xcode/Android SDK).
 3. Паритет мерился между числовыми форматами на CPU, а не между лабораторией и телефоном. Реальные схемы квантизации (MLX q4, GGUF Q4_K) не мерились `[VERIFY]`.
 4. Транспорт компаньона (mDNS, mTLS, PAKE) не реализован. Библиотека PAKE не выбрана `[VERIFY]`.
-5. Не исправлены LOW из ревью: глобальный `torch.manual_seed` в лаб-бэкенде; шаг lr-планировщика не сохраняется (в лаб-бэкенде lr постоянный); `train_tps` — изменяемый dict; чекпоинты защищены sha256 от порчи, но не HMAC от подмены (одна зона доверия с приложением).
-6. Губернатор проверен только на модели. Пороги «без перегрева» (X, Y из 8.7) не заданы, они будут в ADR-0013 по данным E1.
+5. Оставлено сознательно: чекпоинты защищены sha256 от порчи, но не HMAC от подмены (одна зона доверия с приложением). Старый формат указателя `current.json` (`{"history": …}`, существовал только внутри этой ветки) читается как «нет принятого адаптера» → откат на базу (безопасная сторона), миграции нет: в поле таких файлов нет.
+7. Golden-векторы проверяют эталон против самого себя; переносимость доказывает только порт, который их проходит (Q13).
+6. Губернатор проверен только на модели. Пороги «без перегрева» записаны как `[PROPOSAL]` в `configs/gate2_criteria.yaml` (X = 10 мин, перерыв остывания 5 мин, Y = 0,30, Z = 42 °C); фиксируются ADR-0013 по данным E1 до E5 (Q16). Пока `proposal`, анализатор не выдаёт PASS.
 
 ## 7. Риски и решения
 ADR-0009 (рантайм без устройств), ADR-0010 (консервативный PlanSolver), ADR-0011 (паритет при одинаковой квантизации), ADR-0012 (компаньон без своей криптографии). Реестр — `docs/ml/RISKS.md`.
