@@ -67,7 +67,11 @@ def env_lock() -> str:
 def write_run(cfg: dict[str, Any], metrics: dict[str, Any], report_md: str) -> Path:
     run_id = make_run_id(cfg, git_sha=START.sha)
     out = REPORTS / run_id
-    out.mkdir(parents=True, exist_ok=True)
+    rep = 1
+    while out.exists():  # a repeat of the same config at the same commit must not overwrite the earlier evidence
+        rep += 1
+        out = REPORTS / f"{run_id}-r{rep}"
+    out.mkdir(parents=True)
     prov = {"start_sha": START.sha, "start_dirty": START.dirty, "end_sha": runid.git_sha()}
     (out / "provenance.json").write_text(json.dumps(prov, sort_keys=True), encoding="utf-8")
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=True), encoding="utf-8")
