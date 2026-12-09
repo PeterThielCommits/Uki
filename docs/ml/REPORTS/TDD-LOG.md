@@ -8,3 +8,11 @@
 | dataset.split (регрессия) | `pytest tests/unit/test_dataset.py tests/integration/test_lab_lora.py` → 4 FAILED (весь единственный чат уходил в hold-out: train = 0; пустой train не отклонялся) | все тесты зелёные; ключ `tg:{chat}:s{session}`; `E_DATA_INSUFFICIENT` при пустом train/hold-out | e64b2bf |
 | review regressions (guard, probes, A/B, stats, split, masking, tz, cli, IBAN) | `pytest tests/unit/test_review_regressions.py` → 28 RED до исправлений; IBAN-пробел найден property-тестом | все зелёные; 323 passed, ruff/mypy чисто, покрытие 91% | см. `git log` |
 | eval.exposure + lab.canary | `pytest tests/unit/test_exposure.py tests/integration/test_lab_lora.py` → ошибки импорта до кода | зелёные; позитивный контроль: ранг 1 из 65 после запоминания | см. `git log` |
+| S2 U1 devices (profile, ladder, plan) | `pytest tests/unit/test_devices.py` → ошибка импорта (модулей нет) | 24 зелёных; golden-планы, монотонность (hypothesis) | 0f7ced1 |
+| S2 U2 power + thermal | `pytest tests/unit/test_power_thermal.py` → ошибка импорта | зелёные; I-4 как property-тест | 0f7ced1 |
+| S2 U3 checkpoint + chunk + chaos | `pytest tests/unit/test_checkpoint_chunk.py` → ошибка импорта; затем 50 FAILED (тест терял потери убитого чанка — ошибка теста, исправлена) | 50 сидов chaos бит-в-бит | 4d11ef1 |
+| S2 U4 adapters + night | `pytest tests/unit/test_adapters_night.py` → ошибка импорта | зелёные | 582bfbe |
+| S2 U5 parity | `pytest tests/unit/test_parity.py` → ошибка импорта | зелёные | 46d78de |
+| S2 U6 companion | `pytest tests/unit/test_companion.py` → ошибка импорта | зелёные | 719613d |
+| S2 U7 sim | `pytest tests/unit/test_night_sim.py` → ошибка импорта; затем 1 FAILED (ошибка в тесте: пороги Android) | зелёные | 164a629 |
+| S2 review regressions | новые тесты атак (копия адаптера, дубликаты ключей, id-контрабанда, указатель, гистерезис, пересохранение) — падали/отсутствовали | 646 passed | e2a08ea… |
