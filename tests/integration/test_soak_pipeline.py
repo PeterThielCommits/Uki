@@ -88,3 +88,12 @@ def test_other_device_key_and_other_campaign_do_not_verify() -> None:
     assert not verify(n, {"k-d1": DeviceKey("d3", SecretKey(KEY))})
     crit = Criteria(**{**CRIT.model_dump(), "campaign_id": "other"})
     assert "wrong_campaign" in analyze_night(n, crit, keys=KEYS, allow_synthetic=True).failures
+
+
+def test_android_headroom_is_logged_and_throttles_before_the_os_does() -> None:
+    hot = replace(ANDROID_MODEL, heat_c_per_min_full=1.5, tau_min=60.0)
+    n = _night("d3", gov=ANDROID, model=hot, night=0)
+    heads = [s["thermal_headroom"] for s in n["samples"]]
+    assert all(h is not None for h in heads) and max(heads) > ANDROID.preemptive_throttle_at
+    assert verify(n, KEYS)
+    assert all(s["thermal_headroom"] is None for s in _night("d1", night=0)["samples"])

@@ -79,6 +79,13 @@ ANDROID_MODEL = ThermalModel(
 )
 
 
+def _headroom(m: ThermalModel, temp: float) -> float:
+    """[ASSUMPTION] Android thermal headroom: linear from ambient (0) to the SEVERE threshold (1.0), as the
+    getThermalHeadroom forecast would read; 1.0 = SEVERE throttling."""
+    severe = m.thresholds_c[2]
+    return round(max(0.0, min(2.0, (temp - m.ambient_c) / max(severe - m.ambient_c, 1e-6))), 4)
+
+
 def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
                   planned_tokens: int, tps: float, key_id: str, key: bytes, max_minutes: float = 360.0,
                   rss_mb: float = 2000.0, campaign_id: str = "sim-campaign",
@@ -93,9 +100,11 @@ def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_na
     gs = GovernorState.start(cfg, m.state(temp), 0.0)
     while tokens < planned_tokens and now + DT_S <= max_minutes * 60:
         reported = m.state(temp)
-        gs, d = observe(cfg, gs, reported, None, now)
+        head = _headroom(m, temp) if os_name == "android" else None
+        gs, d = observe(cfg, gs, reported, head, now)
         rec = rec.add({"t_s": now, "tokens_per_s": tps * d.duty, "thermal_state": reported,
                        "battery_temp_c": round(temp, 3) if os_name == "android" else None, "battery_pct": 80.0,
+                       "thermal_headroom": head,
                        "charging": True, "rss_mb": rss_mb, "duty": d.duty})  # fmt: skip
         tokens += tps * d.duty * DT_S
         temp += (m.heat_c_per_min_full * d.duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
