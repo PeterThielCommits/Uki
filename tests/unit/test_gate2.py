@@ -511,3 +511,21 @@ def test_mixed_or_tiny_duty_makes_throughput_unmeasurable() -> None:
     for smp in m["samples"]:
         smp["duty"] = 1e-4
     assert "throughput_unmeasurable" in analyze_night(m, CRIT).failures
+
+
+def test_a_log_that_breaks_the_governors_own_rules_fails_even_under_a_proposal() -> None:
+    """R23 residual: a fabricated or patched night tends to compute where our governor never would."""
+    n = _night(minutes=300)
+    assert "governor_violation" not in analyze_night(n, CRIT).failures
+    crit = {**n["samples"][10], "thermal_state": "critical"}  # tokens while the OS reports critical
+    bad = {**n, "samples": [*n["samples"][:10], crit, *n["samples"][11:]]}
+    assert "governor_violation" in analyze_night(bad, CRIT).failures
+    over = [{**smp, "duty": 1.0, "thermal_state": "serious" if k == 5 else smp["thermal_state"]}
+            for k, smp in enumerate(n["samples"])]  # duty 1.0 at serious: the governor allows 0.3
+    assert "governor_violation" in analyze_night({**n, "samples": over}, CRIT).failures
+    paused = [{**smp, "duty": 0.0 if k == 7 else 1.0} for k, smp in enumerate(n["samples"])]  # tokens at duty 0
+    assert "governor_violation" in analyze_night({**n, "samples": paused}, CRIT).failures
+    proposal = CRIT.model_copy(update={"status": "proposal"})
+    v = gate_verdict([{**bad, "meta": {**bad["meta"], "night_index": i}} for i in range(3)], proposal,
+                     allow_synthetic=True)  # fmt: skip
+    assert v.devices["d1"].verdict == "FAIL"

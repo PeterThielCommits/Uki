@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import read_capped
 from uki.runtime.soaklog import KEY_ID, DeviceKey, SecretKey, verify_manifest
+from uki.runtime.thermal import ANDROID, IOS
 
 _HEX_KEY = re.compile(r"^[0-9a-f]{64,256}\Z")
 MAX_FILE_BYTES = 64 * 1024
@@ -103,3 +104,22 @@ def set_failures(nights: Sequence[Mapping[str, Any]], manifests: Sequence[Mappin
         if len(campaigns) > 1 or len(signed) != 1 or signed[0]["chain_heads"] != heads:
             fails.append("manifest_mismatch")
     return fails
+
+
+_DUTY = {"ios": IOS.duty, "android": ANDROID.duty}
+_EPS = 1e-6
+
+
+def governor_failures(samples: Sequence[Mapping[str, Any]], os_name: str) -> list[str]:
+    """Physical/governor invariants a fabricated or patched night tends to break (R23 residual): the duty never
+    exceeds what the OS state allows (the governor's own rule), and no tokens are produced while the logged duty is
+    0 or the OS reports a state in which the governor never computes (critical and hotter)."""
+    table = _DUTY[os_name]
+    for smp in samples:
+        allowed = table.get(smp["thermal_state"], 0.0)
+        duty, tps = smp.get("duty"), float(smp["tokens_per_s"])
+        if duty is not None and float(duty) > allowed + _EPS:
+            return ["governor_violation"]
+        if tps > _EPS and (allowed == 0.0 or (duty is not None and float(duty) <= _EPS)):
+            return ["governor_violation"]
+    return []
