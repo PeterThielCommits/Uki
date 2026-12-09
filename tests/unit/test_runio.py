@@ -31,3 +31,14 @@ def test_env_lock_survives_missing_pip_and_uv(monkeypatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", boom)
     assert runio.env_lock().startswith("# python ")
+
+
+def test_repeat_run_does_not_overwrite(tmp_path, monkeypatch) -> None:
+    from uki.lab import runio
+
+    monkeypatch.setattr(runio, "REPORTS", tmp_path)
+    monkeypatch.setattr(runio, "env_lock", lambda: "")
+    a = runio.write_run({"x": 1}, {"m": 1}, "first")
+    b = runio.write_run({"x": 1}, {"m": 2}, "second")
+    assert a != b and b.name == a.name + "-r2"
+    assert '"m": 1' in (a / "metrics.json").read_text()

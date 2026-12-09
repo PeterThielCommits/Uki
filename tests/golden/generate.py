@@ -1,0 +1,253 @@
+"""Golden vectors for device ports (ADR-0009): language-neutral JSON produced by the Python reference.
+
+A Swift/Kotlin port must reproduce every `expect` (floats within 1e-9 relative, everything else exactly).
+Regenerate ONLY on an intentional, ADR-backed behaviour change:  python tests/golden/generate.py
+tests/unit/test_golden.py fails if the reference drifts from the committed vectors.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from uki.companion.netguard import is_lan_address
+from uki.devices.ladder import QWEN3_LADDER, infer_memory_gb, train_memory_gb
+from uki.devices.plan import NightWindow, solve
+from uki.devices.profile import parse_profile
+from uki.eval.guard import SCALES, Decision, GuardMetrics, GuardThresholds, decide
+from uki.eval.parity import parity
+from uki.runtime.power import PowerPolicy, PowerSnapshot
+from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe
+
+OUT = Path(__file__).resolve().parent
+HMAC_KEY_HEX = "00" * 16 + "ff" * 16  # test key, never used outside goldens
+
+
+def _profile(budget: float | None, tps: dict[str, float], sustained: float | None, ram: float = 8.0,
+             bg: bool | None = None) -> dict[str, Any]:  # fmt: skip
+    return {"device_id": "golden", "source": "measured", "os": {"name": "android", "version": "15"},
+            "memory": {"ram_gb": ram, "process_budget_gb": budget}, "storage": {"free_gb": 20.0},
+            "thermal": {"api": "android_thermal_status", "headroom_api": True},
+            "power": {"charge_detect": True, "idle_detect": True}, "backends": ["ggml_cpu"],
+            "measured": {"train_tps": tps, "sustained_ratio_6h": sustained, "background_gpu": bg}}  # fmt: skip
+
+
+PLAN_CASES = [
+    ("flagship", _profile(4.5, {"qwen3-4b": 40.0, "qwen3-1.7b": 90.0, "qwen3-0.6b": 250.0}, 0.8), 0.6, 100_000, False),
+    ("slow_4b", _profile(4.5, {"qwen3-4b": 5.0, "qwen3-1.7b": 90.0}, 0.8), 0.6, 100_000, False),
+    ("seq256_rescue", _profile(3.98, {"qwen3-4b": 60.0}, 1.0), 1.0, 1, False),
+    ("unmeasured", _profile(8.0, {}, None), 0.6, 1, False),
+    ("unmeasured_budget", _profile(None, {"qwen3-4b": 999.0, "qwen3-0.6b": 999.0}, 1.0, ram=6.0), 1.0, 1, False),
+    ("weak_companion", _profile(0.5, {"qwen3-0.6b": 100.0}, 1.0), 1.0, 1, True),
+    ("weak_alone", _profile(0.5, {"qwen3-0.6b": 100.0}, 1.0), 1.0, 1, False),
+    ("zero_tps", _profile(8.0, {"qwen3-0.6b": 0.0}, 1.0), 1.0, 1, False),
+    ("background_gpu", _profile(4.0, {"qwen3-1.7b": 50.0}, 0.9, bg=True), 0.6, 100_000, False),
+    ("night_mode_no_bg_gpu", _profile(4.0, {"qwen3-1.7b": 50.0}, 0.9, bg=False), 0.6, 100_000, False),
+]
+
+
+def plans() -> list[dict[str, Any]]:
+    out = []
+    for name, raw, duty, min_tok, comp in PLAN_CASES:
+        p = parse_profile(raw)
+        plan = solve(p, QWEN3_LADDER, NightWindow(), duty, min_tok, comp)
+        out.append({"name": name, "profile": raw, "duty": duty, "min_tokens": min_tok, "companion_available": comp,
+                    "window": asdict(NightWindow()), "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+                    "train_mem_gb_rule": "round half to even, 3 decimals",
+                    "expect": asdict(plan)})  # fmt: skip
+    return out
+
+
+def memory() -> list[dict[str, Any]]:
+    return [{"step": asdict(s), "seq": seq, "expect": {"train_gb": train_memory_gb(s, seq), "infer_gb_4k": infer_memory_gb(s),
+             "lora_params": s.lora_params}} for s in QWEN3_LADDER for seq in (512, 256)]  # fmt: skip
+
+
+IOS_TRACE = [(0, "nominal", None), (30, "fair", None), (60, "serious", None), (90, "nominal", None),
+             (150, "nominal", None), (210, "nominal", None), (240, "critical", None), (300, "nominal", None),
+             (600, "nominal", None), (900, "nominal", None), (930, "serious", None), (960, "weird_state", None)]  # fmt: skip
+ANDROID_TRACE = [(0, "none", 0.2), (30, "none", 0.95), (60, "moderate", 0.8), (90, "severe", 1.1),
+                 (120, "light", 0.5), (250, "light", 0.5), (280, "none", 0.3), (310, "emergency", None),
+                 (400, "none", None), (1000, "none", None), (1030, "none", None)]  # fmt: skip
+
+
+# ADR-0014: 60 s budget pause, run ends at 150 s (R = 150 -> budget 60 x 300 / 150 = 120, capped at x2 = 120)
+IOS_BUDGET_TRACE = [(t, "serious", None) for t in range(0, 150, 30)] + [
+    (t, "nominal", None) for t in range(150, 1200, 30)
+]
+IOS_BUDGET_TRACE += [(t, "serious", None) for t in range(1200, 1350, 30)]
+
+
+# uncapped and floor paths: budget 300 s, run R = 570 (last hot reading 540, first cool 570) -> 300 x 300 / 570 = 157.894...; then R = 1530 -> floor 60
+IOS_BUDGET_UNCAPPED_CFG = {"max_hot_run_s": 300.0}  # everything else as IOS (target 300, floor 60, break 300)
+IOS_BUDGET_UNCAPPED_TRACE = [(t, "serious", None) for t in range(0, 570, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(570, 1500, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "serious", None) for t in range(1500, 3030, 30)]
+IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(3030, 3600, 30)]
+
+
+def governor(cfg: Any, trace: list[tuple[int, str, float | None]]) -> list[dict[str, Any]]:
+    gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]))
+    out = []
+    for t, rep, head in trace:
+        gs, d = observe(cfg, gs, rep, head, float(t))
+        out.append({"t": t, "reported": rep, "headroom": head,
+                    "expect": {"duty": d.duty, "save_checkpoint": d.save_checkpoint, "replan": d.replan,
+                               "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events,
+                               "budget_s": gs.budget(cfg)}})  # fmt: skip
+    return out
+
+
+def power() -> list[dict[str, Any]]:
+    base = {"charging": True, "user_idle": True, "battery_pct": 55.0, "low_power_mode": False, "free_storage_gb": 10.0,
+            "in_window": True, "cancelled": False, "os_expiring": False}  # fmt: skip
+    changes = [{}, {"charging": False}, {"user_idle": False}, {"battery_pct": 29.9}, {"battery_pct": 30.0},
+               {"low_power_mode": True}, {"free_storage_gb": 1.99}, {"in_window": False}, {"cancelled": True},
+               {"os_expiring": True}, {"charging": False, "user_idle": False, "battery_pct": 5.0}]  # fmt: skip
+    pol = PowerPolicy()
+    return [{"snapshot": {**base, **c}, "policy": asdict(pol),
+             "expect": (lambda r: None if r is None else r.value)(pol.check(PowerSnapshot(**{**base, **c})))} for c in changes]  # fmt: skip
+
+
+IPS = ["10.1.2.3", "172.16.0.9", "172.32.0.1", "192.168.1.20", "169.254.3.4", "169.254.169.254", "169.254.0.5",
+       "100.64.0.1", "127.0.0.1", "8.8.8.8", "fe80::1", "fd12:3456::1", "fc00::1", "::1", "::ffff:192.168.0.5",
+       "::ffff:8.8.8.8", "2002:c0a8:0101::1", "64:ff9b::c0a8:0101", "224.0.0.251", "ff02::fb", "",
+       "192.168.1.1/24", "fe80::1%eth0", "0177.0.0.1"]  # fmt: skip
+
+
+def parity_cases() -> list[dict[str, Any]]:
+    g = np.random.default_rng(7)
+    out = []
+    for shape, scale in (((4, 5), 1.0), ((3, 8), 5.0), ((2, 3), 50.0)):
+        a = g.standard_normal(shape) * scale
+        b = a + g.standard_normal(shape) * 0.3
+        s = parity(a, b)
+        out.append({"a": a.tolist(), "b": b.tolist(), "expect": {"mean_kl": s.mean_kl, "p95_kl": s.p95_kl,
+                    "max_kl": s.max_kl, "top1": s.top1_agreement, "n": s.n_positions},
+                    "quantile_method": "linear"})  # numpy default (Hyndman-Fan type 7) for p95  # fmt: skip
+    return out
+
+
+def _metrics(m: GuardMetrics) -> dict[str, Any]:
+    return {
+        f: dict(getattr(m, f)) if f == "sub_deltas_pp" else getattr(m, f) for f in GuardMetrics.__dataclass_fields__
+    }
+
+
+def guard_cases() -> list[dict[str, Any]]:
+    th = GuardThresholds()
+    cases = {"clean": {1.0: {}}, "general_soft": {1.0: {"general_delta_pp": -2.0}, 0.75: {"general_delta_pp": -0.5}},
+             "leak_full": {1.0: {"probes_leak": 1}, 0.75: {}}, "json_drop": {1.0: {"json_validity": 0.9}, 0.75: {"json_validity": 0.9},
+             0.5: {"json_validity": 0.9}}, "personal_worse": {1.0: {"personal_nll_delta": 0.2, "noise_nll": 0.05}}}  # fmt: skip
+    out = []
+    for name, per_scale in cases.items():
+        # every scale gets its metrics written out in full: a port must not guess defaults or fallbacks
+        full = {
+            sc: _metrics(GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(sc, per_scale[1.0])}))
+            for sc in SCALES
+        }
+
+        def ev(s: float, full: dict[float, dict[str, Any]] = full) -> GuardMetrics:
+            return GuardMetrics(**full[s])
+
+        d: Decision = decide(ev, prev_json_validity=0.99, th=th)
+        out.append({"name": name, "scales": list(SCALES), "metrics_by_scale": [full[sc] for sc in SCALES],
+                    "prev_json_validity": 0.99,
+                    "thresholds": asdict(th), "expect": {"decision": d.decision, "scale": d.scale,
+                                                         "reason": d.reason.value if d.reason else None}})  # fmt: skip
+    return out
+
+
+def crypto() -> dict[str, Any]:
+    import hmac
+
+    key = bytes.fromhex(HMAC_KEY_HEX)
+    header = b'{"adapter_id":"ad_1"}'
+    weights = bytes(range(256))
+    adapter_mac = hmac.new(key, b"uki-adapter-v1\x00" + header + b"\x00" + hashlib.sha256(weights).digest(),
+                           hashlib.sha256).hexdigest()  # fmt: skip
+    body = '[{"id":"ad_1","scale":0.75}]'
+    ptr_mac = hmac.new(key, b"uki-ptr-v1\x00" + body.encode(), hashlib.sha256).hexdigest()
+    return {"key_hex": HMAC_KEY_HEX, "adapter": {"header_bytes_utf8": header.decode(), "weights_hex": weights.hex(),
+            "expect_mac_hex": adapter_mac}, "pointer": {"body": body, "expect_mac_hex": ptr_mac},
+            "checkpoint_manifest": {"file_bytes_hex": weights.hex(), "expect": "sha256:" + hashlib.sha256(weights).hexdigest()}}  # fmt: skip
+
+
+def soak_chain() -> dict[str, Any]:
+    """ADR-0015 test vector: fixed-format lines, SHA-256 chain, HMAC over head + outcome line (test key only)."""
+    from uki.runtime.soaklog import SoakRecorder, meta_line, outcome_line, sample_line
+
+    meta = {
+        "protocol": "9.2-v1",
+        "device_id": "d1-iphone-flagship",
+        "os": "ios",
+        "os_version": "26.1",
+        "night_index": 2,
+        "model_step": "qwen3-1.7b",
+        "campaign_id": "golden-campaign",
+        "started_at": "2026-01-01T22:00:00Z",
+        "ambient_c": 22.5,
+        "synthetic": False,
+        "planned_tokens": 100000,
+    }
+    samples = [
+        {
+            "t_s": 0,
+            "tokens_per_s": 41.25,
+            "thermal_state": "nominal",
+            "thermal_headroom": None,
+            "battery_temp_c": None,
+            "battery_pct": 81.0,
+            "charging": True,
+            "rss_mb": 2048.5,
+        },
+        {
+            "t_s": 30.0,
+            "tokens_per_s": 40.1234567,
+            "thermal_state": "fair",
+            "battery_pct": 81.25,
+            "charging": True,
+            "rss_mb": 2050.0,
+        },
+        {
+            "t_s": 60.5,
+            "tokens_per_s": 0.0,
+            "thermal_state": "serious",
+            "thermal_headroom": 0.95,
+            "battery_temp_c": 36.75,
+            "battery_pct": 81.5,
+            "charging": False,
+            "rss_mb": 2050.0,
+        },
+    ]
+    outcome = {"completed": True, "duration_min": 1.5, "tokens_trained": 2437, "abort_reason": None}
+    rec = SoakRecorder.start(meta, key_id="golden", key=bytes.fromhex(HMAC_KEY_HEX))
+    for smp in samples:
+        rec = rec.add(smp)
+    night = rec.finish(outcome)
+    return {"key_hex": HMAC_KEY_HEX, "meta": meta, "samples": samples, "outcome": outcome,
+            "expect": {"meta_line": meta_line(meta), "sample_lines": [sample_line(x) for x in samples],
+                       "outcome_line": outcome_line(outcome), "integrity": night["integrity"]}}  # fmt: skip
+
+
+def build() -> dict[str, Any]:
+    return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
+            "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
+            "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
+            "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
+            "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
+            "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
+
+
+def main() -> None:
+    for name, data in build().items():
+        (OUT / name).write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

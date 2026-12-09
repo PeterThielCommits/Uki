@@ -16,3 +16,9 @@ reports/**/adapter*/
 .coverage
 htmlcov/
 .hypothesis/
+
+# ADR-0015: soak-log verification keys never go to git
+*.keys.json
+keys.json
+data/soak/keys*
+*keys*.json

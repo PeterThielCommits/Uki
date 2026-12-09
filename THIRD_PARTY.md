@@ -9,7 +9,7 @@
 | runtime (ships to device) | pypdf | 7.3.1 | BSD-3-Clause | green |
 | runtime (ships to device) | python-docx | 1.2.0 | MIT; MIT License | green |
 | runtime (ships to device) | pyyaml | 6.0.4 | MIT; MIT License | green |
-| lab only | datasets | 5.2.0 | Apache 2.0; Apache Software License | green |
+| lab only | datasets | - | NOT INSTALLED | yellow |
 | lab only | huggingface-hub | 2.6.0 | Apache Software License; Apache-2.0 | green |
 | lab only | peft | 0.22.0 | Apache; Apache Software License | green |
 | lab only | safetensors | 0.8.0 | Apache Software License | green |

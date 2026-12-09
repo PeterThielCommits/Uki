@@ -160,3 +160,34 @@ def test_cli_does_not_leak_argv_changes(tmp_path, monkeypatch) -> None:
     before = list(sys.argv)
     assert cli.main(["bench", "--suite", "dummy"]) == 0
     assert sys.argv == before
+
+
+# --- cli: Stage 2 suites are reachable through `make bench` (I-5) -----------------------------------
+def test_cli_lists_stage2_suites_and_files_exist() -> None:
+    import uki.cli as cli
+
+    for name in ("s2-night-sim", "gate2-analyze", "s2-parity", "s2-chaos", "s2-soak-dryrun"):
+        assert name in cli.SUITES
+        assert (cli.ROOT / "benchmarks" / cli.SUITES[name]).is_file()
+    assert {"s2-night-sim", "gate2-analyze", "s2-soak-dryrun"} <= set(cli.ALL)  # cheap, network-free
+    assert "s2-chaos" not in cli.ALL and "s2-parity" not in cli.ALL  # heavy: explicit only
+
+
+def test_cli_seedless_suites_get_no_seed_flag(tmp_path, monkeypatch) -> None:
+    import uki.cli as cli
+
+    (tmp_path / "benchmarks").mkdir()
+    (tmp_path / "benchmarks" / "argv.py").write_text("import sys\nassert '--seed' not in sys.argv, sys.argv\n")
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setitem(cli.SUITES, "gate2-analyze", "argv.py")
+    assert cli.main(["bench", "--suite", "gate2-analyze"]) == 0
+
+
+def test_cli_forwards_extra_args_without_the_separator(tmp_path, monkeypatch) -> None:
+    import uki.cli as cli
+
+    (tmp_path / "benchmarks").mkdir()
+    (tmp_path / "benchmarks" / "argv.py").write_text("import sys\nassert sys.argv[1:] == ['--seed', '42', '--steps', '3'], sys.argv\n")
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setitem(cli.SUITES, "s2-chaos", "argv.py")
+    assert cli.main(["bench", "--suite", "s2-chaos", "--", "--steps", "3"]) == 0

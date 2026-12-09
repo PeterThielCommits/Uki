@@ -1,0 +1,98 @@
+[
+ {
+  "expect": true,
+  "ip": "10.1.2.3"
+ },
+ {
+  "expect": true,
+  "ip": "172.16.0.9"
+ },
+ {
+  "expect": false,
+  "ip": "172.32.0.1"
+ },
+ {
+  "expect": true,
+  "ip": "192.168.1.20"
+ },
+ {
+  "expect": true,
+  "ip": "169.254.3.4"
+ },
+ {
+  "expect": false,
+  "ip": "169.254.169.254"
+ },
+ {
+  "expect": false,
+  "ip": "169.254.0.5"
+ },
+ {
+  "expect": false,
+  "ip": "100.64.0.1"
+ },
+ {
+  "expect": false,
+  "ip": "127.0.0.1"
+ },
+ {
+  "expect": false,
+  "ip": "8.8.8.8"
+ },
+ {
+  "expect": true,
+  "ip": "fe80::1"
+ },
+ {
+  "expect": true,
+  "ip": "fd12:3456::1"
+ },
+ {
+  "expect": false,
+  "ip": "fc00::1"
+ },
+ {
+  "expect": false,
+  "ip": "::1"
+ },
+ {
+  "expect": true,
+  "ip": "::ffff:192.168.0.5"
+ },
+ {
+  "expect": false,
+  "ip": "::ffff:8.8.8.8"
+ },
+ {
+  "expect": false,
+  "ip": "2002:c0a8:0101::1"
+ },
+ {
+  "expect": false,
+  "ip": "64:ff9b::c0a8:0101"
+ },
+ {
+  "expect": false,
+  "ip": "224.0.0.251"
+ },
+ {
+  "expect": false,
+  "ip": "ff02::fb"
+ },
+ {
+  "expect": false,
+  "ip": ""
+ },
+ {
+  "expect": false,
+  "ip": "192.168.1.1/24"
+ },
+ {
+  "expect": false,
+  "ip": "fe80::1%eth0"
+ },
+ {
+  "expect": false,
+  "ip": "0177.0.0.1"
+ }
+]

@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "soak_night.v1",
+  "title": "One measured night on a device (protocol 9.2): meta + 30 s samples + outcome. Numbers/enums only (I-2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meta",
+    "samples",
+    "outcome"
+  ],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "device_id",
+        "os",
+        "os_version",
+        "night_index",
+        "model_step",
+        "ambient_c",
+        "synthetic",
+        "planned_tokens",
+        "campaign_id",
+        "started_at"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "9.2-v1"
+        },
+        "device_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
+        },
+        "os": {
+          "enum": [
+            "ios",
+            "android"
+          ]
+        },
+        "os_version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,32}\\Z"
+        },
+        "night_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "model_step": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,32}\\Z"
+        },
+        "ambient_c": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 80
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "planned_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "campaign_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
+        },
+        "started_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\Z"
+        }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t_s",
+          "tokens_per_s",
+          "thermal_state",
+          "battery_pct",
+          "charging",
+          "rss_mb"
+        ],
+        "properties": {
+          "t_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "tokens_per_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "thermal_state": {
+            "enum": [
+              "nominal",
+              "fair",
+              "serious",
+              "critical",
+              "none",
+              "light",
+              "moderate",
+              "severe",
+              "emergency",
+              "shutdown"
+            ]
+          },
+          "thermal_headroom": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "battery_temp_c": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -40,
+            "maximum": 120
+          },
+          "battery_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "charging": {
+            "type": "boolean"
+          },
+          "rss_mb": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "duty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "minItems": 2
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completed",
+        "duration_min",
+        "abort_reason",
+        "tokens_trained"
+      ],
+      "properties": {
+        "completed": {
+          "type": "boolean"
+        },
+        "duration_min": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "abort_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^E_[A-Z_]+\\Z"
+        },
+        "tokens_trained": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "abort_reason": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "abort_reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alg",
+        "key_id",
+        "n",
+        "chain_head",
+        "mac"
+      ],
+      "properties": {
+        "alg": {
+          "const": "hmac-sha256-chain-v1"
+        },
+        "key_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\Z"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "chain_head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}\\Z"
+        },
+        "mac": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}\\Z"
+        }
+      }
+    }
+  }
+}

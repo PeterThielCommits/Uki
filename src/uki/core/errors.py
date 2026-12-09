@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 from types import MappingProxyType
@@ -38,6 +39,8 @@ class ErrorCode(StrEnum):
     E_BUDGET_EXCEEDED = "E_BUDGET_EXCEEDED"
 
 
+_KEY = re.compile(r"^[a-z_][a-z0-9_]{0,31}$")
+
 NIGHT_ABORT_REASONS = frozenset(list(ErrorCode)[:19])
 
 
@@ -47,8 +50,10 @@ class UkiError(Exception):
     def __init__(self, code: ErrorCode, detail_counts: Mapping[str, int | float] | None = None) -> None:
         details = dict(detail_counts or {})
         for key, value in details.items():
+            if not isinstance(key, str) or not _KEY.match(key):
+                raise TypeError("detail key must match ^[a-z_][a-z0-9_]{0,31}$")  # keys are code, never data
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise TypeError(f"detail '{key}' must be numeric")
+                raise TypeError("detail values must be numeric")
         self.code = code
         self.detail_counts: Mapping[str, int | float] = MappingProxyType(details)
         super().__init__(self._render())

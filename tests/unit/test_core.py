@@ -65,3 +65,15 @@ def test_run_id_format_and_determinism() -> None:
     assert rid == f"20261208-abcdef1-{config_hash(cfg)[:6]}"
     assert make_run_id(cfg, git_sha="abcdef1234", date="20261208") == rid
     assert config_hash({"suite": "pii", "seed": 42}) == config_hash(cfg)
+
+
+def test_uki_error_detail_keys_cannot_carry_text() -> None:
+    import pytest
+
+    from uki.core.errors import ErrorCode, UkiError
+
+    with pytest.raises(TypeError) as e:
+        UkiError(ErrorCode.E_BACKEND_ERROR, {"Иван +7 701 123 45 67": 1})
+    assert "Иван" not in str(e.value)
+    with pytest.raises(TypeError):
+        UkiError(ErrorCode.E_BACKEND_ERROR, {"n": "text"})
