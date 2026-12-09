@@ -1,0 +1,39 @@
+criteria:
+  max_battery_temp_c: 42.0
+  max_consecutive_hot_min: 10.0
+  max_night_min: 360.0
+  max_throughput_drop: 0.3
+  min_cool_break_min: 5.0
+  min_nights: 3
+  min_planned_tokens: 100000
+  require_signed: true
+  status: proposal
+  target_devices:
+    d1-iphone-flagship: ios
+    d2-iphone-older: ios
+    d3-android-flagship: android
+    d4-android-mid-kz: android
+devices:
+  d1-iphone-flagship:
+    heat: 0.8
+    os: ios
+    tau: 45.0
+    tps: 60.0
+  d2-iphone-older:
+    heat: 1.5
+    os: ios
+    tau: 60.0
+    tps: 35.0
+  d3-android-flagship:
+    heat: 0.8
+    os: android
+    tau: 45.0
+    tps: 55.0
+  d4-android-mid-kz:
+    heat: 1.5
+    os: android
+    tau: 60.0
+    tps: 25.0
+nights: 3
+planned_tokens: 100000
+suite: s2/soak-dryrun

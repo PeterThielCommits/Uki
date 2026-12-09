@@ -50,6 +50,13 @@ Created: 2026-12-09 · Порог успеха фиксирован до код�
 - [x] C32 GO-NIGHT-MODE: `execution = background` только при измеренном `background_gpu = true`; симулированный профиль не может это заявить (`tests/unit/test_devices.py`)
 - [x] C33 `uki bench` (I-5) запускает `s2-night-sim` и `gate2-analyze` в наборе `all`; тяжёлые `s2-parity`, `s2-chaos` — явно (`tests/unit/test_review_regressions.py -k cli`)
 
+### U9 Функции снижения рисков R20/R23 (тесты-определения написаны до кода, строки eval — после, см. TDD-LOG)
+- [x] C34 Одно определение «горячей серии» для анализатора и губернатора; онлайн ≤ офлайн (hypothesis) — `tests/unit/test_hotrun.py`
+- [x] C35 Губернатор не обучает, когда серия ≥ бюджета (hypothesis, 200 трасс); бюджет самокалибруется `budget × target / R` (≤ ×2, пол) — `tests/unit/test_governor_budget.py`
+- [x] C36 [SIMULATION] серия ≤ X = 10 мин на сетке нагрев ≤ 2 °C/мин, τ ≤ 120 мин — там же; отчёт `20261209-bc4cd10-2d8bc7`
+- [x] C37 Подписанные логи: любая правка/удаление/вставка/смена `synthetic`/итога/ключа → проверка не проходит; ключ не в `repr`; `require_signed` без умолчания; golden воспроизводим без кода uki — `tests/unit/test_soaklog.py`, `test_gate2.py`, `test_golden.py`
+- [x] C38 Сквозной сухой прогон: симуляция → подписанный лог → анализатор; правка после подписи обнаружена; Y в токенах на секунду вычислений — `tests/integration/test_soak_pipeline.py`, `uki bench --suite s2-soak-dryrun`
+
 ### Success Criteria
-- Все C1–C33 pass^3; покрытие новых пакетов ≥ 90%, проект ≥ 80%
+- Все C1–C38 pass^3; покрытие новых пакетов ≥ 90%, проект ≥ 80%
 - Гейт 2 по этим evals НЕ может быть PASS (нет устройств) — фиксируется заранее
