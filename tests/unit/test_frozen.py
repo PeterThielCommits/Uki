@@ -21,3 +21,11 @@ def test_frozen_map_copies_and_pickles() -> None:
     m = FrozenMap({"a": [1]})
     for c in (copy.deepcopy(m), pickle.loads(pickle.dumps(m))):
         assert c == m and isinstance(c, FrozenMap)
+
+
+def test_frozen_map_hashes_and_hides_its_storage() -> None:
+    assert hash(FrozenMap({"a": 1})) == hash(FrozenMap({"a": 1}))
+    with pytest.raises(TypeError):
+        FrozenMap({"a": 1})._data["b"] = 2  # type: ignore[index]
+    with pytest.raises(TypeError):
+        hash(FrozenMap({"a": [1]}))  # unhashable values stay unhashable

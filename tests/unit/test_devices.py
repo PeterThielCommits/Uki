@@ -243,3 +243,23 @@ def test_tokens_per_night_do_not_depend_on_float_multiplication_order() -> None:
     """A Swift/Kotlin port may multiply in another order; floor must not flip (90*0.8*0.6*16200 = 699839.99…)."""
     p = _profile(budget=8.0, tps={"qwen3-1.7b": 90.0}, sustained=0.8)
     assert solve(p, QWEN3_LADDER, NightWindow(), 0.6, 1, False).tokens_per_night == 699840
+
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [{"measured": {"train_tps": {"qwen3-0.6b": True}}}, {"measured": {"train_tps": {"qwen3-0.6b": float("nan")}}},
+     {"measured": {"train_tps": {"qwen3-0.6b": float("inf")}}}, {"measured": {"sustained_ratio_6h": True}},
+     {"memory": {"ram_gb": "8"}}, {"power": {"charge_detect": "yes"}}, {"storage": {"free_gb": float("inf")}},
+     {"memory": {"ram_gb": float("nan")}}],
+)  # fmt: skip
+def test_profile_numbers_are_strict_and_finite(patch) -> None:
+    raw = _profile(tps={"qwen3-0.6b": 1.0}).model_dump()
+    for section, fields in patch.items():
+        for k, v in fields.items():
+            if isinstance(v, dict):
+                raw[section][k] = {**raw[section][k], **v}
+            else:
+                raw[section][k] = v
+    with pytest.raises(UkiError):
+        parse_profile(raw)
