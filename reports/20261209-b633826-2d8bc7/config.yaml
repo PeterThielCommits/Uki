@@ -1,0 +1,18 @@
+governor: IOS defaults (App. B) + ADR-0014 budget vs no budget
+heat:
+- 0.3
+- 0.8
+- 1.5
+- 2.0
+- 3.0
+suite: s2/night-sim-and-budgets
+tau:
+- 15.0
+- 30.0
+- 60.0
+- 120.0
+thermal_thresholds_c:
+- 38.0
+- 42.0
+- 46.0
+train_min: 270
