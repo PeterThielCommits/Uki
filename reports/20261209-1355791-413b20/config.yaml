@@ -1,0 +1,15 @@
+criteria:
+  max_battery_temp_c: 42.0
+  max_consecutive_hot_min: 10.0
+  max_night_min: 360.0
+  max_throughput_drop: 0.3
+  min_cool_break_min: 5.0
+  min_nights: 3
+  status: proposal
+  target_devices:
+    d1-iphone-flagship: ios
+    d2-iphone-older: ios
+    d3-android-flagship: android
+    d4-android-mid-kz: android
+logs: []
+suite: gate2/analyze
