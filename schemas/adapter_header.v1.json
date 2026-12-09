@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "adapter_header.v1",
+  "title": "AdapterHeader (Appendix A.4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "adapter_id", "kind", "base", "lora", "train", "created_at"],
+  "properties": {
+    "format_version": {"const": 1},
+    "adapter_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"},
+    "kind": {"enum": ["personal", "skills"]},
+    "base": {"type": "object", "additionalProperties": false,
+             "required": ["model_id", "revision_sha", "tokenizer_hash", "quant"],
+             "properties": {"model_id": {"type": "string"}, "revision_sha": {"type": "string"},
+                            "tokenizer_hash": {"type": "string"}, "quant": {"type": "string"}}},
+    "lora": {"type": "object", "additionalProperties": false, "required": ["rank", "alpha", "targets"],
+             "properties": {"rank": {"type": "integer", "minimum": 1}, "alpha": {"type": "number", "exclusiveMinimum": 0},
+                            "targets": {"type": "array", "items": {"type": "string"}, "minItems": 1}}},
+    "train": {"type": "object", "additionalProperties": false,
+              "required": ["night_index", "parent_adapter_id", "dataset_manifest_hash", "config_hash", "tokens_seen", "seed", "backend"],
+              "properties": {"night_index": {"type": "integer", "minimum": 0},
+                             "parent_adapter_id": {"type": ["string", "null"]},
+                             "dataset_manifest_hash": {"type": "string"}, "config_hash": {"type": "string"},
+                             "tokens_seen": {"type": "integer", "minimum": 0}, "seed": {"type": "integer"},
+                             "backend": {"type": "string"}}},
+    "created_at": {"type": "string"}
+  }
+}
