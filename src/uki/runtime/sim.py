@@ -74,16 +74,20 @@ def required_tps(tokens: int, train_min: float, duty: float) -> float:
     return tokens / (train_min * 60 * duty)
 
 
-ANDROID_MODEL = ThermalModel(thresholds_c=(36.0, 39.0, 42.0, 46.0), states=("none", "light", "moderate", "severe", "critical"))
+ANDROID_MODEL = ThermalModel(
+    thresholds_c=(36.0, 39.0, 42.0, 46.0), states=("none", "light", "moderate", "severe", "critical")
+)
 
 
 def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
                   planned_tokens: int, tps: float, key_id: str, key: bytes, max_minutes: float = 360.0,
-                  rss_mb: float = 2000.0) -> dict[str, Any]:  # fmt: skip
+                  rss_mb: float = 2000.0, campaign_id: str = "sim-campaign",
+                  started_at: str = "2026-01-01T22:00:00Z") -> dict[str, Any]:  # fmt: skip
     """[SIMULATION] one soak night as a signed soak_night.v1 log (synthetic=True): runs until the planned workload is
     trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none."""
     meta = {"protocol": "9.2-v1", "device_id": device_id, "os": os_name, "os_version": "sim", "night_index": night_index,
-            "model_step": "sim", "ambient_c": m.ambient_c, "synthetic": True, "planned_tokens": planned_tokens}  # fmt: skip
+            "model_step": "sim", "campaign_id": campaign_id, "started_at": started_at,
+            "ambient_c": m.ambient_c, "synthetic": True, "planned_tokens": planned_tokens}  # fmt: skip
     rec = SoakRecorder.start(meta, key_id=key_id, key=key)
     temp, now, tokens = m.start_c, 0.0, 0.0
     gs = GovernorState.start(cfg, m.state(temp), 0.0)

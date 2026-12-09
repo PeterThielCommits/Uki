@@ -113,7 +113,7 @@
  },
  {
   "expect": {
-   "budget_s": 105.0,
+   "budget_s": 75.0,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
@@ -127,7 +127,7 @@
  },
  {
   "expect": {
-   "budget_s": 105.0,
+   "budget_s": 75.0,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
@@ -141,7 +141,7 @@
  },
  {
   "expect": {
-   "budget_s": 105.0,
+   "budget_s": 75.0,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
@@ -155,7 +155,7 @@
  },
  {
   "expect": {
-   "budget_s": 105.0,
+   "budget_s": 75.0,
    "duty": 0.0,
    "held_state": "weird_state",
    "paused": true,

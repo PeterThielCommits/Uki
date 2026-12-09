@@ -22,7 +22,7 @@ def _run(cfg, trace):
 
 def test_defaults_carry_a_hot_run_budget_below_gate_x() -> None:
     for cfg in (IOS, ANDROID):
-        assert cfg.max_hot_run_s == 60.0 and cfg.target_hot_run_s == 420.0 and cfg.hot_cool_break_s == 300.0
+        assert cfg.max_hot_run_s == 60.0 and cfg.target_hot_run_s == 300.0 and cfg.hot_cool_break_s == 300.0
 
 
 def test_continuous_serious_pauses_when_the_budget_is_spent() -> None:
@@ -40,18 +40,31 @@ def test_without_budget_behaviour_is_unchanged() -> None:
 
 def test_short_dip_does_not_refill_the_budget_but_real_cooling_does() -> None:
     cfg = replace(IOS, max_hot_run_s=300.0)
-    trace = [(t, "serious") for t in range(0, 240, 30)] + [(240, "fair")] + [(t, "serious") for t in range(270, 330, 30)]
+    trace = (
+        [(t, "serious") for t in range(0, 240, 30)] + [(240, "fair")] + [(t, "serious") for t in range(270, 330, 30)]
+    )
     assert _run(cfg, trace)[-1][1].duty == 0.0  # 300 s of heat with a 30 s dip
     trace = [(t, "serious") for t in range(0, 240, 30)] + [(t, "nominal") for t in range(240, 1200, 30)]
     trace += [(t, "serious") for t in range(1200, 1260, 30)]
     assert _run(cfg, trace)[-1][1].duty == 0.30
 
 
-def test_resumes_only_after_stable_coolest_state() -> None:
+def test_budget_pause_ends_when_the_gate_would_call_the_run_over() -> None:
     trace = [(t, "serious") for t in range(0, 330, 30)] + [(t, "nominal") for t in range(330, 1200, 30)]
     out = _run(IOS, trace)
     resumed = [t for t, d, _ in out if t > 60 and d.duty > 0]
-    assert resumed and resumed[0] >= 330 + IOS.critical_resume_after_s
+    assert resumed and resumed[0] == 330 + max(IOS.hot_cool_break_s, IOS.upshift_after_s)
+
+
+def test_budget_pause_resumes_on_a_warm_device_that_never_reaches_the_coolest_level() -> None:
+    """Review H: a device settling at `fair` is not hot; it must resume (before: paused for the rest of the night)."""
+    trace = [(t, "serious") for t in range(0, 90, 30)] + [(t, "fair") for t in range(90, 3600, 30)]
+    d = _run(IOS, trace)[-1][1]
+    assert d.duty == IOS.duty["fair"]
+    trace = [(t, "severe") for t in range(0, 90, 30)] + [(t, "light") for t in range(90, 3600, 30)]
+    assert _run(ANDROID, trace)[-1][1].duty == ANDROID.duty["light"]
+    critical = [(t, "critical") for t in range(0, 90, 30)] + [(t, "fair") for t in range(90, 3600, 30)]
+    assert _run(IOS, critical)[-1][1].duty == 0.0  # a CRITICAL pause still waits for the coolest level
 
 
 @settings(max_examples=200, deadline=None)
@@ -76,11 +89,11 @@ def test_simulation_reports_hot_runs_and_budget_shortens_them() -> None:
 
 def test_budget_self_calibrates_from_the_measured_run() -> None:
     cfg = replace(IOS, max_hot_run_s=300.0)
-    # pause at 300 s; device stays hot until 540 s -> run R = 540; next = 300 × 420 / 540
+    # pause at 300 s; device stays hot until 540 s -> run R = 540; next = 300 × 300 / 540
     trace = [(t, "serious") for t in range(0, 540, 30)] + [(t, "nominal") for t in range(540, 1500, 30)]
-    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 420 / 540)
+    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 300 / 540)
     trace = [(t, "serious") for t in range(0, 330, 30)] + [(t, "nominal") for t in range(330, 1500, 30)]
-    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 420 / 330)  # cool device earns more
+    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(300 * 300 / 330)  # cool device earns more
     trace = [(t, "serious") for t in range(0, 90, 30)] + [(t, "nominal") for t in range(90, 1500, 30)]
     assert _run(IOS, trace)[-1][2].budget(IOS) == 120.0  # growth capped at ×2 per run (60 -> 120, not 280)
     trace = [(t, "serious") for t in range(0, 1500, 30)] + [(t, "nominal") for t in range(1500, 2400, 30)]
@@ -104,3 +117,16 @@ def test_config_validation() -> None:
         replace(IOS, hot_cool_break_s=-1.0)
     with pytest.raises(ValueError):
         replace(IOS, target_hot_run_s=30.0)  # below the floor
+
+
+def test_sparse_readings_still_calibrate_from_the_finished_run() -> None:
+    """Review: a hot reading arriving long after the run ended must not hide that run from calibration."""
+    dense = [(t, "serious") for t in range(0, 600, 30)] + [(t, "nominal") for t in range(600, 1000, 30)]
+    sparse = [(t, "serious") for t in range(0, 600, 30)] + [(1000, "serious"), (1030, "nominal")]
+    assert _run(IOS, dense)[-1][2].budget(IOS) == _run(IOS, sparse)[-1][2].budget(IOS) == IOS.min_hot_budget_s
+
+
+def test_critical_resume_cannot_be_shorter_than_the_cool_break() -> None:
+    with pytest.raises(ValueError):
+        replace(IOS, critical_resume_after_s=60.0)
+    assert replace(IOS, critical_resume_after_s=60.0, max_hot_run_s=None).critical_resume_after_s == 60.0

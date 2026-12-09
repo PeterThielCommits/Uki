@@ -2,12 +2,12 @@
  "expect": {
   "integrity": {
    "alg": "hmac-sha256-chain-v1",
-   "chain_head": "ff7b7c0826606e60dea9f29c8bf7a65a12d5b686cfca6033b123fdf5003c0bfc",
+   "chain_head": "1869edc7907c00e28cc9d527ecb3575564b6896383fa983c86fcf890348f8cab",
    "key_id": "golden",
-   "mac": "88a387a611cb7e2d2be11c641ebff19aa7275db21b8b057424363517848e739c",
+   "mac": "f898ffd140f08d6d78fdcd0f6135e5e1564f4518159fa70b090ee3edc349a78e",
    "n": 3
   },
-  "meta_line": "9.2-v1|d1-iphone-flagship|ios|26.1|2|qwen3-1.7b|22.500|0|100000",
+  "meta_line": "9.2-v1|d1-iphone-flagship|ios|26.1|2|qwen3-1.7b|22.500|0|100000|golden-campaign|2026-01-01T22:00:00Z",
   "outcome_line": "1|1.500|2437|-",
   "sample_lines": [
    "0.000|41.250000|nominal|-|-|81.000|1|2048.500|-",
@@ -18,6 +18,7 @@
  "key_hex": "00000000000000000000000000000000ffffffffffffffffffffffffffffffff",
  "meta": {
   "ambient_c": 22.5,
+  "campaign_id": "golden-campaign",
   "device_id": "d1-iphone-flagship",
   "model_step": "qwen3-1.7b",
   "night_index": 2,
@@ -25,6 +26,7 @@
   "os_version": "26.1",
   "planned_tokens": 100000,
   "protocol": "9.2-v1",
+  "started_at": "2026-01-01T22:00:00Z",
   "synthetic": false
  },
  "outcome": {

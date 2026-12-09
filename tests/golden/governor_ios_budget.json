@@ -212,9 +212,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -226,9 +226,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -240,9 +240,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -254,9 +254,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -268,9 +268,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -282,9 +282,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -296,9 +296,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -310,9 +310,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -324,9 +324,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0
@@ -338,9 +338,9 @@
  {
   "expect": {
    "budget_s": 120.0,
-   "duty": 0.0,
-   "held_state": "serious",
-   "paused": true,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0

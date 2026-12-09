@@ -1,0 +1,1682 @@
+[
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 0
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 30
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 60
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 90
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 120
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 150
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 180
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 210
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 240
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 270
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 300
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 330
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 360
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 390
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 420
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 450
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 480
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 510
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 540
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 570
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 600
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 630
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 660
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 690
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 720
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 750
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 780
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 810
+ },
+ {
+  "expect": {
+   "budget_s": 300.0,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 840
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 870
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 900
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 930
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 960
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 990
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1020
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1050
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1080
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1110
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1140
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1170
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1200
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1230
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1260
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1290
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1320
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1350
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1380
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1410
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1440
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 1470
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1500
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1530
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1560
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1590
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1620
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1650
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": true,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1680
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1710
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1740
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1770
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1800
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1830
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1860
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1890
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1920
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1950
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 1980
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2010
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2040
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2070
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2100
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2130
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2160
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2190
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2220
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2250
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2280
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2310
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2340
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2370
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2400
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2430
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2460
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2490
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2520
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2550
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2580
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2610
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2640
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2670
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2700
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2730
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2760
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2790
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2820
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2850
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2880
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2910
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2940
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 2970
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 3000
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3030
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3060
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3090
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3120
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3150
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3180
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3210
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3240
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3270
+ },
+ {
+  "expect": {
+   "budget_s": 157.89473684210526,
+   "duty": 0.0,
+   "held_state": "serious",
+   "paused": true,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3300
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3330
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3360
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3390
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3420
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3450
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3480
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3510
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3540
+ },
+ {
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "nominal",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1
+  },
+  "headroom": null,
+  "reported": "nominal",
+  "t": 3570
+ }
+]
