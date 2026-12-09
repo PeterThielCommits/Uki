@@ -16,3 +16,6 @@
 | S2 U6 companion | `pytest tests/unit/test_companion.py` → ошибка импорта | зелёные | 719613d |
 | S2 U7 sim | `pytest tests/unit/test_night_sim.py` → ошибка импорта; затем 1 FAILED (ошибка в тесте: пороги Android) | зелёные | 164a629 |
 | S2 review regressions | новые тесты атак (копия адаптера, дубликаты ключей, id-контрабанда, указатель, гистерезис, пересохранение) — падали/отсутствовали | 646 passed | e2a08ea… |
+| S2 golden + gate2 + night mode | `pytest tests/unit/test_gate2.py` → ошибка сбора (нет `uki.eval.gate2`); golden-тесты до генератора | зелёные | 4198ae9 (отклонение: C30–C32 внесены в eval-файл после коммита) |
+| S2 `uki bench` этапа 2 | `pytest tests/unit/test_review_regressions.py -k cli` → 2 FAILED (нет наборов, `--seed` передавался) | 3 passed | 985e17d |
+| S2 ревью 4198ae9 (BLOCK) | `pytest tests/unit/test_gate2.py` → ошибка сбора (`Criteria` без новых полей); `test_devices.py` → 7 FAILED (deepcopy, строгий bool, `floor` 699839); `test_golden.py` → 1 FAILED (правила не записаны) | gate2 33, devices 36, golden 12, frozen 2 — зелёные | 1355791 |
