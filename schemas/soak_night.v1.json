@@ -132,6 +132,14 @@
             "type": "number",
             "minimum": 0,
             "maximum": 10000000
+          },
+          "duty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
           }
         }
       },

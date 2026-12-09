@@ -45,7 +45,8 @@ def meta_line(m: Mapping[str, Any]) -> str:
 def sample_line(s: Mapping[str, Any]) -> str:
     return "|".join([_num(s["t_s"], ".3f"), _num(s["tokens_per_s"], ".6f"), s["thermal_state"],
                      _num(s.get("thermal_headroom"), ".4f"), _num(s.get("battery_temp_c"), ".3f"),
-                     _num(s["battery_pct"], ".3f"), "1" if s["charging"] else "0", _num(s["rss_mb"], ".3f")])  # fmt: skip
+                     _num(s["battery_pct"], ".3f"), "1" if s["charging"] else "0", _num(s["rss_mb"], ".3f"),
+                     _num(s.get("duty"), ".4f")])  # fmt: skip
 
 
 def outcome_line(o: Mapping[str, Any]) -> str:
