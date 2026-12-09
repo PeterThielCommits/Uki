@@ -81,7 +81,7 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=16)
     ap.add_argument("--kills", type=int, default=4)
     ap.add_argument("--seq", type=int, default=64)
-    ap.add_argument("--ckpt-every-s", type=float, default=12.0, help="timer save interval (several steps on CPU)")
+    ap.add_argument("--ckpt-every-s", type=float, default=3.0, help="timer save interval (several steps on CPU)")
     args = ap.parse_args()
     torch.set_num_threads(4)
     torch.use_deterministic_algorithms(True)
