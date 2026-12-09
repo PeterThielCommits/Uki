@@ -19,7 +19,7 @@ from uki.companion.netguard import is_lan_address
 from uki.devices.ladder import QWEN3_LADDER, infer_memory_gb, train_memory_gb
 from uki.devices.plan import NightWindow, solve
 from uki.devices.profile import parse_profile
-from uki.eval.guard import Decision, GuardMetrics, GuardThresholds, decide
+from uki.eval.guard import SCALES, Decision, GuardMetrics, GuardThresholds, decide
 from uki.eval.parity import parity
 from uki.runtime.power import PowerPolicy, PowerSnapshot
 from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe
@@ -57,7 +57,8 @@ def plans() -> list[dict[str, Any]]:
         p = parse_profile(raw)
         plan = solve(p, QWEN3_LADDER, NightWindow(), duty, min_tok, comp)
         out.append({"name": name, "profile": raw, "duty": duty, "min_tokens": min_tok, "companion_available": comp,
-                    "window": asdict(NightWindow()), "expect": asdict(plan)})  # fmt: skip
+                    "window": asdict(NightWindow()), "tokens_rule": "floor(tps * sustained * duty * train_seconds + 1e-6)",
+                    "expect": asdict(plan)})  # fmt: skip
     return out
 
 
@@ -110,8 +111,13 @@ def parity_cases() -> list[dict[str, Any]]:
         b = a + g.standard_normal(shape) * 0.3
         s = parity(a, b)
         out.append({"a": a.tolist(), "b": b.tolist(), "expect": {"mean_kl": s.mean_kl, "p95_kl": s.p95_kl,
-                    "max_kl": s.max_kl, "top1": s.top1_agreement, "n": s.n_positions}})  # fmt: skip
+                    "max_kl": s.max_kl, "top1": s.top1_agreement, "n": s.n_positions},
+                    "quantile_method": "linear"})  # numpy default (Hyndman-Fan type 7) for p95  # fmt: skip
     return out
+
+
+def _metrics(m: GuardMetrics) -> dict[str, Any]:
+    return {f: dict(getattr(m, f)) if f == "sub_deltas_pp" else getattr(m, f) for f in GuardMetrics.__dataclass_fields__}
 
 
 def guard_cases() -> list[dict[str, Any]]:
@@ -121,10 +127,15 @@ def guard_cases() -> list[dict[str, Any]]:
              0.5: {"json_validity": 0.9}}, "personal_worse": {1.0: {"personal_nll_delta": 0.2, "noise_nll": 0.05}}}  # fmt: skip
     out = []
     for name, per_scale in cases.items():
-        def ev(s: float, per_scale: dict[float, dict[str, Any]] = per_scale) -> GuardMetrics:
-            return GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(s, per_scale.get(1.0, {}))})
+        # every scale gets its metrics written out in full: a port must not guess defaults or fallbacks
+        full = {sc: _metrics(GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(sc, per_scale[1.0])})) for sc in SCALES}
+
+        def ev(s: float, full: dict[float, dict[str, Any]] = full) -> GuardMetrics:
+            return GuardMetrics(**full[s])
+
         d: Decision = decide(ev, prev_json_validity=0.99, th=th)
-        out.append({"name": name, "metrics_by_scale": {str(k): v for k, v in per_scale.items()}, "prev_json_validity": 0.99,
+        out.append({"name": name, "scales": list(SCALES), "metrics_by_scale": {str(k): v for k, v in full.items()},
+                    "prev_json_validity": 0.99,
                     "thresholds": asdict(th), "expect": {"decision": d.decision, "scale": d.scale,
                                                          "reason": d.reason.value if d.reason else None}})  # fmt: skip
     return out
