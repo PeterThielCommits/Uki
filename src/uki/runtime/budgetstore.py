@@ -36,16 +36,19 @@ def save_budget(path: Path, device_id: str, budget_s: float) -> None:
 
 
 def load_budget(path: Path, device_id: str) -> float | None:
+    if not _DEVICE.fullmatch(device_id):
+        raise ValueError("bad device_id")  # the caller's own mistake is loud; only the FILE is untrusted
     try:
         raw = json.loads(read_capped(path, MAX_BYTES).decode("utf-8"))
     except (UkiError, ValueError, OSError):
         return None
-    if not isinstance(raw, dict) or set(raw) != {"v", "device_id", "budget_s"} or raw["v"] != VERSION:
+    if not isinstance(raw, dict) or set(raw) != {"v", "device_id", "budget_s"} or type(raw["v"]) is not int \
+            or raw["v"] != VERSION:  # fmt: skip
         return None
     if raw["device_id"] != device_id:
         return None  # a copied file from another device would carry its thermal behaviour
     try:
         _check(device_id, raw["budget_s"])
-    except ValueError:
+    except (ValueError, OverflowError, TypeError):  # e.g. a 400-digit integer overflows math.isfinite
         return None
     return float(raw["budget_s"])
