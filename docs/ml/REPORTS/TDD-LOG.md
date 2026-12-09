@@ -30,3 +30,4 @@
 | Страж батареи | `pytest -k battery` → TypeError (нет параметра `battery_temp_c`) | зелёные | e821ca8 |
 | Ревью 46ab746 (3 HIGH, 7 MEDIUM) | `pytest tests/unit/test_governor_review2.py tests/unit/test_budgetstore_review2.py` → 18 FAILED | 851 passed | 2484109, 4ad6e7f, 286aeea |
 | Окно осторожности: суммарное время | `pytest -k oscillating` на правиле «по отрезку» → 1 FAILED | зелёный, доля токенов 0,959 → 0,991 | 9cc7f85 |
+| Повторное ревью 23f32d5 (M-a/M-b, LOW) | `pytest -k "hysteresis_hold or battery_pause_at_the_warm or final_budget or governor_table"` → 4 FAILED (два теста валидатора были тавтологией — исправлены) | 856 passed | af12cda |
