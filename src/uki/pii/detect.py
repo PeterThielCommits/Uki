@@ -33,6 +33,12 @@ _IS_SEP = re.compile(SEP)
 _EDGE_TYPES = frozenset({"card", "iin", "phone", "otp"})
 _VALIDATED = frozenset({"card", "iin", "phone"})
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){1,8}")
+_AT = r"[\[({]\s{0,2}(?:at|собака)\s{0,2}[\])}]"
+_DOT = r"(?:\.|[\[({]\s{0,2}(?:dot|точка)\s{0,2}[\])}])"
+_EMAIL_OBF = re.compile(  # written to dodge filters: "ivan [at] mail.ru", "ivan(at)mail(dot)ru"
+    rf"(?i)[A-Za-z0-9._%+\-]{{1,64}}\s{{0,2}}{_AT}\s{{0,2}}[A-Za-z0-9\-]{{1,63}}"
+    rf"(?:\s{{0,2}}{_DOT}\s{{0,2}}[A-Za-z0-9\-]{{1,63}}){{1,8}}"
+)
 _IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])")
 _KEYS = re.compile(
     r"sk-[A-Za-z0-9_\-]{20,200}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,255}|xox[baprs]-[A-Za-z0-9\-]{10,200}"
@@ -229,6 +235,8 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
         return view.to_original(a, b) if b > a else (a, b)
 
     for m in _EMAIL.finditer(text):
+        yield Span(*mapped(m), "email", "regex")
+    for m in _EMAIL_OBF.finditer(text):
         yield Span(*mapped(m), "email", "regex")
     for a, b in _iban_spans(text):
         yield Span(*view.to_original(a, b), "iban", "checksum")
