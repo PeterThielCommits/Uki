@@ -12,7 +12,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -31,7 +31,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -50,7 +50,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -69,7 +69,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -88,7 +88,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -107,7 +107,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -126,7 +126,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -145,7 +145,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -164,7 +164,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -183,7 +183,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -202,7 +202,7 @@
    "replan": false,
    "save_checkpoint": true,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -221,7 +221,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -240,7 +240,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -259,7 +259,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -278,7 +278,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -297,7 +297,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -316,7 +316,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -335,7 +335,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -354,7 +354,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -373,7 +373,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -392,7 +392,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -411,7 +411,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -430,7 +430,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -449,7 +449,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -468,7 +468,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -487,7 +487,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -506,7 +506,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -525,7 +525,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -544,7 +544,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -563,7 +563,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -582,7 +582,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -601,7 +601,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -620,7 +620,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -639,7 +639,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -658,7 +658,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -677,7 +677,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -696,7 +696,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -715,7 +715,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -734,7 +734,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -753,7 +753,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -772,7 +772,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -791,7 +791,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -810,7 +810,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -829,7 +829,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -848,7 +848,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -867,7 +867,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -886,7 +886,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -905,7 +905,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -924,7 +924,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -943,7 +943,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -962,7 +962,7 @@
    "replan": true,
    "save_checkpoint": true,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -981,7 +981,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1000,7 +1000,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1019,7 +1019,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1038,7 +1038,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1057,7 +1057,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1076,7 +1076,7 @@
    "replan": true,
    "save_checkpoint": true,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1095,7 +1095,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1114,7 +1114,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1133,7 +1133,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1152,7 +1152,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1171,7 +1171,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1190,7 +1190,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1209,7 +1209,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1228,7 +1228,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1247,7 +1247,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1266,7 +1266,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1285,7 +1285,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1304,7 +1304,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1323,7 +1323,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1342,7 +1342,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1361,7 +1361,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1380,7 +1380,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1399,7 +1399,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1418,7 +1418,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1437,7 +1437,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1456,7 +1456,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1475,7 +1475,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1494,7 +1494,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1513,7 +1513,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1532,7 +1532,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1551,7 +1551,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1570,7 +1570,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1589,7 +1589,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1608,7 +1608,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1627,7 +1627,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1646,7 +1646,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1665,7 +1665,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1684,7 +1684,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1703,7 +1703,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1722,7 +1722,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1741,7 +1741,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1760,7 +1760,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1779,7 +1779,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1798,7 +1798,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1817,7 +1817,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1836,7 +1836,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1855,7 +1855,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1874,7 +1874,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1893,7 +1893,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1912,7 +1912,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "serious",
@@ -1931,7 +1931,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -1950,7 +1950,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -1969,7 +1969,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -1988,7 +1988,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2007,7 +2007,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2026,7 +2026,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2045,7 +2045,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2064,7 +2064,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2083,7 +2083,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2102,7 +2102,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2121,7 +2121,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2140,7 +2140,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2159,7 +2159,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2178,7 +2178,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2197,7 +2197,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2216,7 +2216,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2235,7 +2235,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2254,7 +2254,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",
@@ -2273,7 +2273,7 @@
    "replan": true,
    "save_checkpoint": false,
    "serious_events": 2,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": null,
   "reported": "nominal",

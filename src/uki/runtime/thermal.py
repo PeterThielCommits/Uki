@@ -96,7 +96,8 @@ class GovernorState:
     budget_s: float | None = None  # current hot-run budget; None = the configured initial one
     budget_paused_at_s: float | None = None  # when the last budget pause began (overshoot not yet measured)
     calibrated: bool = False  # a run has been measured THIS night (a carried budget does not count: review H1)
-    warm_since_s: float | None = None  # start of the current stretch at the level just below hot (cautious first run)
+    warm_used_s: float = 0.0  # seconds spent at the warm level on this uncalibrated night (cautious first run)
+    last_obs_s: float | None = None
     battery_paused: bool = False  # Z guard: paused above guard + margin until held below the guard (review H3)
     battery_cool_since_s: float | None = None
     budget_pause: bool = False  # the current pause is a hot-run-budget pause (resumes when the run has ended)
@@ -185,14 +186,15 @@ def _calibrate(cfg: GovernorConfig, gs: GovernorState, now: float) -> GovernorSt
                    calibrated=True)  # fmt: skip
 
 
-def _cautious(cfg: GovernorConfig, gs: GovernorState, now: float) -> bool:
-    """Cautious first run: on an uncalibrated night, for the first `cautious_first_run_s` at the level just below hot,
-    compute at the hot level's duty. A fast heater with large thermal inertia overshoots far past the budget on its
-    first crossing (sim: 13 min at 3 °C/min, τ 120); a slow heater is released after the window and loses little."""
+def _cautious(cfg: GovernorConfig, gs: GovernorState) -> bool:
+    """Cautious first run: on an uncalibrated night, the first `cautious_first_run_s` seconds spent at the level just
+    below hot (cumulative, review M3: an early blip spends only its own seconds) compute at the hot level's duty. A
+    fast heater with large inertia overshoots far past the budget on its first crossing (sim: 13 min at 3 °C/min,
+    τ 120); a device oscillating below hot spends the window once instead of being throttled all night."""
     lim = cfg.cautious_first_run_s
-    if lim is None or cfg.max_hot_run_s is None or gs.calibrated or gs.warm_since_s is None:
+    if lim is None or cfg.max_hot_run_s is None or gs.calibrated:
         return False
-    return cfg.level(gs.state) == cfg.level(cfg.save_from) - 1 and now - gs.warm_since_s < lim
+    return cfg.level(gs.state) == cfg.level(cfg.save_from) - 1 and gs.warm_used_s < lim
 
 
 def _battery_update(cfg: GovernorConfig, gs: GovernorState, temp: float | None, now: float) -> GovernorState:
@@ -223,15 +225,12 @@ def _battery_cap(cfg: GovernorConfig, gs: GovernorState, temp: float | None) -> 
     return cfg.duty_of(cfg.save_from) if (not math.isfinite(temp) or temp >= g) else 1.0
 
 
-def _warm_update(cfg: GovernorConfig, gs: GovernorState, now: float) -> GovernorState:
-    """Track ONE stretch at the warm level (review M3): leaving it for a cooler level ends the stretch."""
+def _warm_update(cfg: GovernorConfig, gs: GovernorState, prev: GovernorState, now: float) -> GovernorState:
+    """Accumulate time held at the warm level since the previous reading."""
     warm = cfg.level(cfg.save_from) - 1
-    lvl = cfg.level(gs.state)
-    if lvl < warm:
-        return replace(gs, warm_since_s=None) if gs.warm_since_s is not None else gs
-    if lvl == warm and gs.warm_since_s is None:
-        return replace(gs, warm_since_s=now)
-    return gs
+    dt = 0.0 if prev.last_obs_s is None else max(0.0, now - prev.last_obs_s)
+    used = gs.warm_used_s + (dt if cfg.level(prev.state) == warm else 0.0)
+    return replace(gs, warm_used_s=used, last_obs_s=now)
 
 
 def observe(
@@ -257,10 +256,10 @@ def observe(
     new = _pause_update(cfg, new, reported, now)
     duty = 0.0 if new.paused else cfg.duty_of(new.state)
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows
-    new = _warm_update(cfg, new, now)
+    new = _warm_update(cfg, new, gs, now)
     new = _battery_update(cfg, new, battery_temp_c, now)
     duty = min(duty, _battery_cap(cfg, new, battery_temp_c))  # Gate 2 Z (battery temperature) is a hard line too
-    if _cautious(cfg, new, now):
+    if _cautious(cfg, new):
         duty = min(duty, cfg.duty_of(cfg.save_from))
     if cfg.preemptive_throttle_at is not None and cfg.preemptive_level and headroom is not None \
             and headroom > cfg.preemptive_throttle_at:  # fmt: skip

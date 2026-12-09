@@ -12,7 +12,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": 0.2,
   "reported": "none",
@@ -31,7 +31,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0,
-   "warm_since_s": null
+   "warm_used_s": 0.0
   },
   "headroom": 0.95,
   "reported": "none",
@@ -50,7 +50,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 0,
-   "warm_since_s": 60.0
+   "warm_used_s": 0.0
   },
   "headroom": 0.8,
   "reported": "moderate",
@@ -69,7 +69,7 @@
    "replan": false,
    "save_checkpoint": true,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": 1.1,
   "reported": "severe",
@@ -88,7 +88,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": 0.5,
   "reported": "light",
@@ -107,7 +107,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": 0.5,
   "reported": "light",
@@ -126,7 +126,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": 0.3,
   "reported": "none",
@@ -145,7 +145,7 @@
    "replan": false,
    "save_checkpoint": true,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": null,
   "reported": "emergency",
@@ -164,7 +164,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": 60.0
+   "warm_used_s": 30.0
   },
   "headroom": null,
   "reported": "none",
@@ -183,7 +183,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 30.0
   },
   "headroom": null,
   "reported": "none",
@@ -202,7 +202,7 @@
    "replan": false,
    "save_checkpoint": false,
    "serious_events": 1,
-   "warm_since_s": null
+   "warm_used_s": 30.0
   },
   "headroom": null,
   "reported": "none",
