@@ -46,6 +46,11 @@ WORKLOAD_TOL = 0.10  # reported tokens_trained vs ∫ tokens_per_s dt over the s
 MIN_TEMP_COVERAGE = 0.95  # Android: share of samples that must carry a battery temperature
 MAX_LOG_BYTES = 8 * 1024 * 1024  # 5000 samples fit in ~1 MB; never parse an unbounded file
 # reasons that do not depend on the [PROPOSAL] thresholds X / Y / Z: they FAIL even while criteria are a proposal
+# coolest -> hottest (Apple ProcessInfo.ThermalState, Android THERMAL_STATUS_*), for the allowed_duty table check
+STATE_ORDER: Mapping[str, tuple[str, ...]] = FrozenMap({
+    "ios": ("nominal", "fair", "serious", "critical"),
+    "android": ("none", "light", "moderate", "severe", "critical", "emergency", "shutdown"),
+})  # fmt: skip
 _FIXED_REASONS = frozenset({
     "duration", "not_completed", "too_few_nights", "not_measured", "log_incomplete", "sampling_gap",
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
@@ -103,6 +108,9 @@ class Criteria(BaseModel):
                 raise ValueError("allowed_duty must list every thermal state of its OS")
             if not all(isinstance(x, float) and math.isfinite(x) and 0.0 <= x <= 1.0 for x in table.values()):
                 raise ValueError("allowed duty must be a float in [0, 1]")
+            order = [table[st] for st in STATE_ORDER[os_name]]
+            if any(b > a for a, b in zip(order, order[1:], strict=False)) or table["critical"] != 0.0:
+                raise ValueError("allowed duty must not rise with heat and must be 0 from critical on")
         return FrozenMap({k: FrozenMap(dict(t)) for k, t in v.items()})
 
     @field_serializer("allowed_duty")

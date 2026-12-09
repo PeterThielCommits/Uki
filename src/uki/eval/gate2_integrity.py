@@ -107,6 +107,9 @@ def set_failures(nights: Sequence[Mapping[str, Any]], manifests: Sequence[Mappin
 
 TOL = 0.01  # a measured duty may jitter around the commanded one (review H2: +0.5 % jitter); violations are gross
 PERSIST = 2  # consecutive offending samples: a single sample at a state transition is not evidence
+TPS_EPS = 1e-3  # tokens/s below this count as "no compute" (own unit, not the duty tolerance)
+# Effective tolerance: the transition allowance plus PERSIST means a violation must last 3 samples (≈ 90 s at the 30 s
+# cadence) to be flagged; shorter or alternating patterns are not caught (R23 residual, documented in ADR-0015).
 
 
 def _offends(prev: Mapping[str, Any] | None, cur: Mapping[str, Any], table: Mapping[str, float]) -> bool:
@@ -122,7 +125,7 @@ def _offends(prev: Mapping[str, Any] | None, cur: Mapping[str, Any], table: Mapp
         return True
     logged = [float(x) for x in duties if x is not None]
     paused = bool(logged) and max(logged) <= TOL
-    return tps > TOL and (allowed == 0.0 or paused)
+    return tps > TPS_EPS and (allowed == 0.0 or paused)
 
 
 def governor_failures(samples: Sequence[Mapping[str, Any]], table: Mapping[str, float]) -> list[str]:
