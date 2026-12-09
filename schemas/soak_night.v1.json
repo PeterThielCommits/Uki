@@ -202,6 +202,39 @@
           }
         }
       ]
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alg",
+        "key_id",
+        "n",
+        "chain_head",
+        "mac"
+      ],
+      "properties": {
+        "alg": {
+          "const": "hmac-sha256-chain-v1"
+        },
+        "key_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "chain_head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "mac": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     }
   }
 }

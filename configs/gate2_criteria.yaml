@@ -9,6 +9,7 @@ max_consecutive_hot_min: 10      # [PROPOSAL] X: minutes in a row at iOS serious
 min_cool_break_min: 5            # [PROPOSAL] a hot run ends only after this many minutes below serious/SEVERE
 max_throughput_drop: 0.30        # [PROPOSAL] Y: 1 − (tok/s in the last 30 min / first 30 min)
 max_battery_temp_c: 42.0         # [PROPOSAL] Z: Android battery temperature; iOS does not expose it [VERIFY vendor specs]
+require_signed: true             # ADR-0015: only logs whose HMAC chain verifies with the device key count
 target_devices:                  # device id -> OS whose thermal words its logs must use
   d1-iphone-flagship: ios
   d2-iphone-older: ios

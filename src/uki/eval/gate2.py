@@ -30,12 +30,10 @@ from uki.core.frozen import FrozenMap
 from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
 from uki.runtime.hotrun import longest_hot_run_s
+from uki.runtime.soaklog import KEY_ID, MIN_KEY_BYTES, OS_STATES, verify
 
 OsName = Literal["ios", "android"]
-STATES: Mapping[str, frozenset[str]] = FrozenMap({
-    "ios": frozenset({"nominal", "fair", "serious", "critical"}),  # ProcessInfo.ThermalState
-    "android": frozenset({"none", "light", "moderate", "severe", "critical", "emergency", "shutdown"}),  # THERMAL_STATUS_*
-})  # fmt: skip
+STATES = OS_STATES  # one list per OS, shared with the device-side recorder (ADR-0015)
 HOT: Mapping[str, frozenset[str]] = FrozenMap({
     "ios": frozenset({"serious", "critical"}),
     "android": frozenset({"severe", "critical", "emergency", "shutdown"}),
@@ -51,6 +49,7 @@ _FIXED_REASONS = frozenset({
     "duration", "not_completed", "too_few_nights", "not_measured", "log_incomplete", "sampling_gap",
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
     "timestamps_not_increasing", "workload_incomplete", "workload_mismatch", "workload_too_small",
+    "unsigned_or_tampered",
 })  # fmt: skip
 Verdict = Literal["PASS", "FAIL", "PROVISIONAL"]
 
@@ -66,6 +65,7 @@ class Criteria(BaseModel):
     max_throughput_drop: float = Field(ge=0, le=1, allow_inf_nan=False)  # Y
     max_battery_temp_c: float = Field(gt=0, le=100, allow_inf_nan=False)  # Z
     target_devices: Mapping[str, OsName] = Field(min_length=1)
+    require_signed: bool  # ADR-0015: only logs whose HMAC chain verifies count; no default, never silently off
 
     @field_validator("target_devices", mode="after")
     @classmethod
@@ -120,6 +120,18 @@ def load_criteria(path: Path) -> Criteria:
         return Criteria.model_validate(raw)
     except ValidationError:
         _invalid()
+
+
+def load_keys(path: Path) -> dict[str, bytes]:
+    """Lab-side verification keys {key_id: hex} (ADR-0015). Kept outside git; ≥ 32-byte keys only."""
+    try:
+        raw = json.loads(read_capped(path, 64 * 1024).decode("utf-8"))
+        keys = {k: bytes.fromhex(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+    except (UkiError, ValueError, AttributeError, TypeError):
+        _invalid()
+    if not keys or not all(KEY_ID.fullmatch(k) and len(v) >= MIN_KEY_BYTES for k, v in keys.items()):
+        _invalid()
+    return keys
 
 
 def load_night(path: Path) -> dict[str, Any]:
@@ -188,11 +200,13 @@ def _drop(iv: Sequence[Interval]) -> float | None:
     return None if start <= 0 else max(0.0, 1 - _window_mean(iv, end - w, end) / start)
 
 
-def analyze_night(night: Mapping[str, Any], c: Criteria) -> NightResult:
+def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, bytes] | None = None) -> NightResult:
     _validate(night)
     meta, out, samples = night["meta"], night["outcome"], list(night["samples"])
     os_name, reported = meta["os"], float(out["duration_min"])
     fails: list[str] = []
+    if c.require_signed and not verify(night, keys or {}):
+        fails.append("unsigned_or_tampered")
     if not out["completed"]:
         fails.append("not_completed")
     if meta["device_id"] in c.target_devices and c.target_devices[meta["device_id"]] != os_name:
@@ -262,7 +276,8 @@ def _device(results: Sequence[NightResult], c: Criteria, extra: Iterable[str] = 
     return DeviceVerdict("PROVISIONAL", tuple(reasons), len(results), span)
 
 
-def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthetic: bool = False) -> GateVerdict:
+def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthetic: bool = False,
+                 keys: Mapping[str, bytes] | None = None) -> GateVerdict:
     """Each (device, night_index) and each distinct sample log counts once; a repeat marks the device duplicate_night."""
     nights = list(nights)
     for n in nights:
@@ -282,7 +297,7 @@ def gate_verdict(nights: Iterable[Mapping[str, Any]], c: Criteria, allow_synthet
             continue
         seen_idx.add(key)
         seen_log.add(fp)
-        by_dev[dev].append(analyze_night(n, c))
+        by_dev[dev].append(analyze_night(n, c, keys))
     devices = {d: _device(r, c, ("duplicate_night",) if d in dup else ()) for d, r in by_dev.items()}
     verdicts = {v.verdict for v in devices.values()}
     gate: Verdict = "FAIL" if "FAIL" in verdicts or not devices else ("PROVISIONAL" if "PROVISIONAL" in verdicts else "PASS")
