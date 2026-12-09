@@ -50,6 +50,27 @@ def _compare(ma, mb, rows) -> dict[str, float]:
     return {"mean_kl": s.mean_kl, "p95_kl": s.p95_kl, "max_kl": s.max_kl, "top1": s.top1_agreement, "n": s.n_positions}
 
 
+@torch.no_grad()
+def _q4_rtn_(model, group: int = 64) -> None:
+    """In place: symmetric 4-bit round-to-nearest, one fp scale per `group` input weights (q4_group64 proxy).
+    lm_head is tied to the embeddings in Qwen3-0.6B and is left in fp32 (conservative)."""
+    for name, mod in model.named_modules():
+        if isinstance(mod, torch.nn.Linear) and "lm_head" not in name:
+            w = mod.weight.data
+            g = w.reshape(w.shape[0], -1, group)
+            scale = g.abs().amax(-1, keepdim=True).clamp_min(1e-12) / 7
+            mod.weight.data = (torch.clamp(torch.round(g / scale), -8, 7) * scale).reshape_as(w)
+
+
+@torch.no_grad()
+def _add_delta_(target, tuned, base) -> None:
+    """target += (tuned - base) on every Linear: an unmerged fp32 LoRA delta on top of a (quantised) base."""
+    tb, bb = dict(tuned.named_modules()), dict(base.named_modules())
+    for name, mod in target.named_modules():
+        if isinstance(mod, torch.nn.Linear):
+            mod.weight.data += tb[name].weight.data - bb[name].weight.data
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
@@ -74,7 +95,12 @@ def main() -> None:
     tuned = be.model.merge_and_unload().eval()
     base = load()
     res = {"adapter_effect_fp32_base_vs_tuned": _compare(base, tuned, eval_rows)}
-    del base
+    q4 = copy.deepcopy(base)
+    _q4_rtn_(q4)
+    res["base_fp32_vs_base_q4g64"] = _compare(base, q4, eval_rows)
+    _add_delta_(q4, tuned, base)
+    res["tuned_fp32_vs_q4g64_base_plus_fp32_delta"] = _compare(tuned, q4, eval_rows)
+    del base, q4
     bf16 = copy.deepcopy(tuned).to(torch.bfloat16)
     res["tuned_fp32_vs_bf16"] = _compare(tuned, bf16, eval_rows)
     del bf16
