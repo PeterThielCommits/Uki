@@ -183,21 +183,40 @@ def _hot_run_min(iv: Sequence[Interval], hot: frozenset[str], cool_break_s: floa
     return longest_hot_run_s(((a, b, state in hot) for a, b, state, _ in iv), cool_break_s) / 60
 
 
-def _window_mean(iv: Sequence[Interval], lo: float, hi: float) -> float:
-    """Time-weighted mean tokens/s over [lo, hi): a burst of samples cannot outweigh the minutes around it."""
+Rate = tuple[float, float]  # seconds of compute, tokens per compute-second
+
+
+def _rates(samples: Sequence[Mapping[str, Any]], iv: Sequence[Interval]) -> list[Rate]:
+    """Compute throughput per interval: tok/s ÷ duty when the governor's duty is logged (paused intervals carry no
+    compute and are skipped), plain tok/s for logs without duty. Y then measures OS throttling, not our own duty."""
+    out: list[Rate] = []
+    for s, (a, b, _, tps) in zip(samples, iv, strict=True):
+        duty = s.get("duty")
+        if duty is None:
+            out.append((b - a, tps))
+        elif duty > 0:
+            out.append(((b - a) * duty, tps / duty))
+    return out
+
+
+def _window_mean(rates: Sequence[Rate], w: float) -> float:
+    """Compute-time-weighted mean rate over the first `w` seconds of compute in `rates`."""
     num = den = 0.0
-    for a, b, _, tps in iv:
-        w = max(0.0, min(b, hi) - max(a, lo))
-        num, den = num + w * tps, den + w
+    for secs, rate in rates:
+        take = min(secs, w - den)
+        if take <= 0:
+            break
+        num, den = num + take * rate, den + take
     return num / den if den > 0 else 0.0
 
 
-def _drop(iv: Sequence[Interval]) -> float | None:
-    """1 − mean(tok/s, last window) / mean(tok/s, first window); None if the start cannot be measured."""
-    t0, end = iv[0][0], iv[-1][1]
-    w = min(WINDOW_MIN * 60, (end - t0) / 3)  # windows never overlap
-    start = _window_mean(iv, t0, t0 + w)
-    return None if start <= 0 else max(0.0, 1 - _window_mean(iv, end - w, end) / start)
+def _drop(rates: Sequence[Rate]) -> float | None:
+    """1 − rate(last window) / rate(first window), windows = first / last 30 min of compute (a third of short
+    nights, never overlapping); None if there is no compute or the start rate is 0."""
+    total = sum(secs for secs, _ in rates)
+    w = min(WINDOW_MIN * 60, total / 3)
+    start = _window_mean(rates, w) if w > 0 else 0.0
+    return None if start <= 0 else max(0.0, 1 - _window_mean(rates[::-1], w) / start)
 
 
 def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, bytes] | None = None) -> NightResult:
@@ -229,7 +248,7 @@ def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, byte
     for a, b, state, _ in iv:
         by_state[state] = by_state.get(state, 0.0) + (b - a) / 60
     hot_run = _hot_run_min(iv, HOT[os_name], c.min_cool_break_min * 60)
-    drop = _drop(iv)
+    drop = _drop(_rates(samples, iv))
     temps = [float(s["battery_temp_c"]) for s in samples if s.get("battery_temp_c") is not None]
     checks = (("duration", duration > c.max_night_min),
               ("overheat_consecutive", hot_run > c.max_consecutive_hot_min),

@@ -166,10 +166,10 @@ def test_cli_does_not_leak_argv_changes(tmp_path, monkeypatch) -> None:
 def test_cli_lists_stage2_suites_and_files_exist() -> None:
     import uki.cli as cli
 
-    for name in ("s2-night-sim", "gate2-analyze", "s2-parity", "s2-chaos"):
+    for name in ("s2-night-sim", "gate2-analyze", "s2-parity", "s2-chaos", "s2-soak-dryrun"):
         assert name in cli.SUITES
         assert (cli.ROOT / "benchmarks" / cli.SUITES[name]).is_file()
-    assert {"s2-night-sim", "gate2-analyze"} <= set(cli.ALL)  # cheap, network-free
+    assert {"s2-night-sim", "gate2-analyze", "s2-soak-dryrun"} <= set(cli.ALL)  # cheap, network-free
     assert "s2-chaos" not in cli.ALL and "s2-parity" not in cli.ALL  # heavy: explicit only
 
 

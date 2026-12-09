@@ -8,8 +8,10 @@ about real devices and can never be evidence for Gate 2.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from uki.runtime.hotrun import longest_hot_run_s
+from uki.runtime.soaklog import SoakRecorder
 from uki.runtime.thermal import GovernorConfig, GovernorState, observe
 
 DT_S = 30.0  # log cadence of the measurement protocol (9.2)
@@ -70,3 +72,30 @@ def required_tps(tokens: int, train_min: float, duty: float) -> float:
     if train_min <= 0 or not 0 < duty <= 1:
         raise ValueError("train_min > 0 and duty in (0, 1]")
     return tokens / (train_min * 60 * duty)
+
+
+ANDROID_MODEL = ThermalModel(thresholds_c=(36.0, 39.0, 42.0, 46.0), states=("none", "light", "moderate", "severe", "critical"))
+
+
+def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
+                  planned_tokens: int, tps: float, key_id: str, key: bytes, max_minutes: float = 360.0,
+                  rss_mb: float = 2000.0) -> dict[str, Any]:  # fmt: skip
+    """[SIMULATION] one soak night as a signed soak_night.v1 log (synthetic=True): runs until the planned workload is
+    trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none."""
+    meta = {"protocol": "9.2-v1", "device_id": device_id, "os": os_name, "os_version": "sim", "night_index": night_index,
+            "model_step": "sim", "ambient_c": m.ambient_c, "synthetic": True, "planned_tokens": planned_tokens}  # fmt: skip
+    rec = SoakRecorder.start(meta, key_id=key_id, key=key)
+    temp, now, tokens = m.start_c, 0.0, 0.0
+    gs = GovernorState.start(cfg, m.state(temp), 0.0)
+    while tokens < planned_tokens and now + DT_S <= max_minutes * 60:
+        reported = m.state(temp)
+        gs, d = observe(cfg, gs, reported, None, now)
+        rec = rec.add({"t_s": now, "tokens_per_s": tps * d.duty, "thermal_state": reported,
+                       "battery_temp_c": round(temp, 3) if os_name == "android" else None, "battery_pct": 80.0,
+                       "charging": True, "rss_mb": rss_mb, "duty": d.duty})  # fmt: skip
+        tokens += tps * d.duty * DT_S
+        temp += (m.heat_c_per_min_full * d.duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
+        now += DT_S
+    done = tokens >= planned_tokens
+    return rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),
+                       "abort_reason": None if done else "E_WINDOW_EXHAUSTED"})  # fmt: skip

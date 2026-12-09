@@ -406,3 +406,41 @@ def test_keys_file_is_validated(tmp_path: Path) -> None:
         f.write_text(json.dumps(bad), encoding="utf-8")
         with pytest.raises(UkiError):
             load_keys(f)
+
+
+# --- Y measures OS throttling, not the governor's own duty cycling -------------------------------------------------------
+def test_throughput_drop_is_per_compute_second_when_duty_is_logged() -> None:
+    n = _night(minutes=300, drop=0.0)
+    for k, smp in enumerate(n["samples"]):
+        smp["duty"] = 1.0 if k < 300 else 0.3  # governor cut duty to 0.3 in the second half
+        smp["tokens_per_s"] = 100.0 * smp["duty"]  # same compute throughput: no OS throttling
+    tokens = int(sum(smp["tokens_per_s"] * 30 for smp in n["samples"]))
+    n["outcome"]["tokens_trained"] = tokens
+    n["meta"]["planned_tokens"] = tokens
+    r = analyze_night(n, CRIT)
+    assert "throughput_drop" not in r.failures and r.throughput_drop == pytest.approx(0.0)
+    for smp in n["samples"][300:]:
+        smp["tokens_per_s"] = 100.0 * 0.3 * 0.5  # OS halves compute throughput: a real drop
+    n["outcome"]["tokens_trained"] = int(sum(smp["tokens_per_s"] * 30 for smp in n["samples"]))
+    assert "throughput_drop" in analyze_night(n, CRIT).failures
+
+
+def test_paused_intervals_do_not_count_as_throughput() -> None:
+    n = _night(minutes=300, drop=0.0)
+    for k, smp in enumerate(n["samples"]):
+        paused = 560 <= k < 600  # last 20 min paused (duty 0)
+        smp["duty"], smp["tokens_per_s"] = (0.0, 0.0) if paused else (1.0, 100.0)
+    n["outcome"]["tokens_trained"] = int(sum(smp["tokens_per_s"] * 30 for smp in n["samples"]))
+    assert "throughput_drop" not in analyze_night(n, CRIT).failures
+
+
+def test_duty_is_signed_and_bounded(tmp_path: Path) -> None:
+    from uki.runtime.soaklog import sample_line
+
+    base = {"t_s": 0, "tokens_per_s": 1.0, "thermal_state": "nominal", "battery_pct": 50.0, "charging": True,
+            "rss_mb": 1.0}  # fmt: skip
+    assert sample_line({**base, "duty": 0.3}) != sample_line({**base, "duty": 0.31})
+    n = _night(minutes=10)
+    n["samples"][0]["duty"] = 1.5
+    with pytest.raises(UkiError):
+        load_night(_write(tmp_path, json.dumps(n)))
