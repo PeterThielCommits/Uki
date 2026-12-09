@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -182,9 +183,14 @@ class AdapterStore:
         h = self._history()
         return h[-1][0] if h else None
 
-    def apply(self, decision: Decision, candidate_id: str) -> str | None:
+    def apply(self, decision: Decision, candidate_id: str, *, keep_pending: Iterable[str] = ()) -> str | None:
         """Promote the candidate iff Guard accepted it; return the adapter id in service afterwards. Idempotent.
-        Allow-list: only a consistent "accepted" / "accepted_scaled" promotes; anything else is refused loudly."""
+        Allow-list: only a consistent "accepted" / "accepted_scaled" promotes; anything else is refused loudly.
+        Promoting prunes every adapter outside the history (rejected or orphaned candidates of earlier nights):
+        a candidate that is trained but not judged yet must be named in `keep_pending`, or it is deleted."""
+        pending = tuple(keep_pending)
+        if not all(_ID.fullmatch(i) for i in pending):
+            raise ValueError("unsafe adapter id")
         if decision.decision == "rolled_back" or candidate_id == self.current():
             return self.current()
         scale = _promotion_scale(decision)
@@ -192,7 +198,7 @@ class AdapterStore:
         rest = [(i, sc) for i, sc in self._history() if i != candidate_id]  # re-accepting moves it, never duplicates
         hist = [*rest, (candidate_id, scale)][-self.keep :]
         self._write_history(hist)
-        self._prune({i for i, _ in hist})
+        self._prune({i for i, _ in hist} | set(pending))
         return candidate_id
 
     def _prune(self, keep: set[str]) -> None:

@@ -25,14 +25,17 @@ def _context_msg(rec: Record) -> Msg:
     return Msg("assistant" if rec.author.role == "user" else "user", rec.text, False)
 
 
-def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[int]:
-    """Session index per message: a new session starts after a gap > max_gap_s (same rule that cuts the
-    context window), so examples of different sessions never share a context record."""
-    out, n = [], 0
+def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[str]:
+    """Session key per message: a new session starts after a gap > max_gap_s (same rule that cuts the context
+    window), so examples of different sessions never share a context record. The key is the id of the session's
+    FIRST message, not a running counter: importing older history later must not renumber (and so re-split) the
+    sessions that were already assigned to train or hold-out."""
+    out: list[str] = []
+    first = ""
     for i, r in enumerate(recs):
-        if i and _t(r) - _t(recs[i - 1]) > max_gap_s:
-            n += 1
-        out.append(n)
+        if i == 0 or _t(r) - _t(recs[i - 1]) > max_gap_s:
+            first = r.id
+        out.append(first)
     return out
 
 
@@ -61,7 +64,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             msgs = tuple(_context_msg(c) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
-                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:s{session[i]}"
+                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:{session[i]}"
                 )
             )
     return out

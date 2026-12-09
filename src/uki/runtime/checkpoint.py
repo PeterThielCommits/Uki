@@ -33,6 +33,13 @@ MAX_FILE_BYTES = 4 << 30
 REQUIRED_HASHES = ("base", "tokenizer", "dataset_manifest", "config")
 
 
+def _require_hashes(hashes: Mapping[str, str]) -> None:
+    """Resume safety rests on these four: an absent or empty one on both sides would compare equal (None == None)
+    and let any checkpoint, of any base / dataset / config, resume."""
+    if not all(isinstance(hashes.get(k), str) and hashes[k] for k in REQUIRED_HASHES):
+        raise ValueError("every required hash must be a non-empty string: " + ", ".join(REQUIRED_HASHES))
+
+
 @dataclass(frozen=True)
 class TrainState:
     global_step: int
@@ -100,6 +107,7 @@ class CheckpointStore:
         bad = [n for n in files if not _NAME.fullmatch(n) or n in _RESERVED]
         if bad or not 0 <= state.global_step < 10**8:
             raise ValueError("unsafe checkpoint file name or step")
+        _require_hashes(state.hashes)
         payload = {**files, "state.json": state.to_json().encode()}
         self._forget_foreign_accepted(state)
         final = self._dir(state.global_step)
@@ -181,6 +189,7 @@ class CheckpointStore:
         return state, files
 
     def _load(self, steps: tuple[int, ...], expected: Mapping[str, str]) -> tuple[TrainState, dict[str, bytes]] | None:
+        _require_hashes(expected)
         verified = 0
         for step in reversed(steps):
             got = self._verified(step)
@@ -194,11 +203,13 @@ class CheckpointStore:
         return None  # empty, or only stale checkpoints of another configuration
 
     def load_latest(self, expected_hashes: Mapping[str, str]) -> tuple[TrainState, dict[str, bytes]] | None:
+        _require_hashes(expected_hashes)
         self._recover()
         return self._load(self.steps(), expected_hashes)
 
     def load_accepted(self, expected_hashes: Mapping[str, str]) -> tuple[TrainState, dict[str, bytes]] | None:
         """State at the last Guard-accepted step (resume point after a rollback)."""
+        _require_hashes(expected_hashes)
         self._recover()
         acc = self.accepted()
         return None if acc is None or acc not in self.steps() else self._load((acc,), expected_hashes)

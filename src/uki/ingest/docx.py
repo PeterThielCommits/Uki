@@ -59,14 +59,20 @@ class _Walk:
         return out
 
 
-def _blocks(parent: BaseOxmlElement) -> Iterator[BaseOxmlElement]:
-    """`w:p` / `w:tbl` children in document order, descending into content controls (`w:sdt`)."""
+def _children(parent: BaseOxmlElement, *tags: str) -> Iterator[BaseOxmlElement]:
+    """Children with one of `tags` in document order, descending into content controls (`w:sdt`), which Word puts
+    around paragraphs, tables, rows and cells alike."""
     for child in parent.iterchildren():
-        if child.tag in (_P, _TBL):
+        if child.tag in tags:
             yield child
         elif child.tag == _SDT:
             for content in child.iterchildren(_SDT_CONTENT):
-                yield from _blocks(content)
+                yield from _children(content, *tags)
+
+
+def _blocks(parent: BaseOxmlElement) -> Iterator[BaseOxmlElement]:
+    """`w:p` / `w:tbl` children in document order."""
+    return _children(parent, _P, _TBL)
 
 
 def _paragraph_line(p: BaseOxmlElement, body: BlockItemContainer, walk: _Walk) -> Line:
@@ -90,9 +96,9 @@ def _cell_text(tc: BaseOxmlElement, walk: _Walk) -> str:
 def _row_texts(tbl: BaseOxmlElement, walk: _Walk) -> list[str]:
     """Reads <w:tc> elements directly: python-docx `row.cells` expands gridSpan into N references."""
     rows = []
-    for tr in tbl.iterchildren(_TR):
+    for tr in _children(tbl, _TR):
         walk.deadline.check()
-        row = " | ".join(_cell_text(tc, walk) for tc in tr.iterchildren(_TC))
+        row = " | ".join(_cell_text(tc, walk) for tc in _children(tr, _TC))
         if row.strip(" |"):
             rows.append(row)
     return rows

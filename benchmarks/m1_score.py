@@ -40,8 +40,13 @@ def _latest_runs() -> dict[str, dict]:
 def _minmax(xs: dict[str, float], higher_better: bool = True) -> dict[str, float]:
     lo, hi = min(xs.values()), max(xs.values())
     if hi == lo:
-        return dict.fromkeys(xs, 1.0)
+        return dict.fromkeys(xs, 0.5)  # no spread: the axis does not separate the models (a constant, not a win)
     return {k: ((v - lo) if higher_better else (hi - v)) / (hi - lo) for k, v in xs.items()}
+
+
+def license_axis(zone: dict[str, str]) -> dict[str, float]:
+    """Absolute credit: green = 1, anything else = 0. Min-max would hand 1.0 to every model when none is green."""
+    return {m: 1.0 if z == "green" else 0.0 for m, z in zone.items()}
 
 
 def main() -> None:
@@ -55,8 +60,8 @@ def main() -> None:
     kz = {m: runs[m]["kaz_Cyrl"]["acc_norm"] for m in models}
     ru = {m: runs[m]["rus_Cyrl"]["acc_norm"] for m in models}
     mem = {m: runs[m]["q4_weight_gb_est"] for m in models}
-    lic = {m: 1.0 if zone[m] == "green" else 0.0 for m in models}
-    norm = {"kz": _minmax(kz), "ru": _minmax(ru), "mem": _minmax(mem, higher_better=False), "license": _minmax(lic)}
+    lic = license_axis({m: zone[m] for m in models})
+    norm = {"kz": _minmax(kz), "ru": _minmax(ru), "mem": _minmax(mem, higher_better=False), "license": lic}
     w0 = np.array(list(BASE_WEIGHTS.values())) / sum(BASE_WEIGHTS.values())
     base_score = {m: float(sum(w0[i] * norm[a][m] for i, a in enumerate(BASE_WEIGHTS))) for m in models}
     rng = np.random.default_rng(args.seed)

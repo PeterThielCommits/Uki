@@ -268,8 +268,10 @@ def observe(
     duty = min(duty, _battery_cap(cfg, new, battery_temp_c))  # Gate 2 Z (battery temperature) is a hard line too
     if _cautious(cfg, new):
         duty = min(duty, cfg.duty_of(cfg.save_from))
+    # None = this device has no headroom API (profile says so): no penalty. NaN = the API exists but cannot say
+    # (getThermalHeadroom returns NaN when throttled or unsupported): unknown is treated as hot, like the battery
     if cfg.preemptive_throttle_at is not None and cfg.preemptive_level and headroom is not None \
-            and headroom > cfg.preemptive_throttle_at:  # fmt: skip
+            and (math.isnan(headroom) or headroom > cfg.preemptive_throttle_at):  # fmt: skip
         duty = min(duty, cfg.duty_of(cfg.preemptive_level))
     became_hot = cfg.level(new.state) >= cfg.level(cfg.save_from) and cfg.level(new.state) > prev_level
     save = (new.paused and not gs.paused) or became_hot or (new.battery_paused and not gs.battery_paused)
