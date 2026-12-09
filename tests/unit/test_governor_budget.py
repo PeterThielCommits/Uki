@@ -130,3 +130,21 @@ def test_critical_resume_cannot_be_shorter_than_the_cool_break() -> None:
     with pytest.raises(ValueError):
         replace(IOS, critical_resume_after_s=60.0)
     assert replace(IOS, critical_resume_after_s=60.0, max_hot_run_s=None).critical_resume_after_s == 60.0
+
+
+def test_carried_budget_is_clamped_and_used_from_the_start() -> None:
+    gs = GovernorState.start(IOS, "nominal", 0.0, carried_budget_s=200.0)
+    assert gs.budget(IOS) == 200.0
+    assert GovernorState.start(IOS, "nominal", 0.0, carried_budget_s=10_000.0).budget(IOS) == IOS.target_hot_run_s
+    assert GovernorState.start(IOS, "nominal", 0.0, carried_budget_s=1.0).budget(IOS) == IOS.min_hot_budget_s
+    off = replace(IOS, max_hot_run_s=None)
+    assert GovernorState.start(off, "nominal", 0.0, carried_budget_s=200.0).budget(off) is None
+    with pytest.raises(ValueError):
+        GovernorState.start(IOS, "nominal", 0.0, carried_budget_s=float("nan"))
+
+
+def test_critical_pause_inside_a_long_run_shrinks_the_budget() -> None:
+    cfg = replace(IOS, max_hot_run_s=600.0)  # the OS reports critical at 450 s, before the budget is reached
+    trace = [(t, "serious") for t in range(0, 450, 30)] + [(t, "critical") for t in range(450, 900, 30)]
+    trace += [(t, "nominal") for t in range(900, 1500, 30)]
+    assert _run(cfg, trace)[-1][2].budget(cfg) == pytest.approx(600 * 300 / 900)  # run 900 s; was never measured
