@@ -43,3 +43,34 @@ def test_restore_rejects_foreign_adapter() -> None:
     snap["adapter.safetensors"] = save(t, metadata={"step": "0", "tokens": "0", "opt_steps": "{}"})
     with pytest.raises(ValueError):
         b.restore(snap)
+
+
+# --- review LOW items ------------------------------------------------------------------------------------------------
+def test_backend_does_not_touch_the_callers_global_rng() -> None:
+    m = _model()
+    torch.manual_seed(123)
+    expected = torch.rand(4)
+    torch.manual_seed(123)
+    be = TorchLoraBackend(m, ROWS, rank=4, seed=1)
+    be.step()
+    assert torch.equal(torch.rand(4), expected)
+
+
+def test_losses_do_not_depend_on_the_callers_rng_state() -> None:
+    torch.manual_seed(5)
+    a = [TorchLoraBackend(_model(), ROWS, rank=4, seed=1).step()]
+    torch.manual_seed(999)
+    b = [TorchLoraBackend(_model(), ROWS, rank=4, seed=1).step()]
+    assert a == b
+
+
+def test_learning_rate_travels_with_the_snapshot() -> None:
+    a = TorchLoraBackend(_model(), ROWS, rank=4, seed=1, lr=3e-4)
+    a.step()
+    snap = a.snapshot()
+    b = TorchLoraBackend(_model(), ROWS, rank=4, seed=1, lr=1e-4)
+    with pytest.raises(ValueError):
+        b.restore(snap)  # resuming with another schedule would silently fork the run
+    c = TorchLoraBackend(_model(), ROWS, rank=4, seed=1, lr=3e-4)
+    c.restore(snap)
+    assert c.opt.param_groups[0]["lr"] == 3e-4
