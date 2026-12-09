@@ -1,0 +1,77 @@
+[
+ {
+  "battery_temp_c": 38.0,
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "none",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 0
+ },
+ {
+  "battery_temp_c": 41.0,
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "none",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 30
+ },
+ {
+  "battery_temp_c": 41.75,
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.0,
+   "held_state": "light",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "light",
+  "t": 60
+ },
+ {
+  "battery_temp_c": 41.2,
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 0.3,
+   "held_state": "light",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "light",
+  "t": 90
+ },
+ {
+  "battery_temp_c": 40.5,
+  "expect": {
+   "budget_s": 60.0,
+   "duty": 1.0,
+   "held_state": "light",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 0
+  },
+  "headroom": null,
+  "reported": "none",
+  "t": 120
+ }
+]

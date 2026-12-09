@@ -36,6 +36,8 @@ class GovernorConfig:
     target_hot_run_s: float | None = 300.0  # [PROPOSAL] 0.5 × X: calibration aims below the gate; None = fixed
     min_hot_budget_s: float = 60.0  # floor: never thrash below one minute of hot compute
     cautious_first_run_s: float | None = 300.0  # [PROPOSAL] (sweep 300..1200 s) first warm-level stretch of an uncalibrated night
+    battery_guard_c: float | None = None  # Z-aware: at this battery temperature compute at the hot level's duty
+    battery_stop_margin_c: float = 0.75  # ... and stop computing this much above it (Android BatteryManager temp)
     dip_guard: bool = True  # keep the hot duty through a cool dip whose re-heat would push the run past the budget
 
     def __post_init__(self) -> None:
@@ -47,6 +49,8 @@ class GovernorConfig:
             raise ValueError("critical_resume_after_s must be >= hot_cool_break_s (resuming inside a run extends it)")
         if self.cautious_first_run_s is not None and not self.cautious_first_run_s >= 0:
             raise ValueError("cautious_first_run_s must be >= 0 or None")
+        if not self.battery_stop_margin_c > 0:
+            raise ValueError("battery_stop_margin_c must be > 0")
         if self.target_hot_run_s is not None and not self.target_hot_run_s >= self.min_hot_budget_s > 0:
             raise ValueError("need target_hot_run_s >= min_hot_budget_s > 0")
 
@@ -73,6 +77,7 @@ ANDROID = GovernorConfig(
     save_from="severe",
     preemptive_throttle_at=0.9,
     preemptive_level="moderate",
+    battery_guard_c=41.0,  # [PROPOSAL] Z (42 °C, configs/gate2_criteria.yaml) − 1 °C
 )
 
 
@@ -187,8 +192,16 @@ def _cautious(cfg: GovernorConfig, gs: GovernorState, now: float) -> bool:
     return cfg.level(gs.state) == cfg.level(cfg.save_from) - 1 and now - gs.warm_since_s < lim
 
 
+def _battery_cap(cfg: GovernorConfig, battery_temp_c: float | None) -> float:
+    g = cfg.battery_guard_c
+    if g is None or battery_temp_c is None or not math.isfinite(battery_temp_c) or battery_temp_c < g:
+        return 1.0
+    return 0.0 if battery_temp_c >= g + cfg.battery_stop_margin_c else cfg.duty_of(cfg.save_from)
+
+
 def observe(
-    cfg: GovernorConfig, gs: GovernorState, reported: str, headroom: float | None, now: float
+    cfg: GovernorConfig, gs: GovernorState, reported: str, headroom: float | None, now: float,
+    battery_temp_c: float | None = None,
 ) -> tuple[GovernorState, Directive]:
     prev_level = cfg.level(gs.state)
     gs = _calibrate(cfg, gs, now)  # measure a finished run BEFORE this reading can start the next one (sparse readings)
@@ -208,6 +221,7 @@ def observe(
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows
     if new.warm_since_s is None and cfg.level(new.state) == cfg.level(cfg.save_from) - 1:
         new = replace(new, warm_since_s=now)
+    duty = min(duty, _battery_cap(cfg, battery_temp_c))  # Gate 2 Z (battery temperature) is a hard line too
     if _cautious(cfg, new, now):
         duty = min(duty, cfg.duty_of(cfg.save_from))
     if cfg.preemptive_throttle_at is not None and cfg.preemptive_level and headroom is not None \

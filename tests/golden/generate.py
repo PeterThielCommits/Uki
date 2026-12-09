@@ -91,12 +91,18 @@ IOS_BUDGET_UNCAPPED_TRACE += [(t, "serious", None) for t in range(1500, 3030, 30
 IOS_BUDGET_UNCAPPED_TRACE += [(t, "nominal", None) for t in range(3030, 3600, 30)]
 
 
-def governor(cfg: Any, trace: list[tuple[int, str, float | None]]) -> list[dict[str, Any]]:
+# Z-aware battery guard (Android): below 41.0, at 41.0 (hot duty), at 41.75 (stop), back below
+ANDROID_BATTERY_TRACE = [(0, "none", None, 38.0), (30, "none", None, 41.0), (60, "light", None, 41.75),
+                         (90, "light", None, 41.2), (120, "none", None, 40.5)]  # fmt: skip
+
+
+def governor(cfg: Any, trace: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
     gs = GovernorState.start(cfg, trace[0][1], float(trace[0][0]))
     out = []
-    for t, rep, head in trace:
-        gs, d = observe(cfg, gs, rep, head, float(t))
-        out.append({"t": t, "reported": rep, "headroom": head,
+    for t, rep, head, *rest in trace:
+        batt = rest[0] if rest else None
+        gs, d = observe(cfg, gs, rep, head, float(t), batt)
+        out.append({"t": t, "reported": rep, "headroom": head, "battery_temp_c": batt,
                     "expect": {"duty": d.duty, "save_checkpoint": d.save_checkpoint, "replan": d.replan,
                                "held_state": gs.state, "paused": gs.paused, "serious_events": gs.serious_events,
                                "budget_s": gs.budget(cfg)}})  # fmt: skip
@@ -239,6 +245,7 @@ def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
             "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
+            "governor_android_battery.json": governor(ANDROID, ANDROID_BATTERY_TRACE),
             "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
             "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip

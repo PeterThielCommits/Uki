@@ -182,3 +182,30 @@ def test_simulation_grid_hot_runs_stay_at_or_below_9_min_including_the_slow_cool
         for tau in (15.0, 30.0, 45.0, 60.0, 90.0, 120.0):
             r = simulate_night(IOS, ThermalModel(heat_c_per_min_full=heat, tau_min=tau), 270, 10.0)
             assert r.max_hot_run_min <= 9.0, (heat, tau, r.max_hot_run_min)
+
+
+def test_battery_guard_keeps_android_under_gate_z() -> None:
+    """Gate 2 Z (battery temperature) is a hard line: at the guard compute at the hot duty, above guard + margin stop."""
+    gs = GovernorState.start(ANDROID, "none", 0.0)
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=40.9)
+    assert d.duty == 1.0
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=41.0)
+    assert d.duty == ANDROID.duty["severe"]
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=41.0 + ANDROID.battery_stop_margin_c)
+    assert d.duty == 0.0
+    _, d = observe(ANDROID, gs, "none", None, 1.0, battery_temp_c=float("nan"))  # broken sensor: no guess
+    assert d.duty == 1.0
+    _, d = observe(IOS, GovernorState.start(IOS, "nominal", 0.0), "nominal", None, 1.0, battery_temp_c=50.0)
+    assert d.duty == 1.0  # iOS exposes no battery temperature; the guard is off there
+    with pytest.raises(ValueError):
+        replace(ANDROID, battery_stop_margin_c=0.0)
+
+
+def test_simulated_android_nights_stay_under_z() -> None:
+    """[SIMULATION, battery temp = device temp ASSUMPTION] the hot Android profile never crosses Z = 42 °C."""
+    from uki.runtime.sim import ANDROID_MODEL, simulate_soak
+
+    m = replace(ANDROID_MODEL, heat_c_per_min_full=1.5, tau_min=60.0, ambient_c=26.0)
+    n = simulate_soak(ANDROID, m, device_id="d4", os_name="android", night_index=0, planned_tokens=100_000, tps=25.0,
+                      key_id="k-d4", key=bytes(range(32, 64)))  # fmt: skip
+    assert max(s["battery_temp_c"] for s in n["samples"]) <= 42.0 and n["outcome"]["completed"]
