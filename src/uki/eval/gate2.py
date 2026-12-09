@@ -29,7 +29,7 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
-from uki.eval.gate2_integrity import load_keys, load_manifest, set_failures
+from uki.eval.gate2_integrity import governor_failures, load_keys, load_manifest, set_failures
 from uki.runtime.hotrun import longest_hot_run_s
 from uki.runtime.soaklog import OS_STATES, DeviceKey, verify
 
@@ -46,11 +46,17 @@ WORKLOAD_TOL = 0.10  # reported tokens_trained vs ∫ tokens_per_s dt over the s
 MIN_TEMP_COVERAGE = 0.95  # Android: share of samples that must carry a battery temperature
 MAX_LOG_BYTES = 8 * 1024 * 1024  # 5000 samples fit in ~1 MB; never parse an unbounded file
 # reasons that do not depend on the [PROPOSAL] thresholds X / Y / Z: they FAIL even while criteria are a proposal
+# coolest -> hottest (Apple ProcessInfo.ThermalState, Android THERMAL_STATUS_*), for the allowed_duty table check
+STATE_ORDER: Mapping[str, tuple[str, ...]] = FrozenMap({
+    "ios": ("nominal", "fair", "serious", "critical"),
+    "android": ("none", "light", "moderate", "severe", "critical", "emergency", "shutdown"),
+})  # fmt: skip
 _FIXED_REASONS = frozenset({
     "duration", "not_completed", "too_few_nights", "not_measured", "log_incomplete", "sampling_gap",
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
     "timestamps_not_increasing", "workload_incomplete", "workload_mismatch", "workload_too_small",
     "unsigned_or_tampered", "synthetic", "wrong_campaign", "night_gap", "mixed_campaigns", "manifest_mismatch",
+    "governor_violation",
 })  # fmt: skip
 __all__ = [
     "Criteria",
@@ -80,12 +86,36 @@ class Criteria(BaseModel):
     target_devices: Mapping[str, OsName] = Field(min_length=1)
     require_signed: bool  # ADR-0015: only logs whose HMAC chain verifies count; no default, never silently off
     campaign_id: str | None  # pins the measurement campaign (no replay of older signed nights); required key
+    # duty the shipped governor may use per OS state; pinned HERE so retuning thermal.py cannot silently change verdicts
+    # on signed nights (review M7). None = invariant check off (proposal only); required key.
+    allowed_duty: Mapping[str, Mapping[str, float]] | None
 
     @model_validator(mode="after")
     def _final_needs_evidence(self) -> Criteria:
-        if self.status == "fixed" and not (self.require_signed and self.campaign_id):
-            raise ValueError("fixed criteria require signed logs and a pinned campaign_id (review M3/M4)")
+        if self.status == "fixed" and not (self.require_signed and self.campaign_id and self.allowed_duty):
+            raise ValueError("fixed criteria require signed logs, a pinned campaign_id and allowed_duty (review M3/M4/M7)")
         return self
+
+    @field_validator("allowed_duty", mode="after")
+    @classmethod
+    def _duty_table(cls, v: Mapping[str, Mapping[str, float]] | None) -> Mapping[str, Mapping[str, float]] | None:
+        if v is None:
+            return None
+        if set(v) != set(OS_STATES):
+            raise ValueError("allowed_duty needs exactly the OS names")
+        for os_name, table in v.items():
+            if set(table) != set(OS_STATES[os_name]):
+                raise ValueError("allowed_duty must list every thermal state of its OS")
+            if not all(isinstance(x, float) and math.isfinite(x) and 0.0 <= x <= 1.0 for x in table.values()):
+                raise ValueError("allowed duty must be a float in [0, 1]")
+            order = [table[st] for st in STATE_ORDER[os_name]]
+            if any(b > a for a, b in zip(order, order[1:], strict=False)) or table["critical"] != 0.0:
+                raise ValueError("allowed duty must not rise with heat and must be 0 from critical on")
+        return FrozenMap({k: FrozenMap(dict(t)) for k, t in v.items()})
+
+    @field_serializer("allowed_duty")
+    def _dump_duty(self, v: Mapping[str, Mapping[str, float]] | None) -> dict[str, dict[str, float]] | None:
+        return None if v is None else {k: dict(t) for k, t in v.items()}
 
     @field_validator("target_devices", mode="after")
     @classmethod
@@ -261,6 +291,8 @@ def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, Devi
     if any(s["thermal_state"] not in STATES[os_name] for s in samples):
         fails.append("thermal_state_os_mismatch")
     fails += _workload_failures(meta, out, iv, c)
+    if c.allowed_duty is not None:
+        fails += governor_failures(samples, c.allowed_duty[os_name])
     by_state: dict[str, float] = {}
     for a, b, state, _ in iv:
         by_state[state] = by_state.get(state, 0.0) + (b - a) / 60

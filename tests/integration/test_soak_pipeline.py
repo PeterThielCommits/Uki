@@ -14,6 +14,7 @@ KEYS = {"k-d1": DeviceKey("d1", SecretKey(KEY)), "k-d3": DeviceKey("d3", SecretK
 _RAW = {"d1": ("k-d1", KEY), "d3": ("k-d3", KEY3)}
 CRIT = Criteria(status="fixed", max_night_min=360, min_nights=3, min_planned_tokens=100_000, max_consecutive_hot_min=10,
                 min_cool_break_min=5, max_throughput_drop=1.0, max_battery_temp_c=60.0, require_signed=True, campaign_id="sim-campaign",
+                allowed_duty={"ios": dict(IOS.duty), "android": dict(ANDROID.duty)},
                 target_devices={"d1": "ios", "d3": "android"})  # fmt: skip
 
 

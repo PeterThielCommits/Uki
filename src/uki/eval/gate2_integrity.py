@@ -103,3 +103,38 @@ def set_failures(nights: Sequence[Mapping[str, Any]], manifests: Sequence[Mappin
         if len(campaigns) > 1 or len(signed) != 1 or signed[0]["chain_heads"] != heads:
             fails.append("manifest_mismatch")
     return fails
+
+
+TOL = 0.01  # a measured duty may jitter around the commanded one (review H2: +0.5 % jitter); violations are gross
+PERSIST = 2  # consecutive offending samples: a single sample at a state transition is not evidence
+TPS_EPS = 1e-3  # tokens/s below this count as "no compute" (own unit, not the duty tolerance)
+# Effective tolerance: the transition allowance plus PERSIST means a violation must last 3 samples (≈ 90 s at the 30 s
+# cadence) to be flagged; shorter or alternating patterns are not caught (R23 residual, documented in ADR-0015).
+
+
+def _offends(prev: Mapping[str, Any] | None, cur: Mapping[str, Any], table: Mapping[str, float]) -> bool:
+    """Alignment contract (ADR-0015): state, duty and rate of sample i describe [t_i, t_i+1). At a transition the
+    recorder may still report the previous interval's duty/rate, so the previous sample's allowance also counts."""
+    states = [cur["thermal_state"]] + ([prev["thermal_state"]] if prev else [])
+    if any(st not in table for st in states):
+        return False  # wrong-OS words are thermal_state_os_mismatch already
+    allowed = max(table[st] for st in states)
+    duties = [x.get("duty") for x in ([cur, prev] if prev else [cur])]
+    duty, tps = cur.get("duty"), float(cur["tokens_per_s"])
+    if duty is not None and float(duty) > allowed + TOL:
+        return True
+    logged = [float(x) for x in duties if x is not None]
+    paused = bool(logged) and max(logged) <= TOL
+    return tps > TPS_EPS and (allowed == 0.0 or paused)
+
+
+def governor_failures(samples: Sequence[Mapping[str, Any]], table: Mapping[str, float]) -> list[str]:
+    """Physical/governor invariants a fabricated or patched night tends to break (R23 residual): duty above what the
+    OS state allows (pinned table, criteria `allowed_duty`), tokens at duty 0 or in a state where the governor never
+    computes. Must persist for PERSIST samples (review H2: no verdict from one transition sample)."""
+    run = 0
+    for k, cur in enumerate(samples):
+        run = run + 1 if _offends(samples[k - 1] if k else None, cur, table) else 0
+        if run >= PERSIST:
+            return ["governor_violation"]
+    return []

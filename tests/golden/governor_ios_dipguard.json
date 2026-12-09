@@ -1,0 +1,97 @@
+[
+ {
+  "battery_temp_c": null,
+  "carried_budget_s": null,
+  "expect": {
+   "battery_paused": false,
+   "budget_s": 300.0,
+   "calibrated": false,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1,
+   "warm_used_s": 0.0
+  },
+  "headroom": null,
+  "reported": "serious",
+  "t": 0
+ },
+ {
+  "battery_temp_c": null,
+  "carried_budget_s": null,
+  "expect": {
+   "battery_paused": false,
+   "budget_s": 300.0,
+   "calibrated": false,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1,
+   "warm_used_s": 0.0
+  },
+  "headroom": null,
+  "reported": "fair",
+  "t": 299
+ },
+ {
+  "battery_temp_c": null,
+  "carried_budget_s": null,
+  "expect": {
+   "battery_paused": false,
+   "budget_s": 300.0,
+   "calibrated": false,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1,
+   "warm_used_s": 0.0
+  },
+  "headroom": null,
+  "reported": "fair",
+  "t": 300
+ },
+ {
+  "battery_temp_c": null,
+  "carried_budget_s": null,
+  "expect": {
+   "battery_paused": false,
+   "budget_s": 300.0,
+   "calibrated": false,
+   "duty": 0.3,
+   "held_state": "serious",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1,
+   "warm_used_s": 0.0
+  },
+  "headroom": null,
+  "reported": "fair",
+  "t": 420
+ },
+ {
+  "battery_temp_c": null,
+  "carried_budget_s": null,
+  "expect": {
+   "battery_paused": false,
+   "budget_s": 300.0,
+   "calibrated": false,
+   "duty": 0.75,
+   "held_state": "fair",
+   "paused": false,
+   "replan": false,
+   "save_checkpoint": false,
+   "serious_events": 1,
+   "warm_used_s": 0.0
+  },
+  "headroom": null,
+  "reported": "fair",
+  "t": 600
+ }
+]
