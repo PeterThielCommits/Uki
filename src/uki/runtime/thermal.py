@@ -13,6 +13,7 @@ State names and levels: iOS ProcessInfo.ThermalState, Android PowerManager.THERM
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
@@ -88,8 +89,15 @@ class GovernorState:
         return self.budget_s if self.budget_s is not None else cfg.max_hot_run_s
 
     @staticmethod
-    def start(cfg: GovernorConfig, reported: str, now: float) -> GovernorState:
-        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0)
+    def start(cfg: GovernorConfig, reported: str, now: float, carried_budget_s: float | None = None) -> GovernorState:
+        """`carried_budget_s`: the calibrated budget of the previous night on this device (clamped to the configured
+        floor..target), so a night does not relearn 60 -> 120 -> 240 from scratch."""
+        carried = None
+        if carried_budget_s is not None and cfg.max_hot_run_s is not None and cfg.target_hot_run_s is not None:
+            if not math.isfinite(carried_budget_s):
+                raise ValueError("carried_budget_s must be finite")
+            carried = min(cfg.target_hot_run_s, max(cfg.min_hot_budget_s, carried_budget_s))
+        return GovernorState(state=reported, since_s=now, paused=cfg.duty_of(reported) == 0.0, budget_s=carried)
 
 
 @dataclass(frozen=True)
@@ -159,8 +167,11 @@ def observe(
     over_budget = budget is not None and new.hot.run_s(now) >= budget  # a re-heat inside a dip keeps the run's start
     if not gs.paused and (cfg.duty_of(new.state) == 0.0 or over_budget):
         by_budget = over_budget and cfg.duty_of(new.state) > 0.0
+        in_run = new.hot.run_start_s is not None and new.hot.cool_since_s is None
+        # a CRITICAL pause inside a hot run is measured too: a long run must shrink the budget, not be forgotten
+        measure = cfg.max_hot_run_s is not None and (over_budget or in_run)
         new = replace(new, paused=True, cool_since_s=None, budget_pause=by_budget,
-                      budget_paused_at_s=now if over_budget and cfg.max_hot_run_s is not None else None)  # fmt: skip
+                      budget_paused_at_s=now if measure else None)  # fmt: skip
     new = _pause_update(cfg, new, reported, now)
     duty = 0.0 if new.paused else cfg.duty_of(new.state)
     duty = min(duty, cfg.duty_of(reported))  # never above what the current report allows
