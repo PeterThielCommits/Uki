@@ -74,7 +74,7 @@ class RefBackend:
 
     def snapshot(self) -> Mapping[str, bytes]:
         buf = io.BytesIO()
-        np.savez(buf, **self._s)
+        np.savez(buf, **self._s)  # type: ignore[arg-type]  # numpy stub types allow_pickle in **kwds
         return {"state.npz": buf.getvalue()}
 
     def restore(self, files: Mapping[str, bytes]) -> None:
