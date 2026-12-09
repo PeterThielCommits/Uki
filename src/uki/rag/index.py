@@ -83,7 +83,7 @@ class AddReport:
     duplicates: int
 
 
-_KK_FOLD = str.maketrans("әғқңөұүһі", "агкноууhи".replace("h", "х"))
+_KK_FOLD = str.maketrans("әғқңөұүһі", "агкноуухи")  # ә→а ғ→г қ→к ң→н ө→о ұ→у ү→у һ→х і→и
 
 
 def kk_fold(text: str) -> str:
@@ -126,14 +126,24 @@ class RagIndex:
 
     def __init__(self, path: str = ":memory:") -> None:
         self._db = sqlite3.connect(path)
-        self._db.execute("PRAGMA secure_delete = ON")  # deleted pages are zeroed (right to be forgotten)
-        with self._db:
-            self._db.execute(_SCHEMA)
-            self._db.execute(
-                "CREATE TABLE IF NOT EXISTS chunk_ids (chunk_id TEXT PRIMARY KEY, record_id TEXT NOT NULL)"
-            )
-            self._db.execute("CREATE INDEX IF NOT EXISTS chunk_ids_rec ON chunk_ids(record_id)")
-            self._db.execute("INSERT INTO chunks(chunks, rank) VALUES ('secure-delete', 1)")
+        try:
+            self._db.execute("PRAGMA secure_delete = ON")  # deleted pages are zeroed (right to be forgotten)
+            with self._db:
+                self._db.execute(_SCHEMA)
+                self._db.execute(
+                    "CREATE TABLE IF NOT EXISTS chunk_ids (chunk_id TEXT PRIMARY KEY, record_id TEXT NOT NULL)"
+                )
+                self._db.execute("CREATE INDEX IF NOT EXISTS chunk_ids_rec ON chunk_ids(record_id)")
+                self._db.execute("INSERT INTO chunks(chunks, rank) VALUES ('secure-delete', 1)")
+        except BaseException:
+            self._db.close()  # a corrupt or foreign file must not leave the handle (and its file lock) behind
+            raise
+
+    def __enter__(self) -> RagIndex:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     def add_record(self, record: Record, max_tokens: int = 300, overlap: float = 0.15) -> AddReport:
         """Index one (already scrubbed) record. Secrets are located on the *whole* text first, so a secret

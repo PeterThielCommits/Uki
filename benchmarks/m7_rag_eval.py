@@ -94,13 +94,12 @@ def _table_md(results) -> str:
 def _run(recs, queries, max_tokens: int):
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "rag.sqlite")
-        idx = RagIndex(path)
-        t0 = time.perf_counter()
-        reps = [idx.add_record(r, max_tokens=max_tokens) for r in recs]
-        rep = type(reps[0])(sum(x.added for x in reps), sum(x.skipped_secret for x in reps), sum(x.duplicates for x in reps))
-        build_s = time.perf_counter() - t0
-        results = {name: _score(idx, queries, cfg) for name, cfg in ABLATIONS.items()}
-        idx.close()
+        with RagIndex(path) as idx:
+            t0 = time.perf_counter()
+            reps = [idx.add_record(r, max_tokens=max_tokens) for r in recs]
+            rep = type(reps[0])(sum(x.added for x in reps), sum(x.skipped_secret for x in reps), sum(x.duplicates for x in reps))
+            build_s = time.perf_counter() - t0
+            results = {name: _score(idx, queries, cfg) for name, cfg in ABLATIONS.items()}
         size = os.path.getsize(path)
     meta = {"n_docs": len(recs), "n_chunks": rep.added, "skipped_secret": rep.skipped_secret,
             "build_s": round(build_s, 3), "index_bytes": size}  # fmt: skip

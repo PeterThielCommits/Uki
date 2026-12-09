@@ -21,7 +21,7 @@ from types import MappingProxyType
 from typing import Any
 
 from uki.core.errors import ErrorCode, UkiError
-from uki.core.fsutil import read_capped
+from uki.core.fsutil import atomic_write, read_capped
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _RESERVED = {"state.json", "manifest.json"}
@@ -96,9 +96,10 @@ class CheckpointStore:
             raise ValueError("unsafe checkpoint file name or step")
         payload = {**files, "state.json": state.to_json().encode()}
         final = self._dir(state.global_step)
-        if state.global_step in self.steps() and self._verified(state.global_step) is not None:
+        committed = self._verified(state.global_step) if state.global_step in self.steps() else None
+        if committed is not None and committed[0].to_json() == state.to_json() and committed[1] == dict(files):
             self._prune()
-            return final  # same step already committed (e.g. final save right after a timer save)
+            return final  # identical content already committed (e.g. final save right after a timer save)
         tmp = self.root / f"ckpt.tmp-{state.global_step:08d}"
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir()
@@ -120,15 +121,12 @@ class CheckpointStore:
     def mark_accepted(self, step: int) -> None:
         if step not in self.steps():
             raise ValueError("unknown checkpoint")
-        tmp = self.root / "accepted.tmp"
-        _write_synced(tmp, str(step).encode())
-        os.replace(tmp, self.root / "accepted")
-        _fsync_dir(self.root)
+        atomic_write(self.root / "accepted", str(step).encode())  # O_EXCL temp: a planted symlink is never followed
 
     def _prune(self) -> None:
         for tmp in [*self.root.glob("ckpt.tmp-*"), *self.root.glob("ckpt.old-*")]:
             shutil.rmtree(tmp, ignore_errors=True)
-        keep = set(self.steps()[-self.keep:]) | {self.accepted()}
+        keep = set(self.steps()[-self.keep :]) | {self.accepted()}
         for s in self.steps():
             if s not in keep:
                 shutil.rmtree(self._dir(s), ignore_errors=True)

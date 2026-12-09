@@ -188,3 +188,18 @@ def test_duty_never_exceeds_table_for_current_report(seq: list[str]) -> None:
         gs, d = observe(ANDROID, gs, s, None, float(k * 7))
         assert d.duty <= ANDROID.duty[s]
         assert d.duty <= ANDROID.duty[gs.state]
+
+
+# --- non-finite readings are not "enough storage" (NaN compares False with every threshold) -----------------------
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_power_snapshot_rejects_non_finite_storage(bad: float) -> None:
+    with pytest.raises(ValueError):
+        PowerSnapshot(charging=True, user_idle=True, battery_pct=80, low_power_mode=False, free_storage_gb=bad,
+                      in_window=True)  # fmt: skip
+
+
+@pytest.mark.parametrize("kw", [{"min_free_storage_gb": float("nan")}, {"min_free_storage_gb": float("inf")},
+                                {"min_battery_pct": float("nan")}])  # fmt: skip
+def test_power_policy_rejects_non_finite_thresholds(kw: dict[str, float]) -> None:
+    with pytest.raises(ValueError):
+        PowerPolicy(**kw)

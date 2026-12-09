@@ -101,9 +101,7 @@ class CompanionSession:
 
     # --- helpers -----------------------------------------------------------------------------------------------------
     def _fail(self, code: ErrorCode, counts: Mapping[str, int] | None = None) -> NoReturn:
-        had_data = self.workdir is not None
-        self._remove_workdir()
-        self.state = SessionState.WIPED if had_data else SessionState.ABORTED
+        self._abort_quietly()
         raise UkiError(code, counts)
 
     def _guarded(self, fn: Callable[[], Any], code: ErrorCode) -> Any:
@@ -113,8 +111,16 @@ class CompanionSession:
             if self.state not in (SessionState.ABORTED, SessionState.WIPED):
                 self._fail(e.code)
             raise
+        except (KeyboardInterrupt, SystemExit):
+            self._abort_quietly()  # wipe, but never turn an operator interrupt into a protocol error
+            raise
         except BaseException:  # noqa: BLE001 - any crash (RecursionError, OSError, …) aborts and wipes; text dropped
             self._fail(code)
+
+    def _abort_quietly(self) -> None:
+        had_data = self.workdir is not None
+        self._remove_workdir()
+        self.state = SessionState.WIPED if had_data else SessionState.ABORTED
 
     def _expect(self, state: SessionState, peer: str) -> None:
         if self.clock() - self._last > self.limits.state_timeout_s or self.state is not state:

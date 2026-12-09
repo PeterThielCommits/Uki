@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -17,7 +18,19 @@ Script = Literal["cyrl", "latn", "mixed", "translit"]
 BlockKind = Literal["heading", "paragraph", "list_item", "table", "formula", "code", "quote"]
 
 _ID_RE = re.compile(r"^rec_[0-9a-f]{16}$")
+_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?$")
 MAX_TEXT = 200_000
+
+
+def valid_ts(ts: str) -> bool:
+    """ISO-8601 date-time (`Z` / offset / naive = UTC) that really exists on the calendar."""
+    if not _TS_RE.match(ts):
+        return False
+    try:
+        dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
 
 
 def _frozen_map(m: Mapping[str, Any] | None) -> Mapping[str, Any]:
@@ -67,7 +80,7 @@ class Record:
     meta: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
-        if not _ID_RE.match(self.id) or len(self.text) > MAX_TEXT:
+        if not _ID_RE.match(self.id) or len(self.text) > MAX_TEXT or not valid_ts(self.ts):
             raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"text_len": len(self.text)})
         for b in self.structure:
             if not 0 <= b.start <= b.end <= len(self.text):

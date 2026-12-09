@@ -122,10 +122,14 @@ class AdapterStore:
             raise ValueError("adapter id already exists (adapters are immutable)")
         hj = json.dumps(header.model_dump(mode="json"), sort_keys=True).encode()
         tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=self.root))
-        for name, data in (("header.json", hj), ("weights.bin", weights),
-                           ("hmac", self._adapter_mac(hj, weights).encode())):  # fmt: skip
-            atomic_write(tmp / name, data)
-        os.rename(tmp, d)  # fails if d appeared meanwhile: never replaces an existing adapter
+        try:
+            for name, data in (("header.json", hj), ("weights.bin", weights),
+                               ("hmac", self._adapter_mac(hj, weights).encode())):  # fmt: skip
+                atomic_write(tmp / name, data)
+            os.rename(tmp, d)  # fails if d appeared meanwhile: never replaces an existing adapter
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)  # `.tmp-*` is invisible to the pruner: it would leak forever
+            raise
         _fsync_dir(self.root)
         return d
 
@@ -193,7 +197,10 @@ class AdapterStore:
 
     def _prune(self, keep: set[str]) -> None:
         for d in self.root.iterdir():
-            if d.is_dir() and not d.is_symlink() and not d.name.startswith(".") and d.name not in keep:
+            if not d.is_dir() or d.is_symlink():
+                continue
+            # `.tmp-*` here is a crashed put (one writer per device, and `apply` runs after `put` returned)
+            if d.name.startswith(".tmp-") or (not d.name.startswith(".") and d.name not in keep):
                 shutil.rmtree(d, ignore_errors=True)
 
     def load_current(self) -> tuple[AdapterHeader, bytes, float] | None:

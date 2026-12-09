@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from uki.core.errors import ErrorCode, UkiError
-from uki.core.types import Record
+from uki.core.types import Record, valid_ts
 from uki.ingest.base import ImportContext, ImportIssue, ImportResult, make_record
 from uki.ingest.limits import Limits
 from uki.lang.normalize import normalize_text
@@ -33,7 +33,8 @@ def _ts(msg: Mapping[str, Any]) -> str:
     if isinstance(unix, str) and unix.isdigit():
         return dt.datetime.fromtimestamp(int(unix), dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     date = msg.get("date")
-    return f"{date}Z" if isinstance(date, str) and len(date) == 19 else "1970-01-01T00:00:00Z"
+    stamp = f"{date}Z" if isinstance(date, str) and len(date) == 19 else ""
+    return stamp if valid_ts(stamp) else "1970-01-01T00:00:00Z"  # an unreadable date must not poison the record
 
 
 def _chats(data: Any) -> Iterable[Mapping[str, Any]]:

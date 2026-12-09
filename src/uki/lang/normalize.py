@@ -11,9 +11,9 @@ import re
 import unicodedata
 
 _QUOTES = str.maketrans({"«": '"', "»": '"', "„": '"', "“": '"', "”": '"', "‘": "'", "’": "'", "‚": "'"})
-_DASHES = re.compile(r"[‐-―−]")
-_SPACES = re.compile(r"[ \t  -   　]+")
-_ZERO_WIDTH = re.compile(r"[​-‍⁠﻿]")
+_DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+_SPACES = re.compile(r"[ \t\u00a0\u2000-\u200a\u202f\u205f\u3000]+")
+_ZERO_WIDTH = re.compile(r"[\u200b-\u200d\u2060\ufeff]")
 
 
 def normalize_text(text: str) -> str:

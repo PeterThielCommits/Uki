@@ -41,7 +41,9 @@ class ErrorCode(StrEnum):
 
 _KEY = re.compile(r"^[a-z_][a-z0-9_]{0,31}$")
 
-NIGHT_ABORT_REASONS = frozenset(list(ErrorCode)[:19])
+_ALL_CODES = list(ErrorCode)
+# every code declared before the first library-level one (E_SCHEMA_INVALID); no magic count to keep in step
+NIGHT_ABORT_REASONS = frozenset(_ALL_CODES[: _ALL_CODES.index(ErrorCode.E_SCHEMA_INVALID)])
 
 
 class UkiError(Exception):
