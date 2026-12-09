@@ -26,7 +26,7 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
 from uki.eval.guard import Decision
 
-_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")  # fullmatch: no trailing newline
 _STRICT = ConfigDict(frozen=True, extra="forbid")
 
 
@@ -115,7 +115,7 @@ class AdapterStore:
         return self._mac(_MAC_ADAPTER, header_json, hashlib.sha256(weights).digest())
 
     def put(self, header: AdapterHeader, weights: bytes) -> Path:
-        if not _ID.match(header.adapter_id):
+        if not _ID.fullmatch(header.adapter_id):
             raise ValueError("unsafe adapter id")
         d = self.root / header.adapter_id
         if d.exists():
@@ -134,7 +134,7 @@ class AdapterStore:
         return d
 
     def load(self, adapter_id: str) -> tuple[AdapterHeader, bytes]:
-        if not _ID.match(adapter_id):
+        if not _ID.fullmatch(adapter_id):
             raise ValueError("unsafe adapter id")
         d = self.root / adapter_id
         try:
@@ -167,7 +167,7 @@ class AdapterStore:
             out = [(str(e["id"]), float(e["scale"])) for e in json.loads(body)]
         except (UkiError, ValueError, KeyError, TypeError, RecursionError):
             return []  # tampered / corrupt pointer => fail safe: base model only, never an unvetted adapter
-        ok = all(_ID.match(i) and math.isfinite(sc) and 0 < sc <= 1 for i, sc in out)
+        ok = all(_ID.fullmatch(i) and math.isfinite(sc) and 0 < sc <= 1 for i, sc in out)
         return out if ok else []
 
     def _write_history(self, hist: list[tuple[str, float]]) -> None:
@@ -183,14 +183,14 @@ class AdapterStore:
         return h[-1][0] if h else None
 
     def apply(self, decision: Decision, candidate_id: str) -> str | None:
-        """Promote the candidate iff Guard accepted it; return the adapter id in service afterwards. Idempotent."""
+        """Promote the candidate iff Guard accepted it; return the adapter id in service afterwards. Idempotent.
+        Allow-list: only a consistent "accepted" / "accepted_scaled" promotes; anything else is refused loudly."""
         if decision.decision == "rolled_back" or candidate_id == self.current():
             return self.current()
-        scale = decision.scale if decision.scale is not None else 1.0
-        if not (math.isfinite(scale) and 0 < scale <= 1):
-            raise ValueError("invalid scale")
+        scale = _promotion_scale(decision)
         self.load(candidate_id)  # never point at an adapter that does not verify
-        hist = [*self._history(), (candidate_id, scale)][-self.keep :]
+        rest = [(i, sc) for i, sc in self._history() if i != candidate_id]  # re-accepting moves it, never duplicates
+        hist = [*rest, (candidate_id, scale)][-self.keep :]
         self._write_history(hist)
         self._prune({i for i, _ in hist})
         return candidate_id
@@ -212,6 +212,18 @@ class AdapterStore:
                 continue
             return header, weights, scale
         return None
+
+
+def _promotion_scale(d: Decision) -> float:
+    scale = d.scale
+    ok = d.reason is None and (
+        (d.decision == "accepted" and scale is None)
+        or (d.decision in ("accepted", "accepted_scaled") and isinstance(scale, float | int) and not isinstance(scale, bool)
+            and math.isfinite(scale) and 0 < scale <= 1)
+    )  # fmt: skip
+    if not ok:
+        raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": 1})
+    return 1.0 if scale is None else float(scale)
 
 
 def _fsync_dir(path: Path) -> None:

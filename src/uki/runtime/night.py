@@ -5,7 +5,8 @@ re-runs: conditions change between windows). TRAIN may need several windows (`do
 derived from the window minus guard/finalize/reserve, so a slow prep cuts training, never the Guard.
 Only closed abort codes and numeric counters are persisted (I-2): exceptions never carry text into state.
 The clock must be wall time (epoch seconds): `started_s` is persisted across reboots. A malformed or
-tampered state file (e.g. GUARD marked done out of order) is discarded and the night restarts.
+tampered state file (e.g. GUARD marked done out of order, a missing or extra key) is discarded and the night
+restarts. A night whose phases are all complete is final: running it again changes nothing.
 """
 
 from __future__ import annotations
@@ -25,8 +26,10 @@ from uki.core.fsutil import atomic_write
 PHASES = ("PRECHECK", "INGEST_DELTA", "SCRUB", "DATASET_DELTA", "PLAN", "TRAIN", "GUARD", "DECIDE", "REPORT",
           "CLEANUP")  # fmt: skip
 ALWAYS_RERUN = frozenset({"PRECHECK"})
-_COUNT_KEY = re.compile(r"^[a-z0-9_]{1,48}$")  # same as schemas/night_report.v1.json
+_COUNT_KEY = re.compile(r"[a-z0-9_]{1,48}")  # fullmatch; same as schemas/night_report.v1.json
 MODES = frozenset({"train_local", "companion", "rag_skills_only"})
+_STATE_KEYS = frozenset({"night_id", "started_s", "completed", "counts", "phases_min", "abort_reason", "mode"})
+_ABORT_VALUES = frozenset(c.value for c in NIGHT_ABORT_REASONS)
 
 
 @dataclass(frozen=True)
@@ -39,8 +42,10 @@ class NightBudget:
     reserve_min: int = 20
 
     def __post_init__(self) -> None:
-        parts = self.prep_min + self.train_min + self.guard_min + self.finalize_min + self.reserve_min
-        if parts > self.window_min or min(self.prep_min, self.train_min, self.guard_min) < 0:
+        fields = (self.window_min, self.prep_min, self.train_min, self.guard_min, self.finalize_min, self.reserve_min)
+        if not all(math.isfinite(v) and v >= 0 for v in fields):
+            raise ValueError("night budget minutes must be finite and >= 0")
+        if sum(fields[1:]) > self.window_min:
             raise ValueError("night budget does not fit the window")
 
 
@@ -55,7 +60,7 @@ class PhaseOutcome:
             isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) for v in self.counts.values()
         ):
             raise TypeError("counts must be finite numbers")
-        if not all(isinstance(k, str) and _COUNT_KEY.match(k) for k in self.counts):
+        if not all(isinstance(k, str) and _COUNT_KEY.fullmatch(k) for k in self.counts):
             raise TypeError("count keys must match the report schema pattern")
         if self.mode is not None and self.mode not in MODES:
             raise ValueError("unknown mode")
@@ -78,8 +83,10 @@ def _fresh(night_id: str, now: float) -> dict[str, Any]:
 
 
 def _well_formed(st: Mapping[str, Any]) -> bool:
-    """completed must be an in-order prefix of PHASES (no skipping GUARD); counters and time finite numbers;
-    mode one of the closed set (it is copied into the report)."""
+    """Exactly the keys `_fresh` writes; completed an in-order prefix of PHASES (no skipping GUARD); counters and
+    time finite numbers under schema-safe keys; mode and abort_reason from their closed sets (copied into the report)."""
+    if set(st) != _STATE_KEYS:
+        return False
     done = st.get("completed")
     counts, mins, started = st.get("counts"), st.get("phases_min"), st.get("started_s")
     if not isinstance(done, list) or done != list(PHASES[: len(done)]):
@@ -87,6 +94,10 @@ def _well_formed(st: Mapping[str, Any]) -> bool:
     if not isinstance(counts, dict) or not isinstance(mins, dict):
         return False
     if st.get("mode") is not None and st.get("mode") not in MODES:
+        return False
+    if st.get("abort_reason") is not None and st.get("abort_reason") not in _ABORT_VALUES:
+        return False
+    if not all(isinstance(k, str) and _COUNT_KEY.fullmatch(k) for k in counts) or not set(mins) <= set(PHASES):
         return False
     nums = [started, *counts.values(), *mins.values()]  # json.loads accepts NaN / Infinity: reject them here
     return all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in nums)
@@ -129,6 +140,8 @@ class NightRunner:
 
     def run(self, night_id: str) -> dict[str, Any]:
         st = self._load(night_id)
+        if st["completed"] == list(PHASES):
+            return self.report(st)  # a finished night is final: no re-run, no new abort reason
         st["abort_reason"] = None
         for name in PHASES:
             if name in st["completed"] and name not in ALWAYS_RERUN:

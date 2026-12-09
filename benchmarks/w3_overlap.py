@@ -38,7 +38,7 @@ def main() -> None:
         w = build_world(p, seed=args.seed, n_messages=1500)
         ctx = ImportContext(p.owner_tg_id, "synthetic")
         recs = list(import_bytes("result.json", json.dumps(w.telegram, ensure_ascii=False).encode(), ctx).records)
-        recs += [r for n in w.notes for r in import_bytes(n.name, n.text.encode(), ctx).records]
+        recs += [r for n in w.notes for r in import_bytes(n.name, n.text.encode(), ImportContext(p.owner_tg_id, f"synthetic/{n.name}")).records]
         ds = build_dataset(recs, BuildConfig(seed=args.seed, min_tokens=2000, other_names=tuple(c.name for c in p.contacts)))
 
         def tgt(e):  # noqa: ANN001, ANN202

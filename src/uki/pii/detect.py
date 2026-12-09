@@ -32,35 +32,53 @@ _WORD_AHEAD = re.compile(r"[\s,;:]{0,4}[^\W\d_]")
 _IS_SEP = re.compile(SEP)
 _EDGE_TYPES = frozenset({"card", "iin", "phone", "otp"})
 _VALIDATED = frozenset({"card", "iin", "phone"})
-_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){1,8}")
+_EMAIL = re.compile(r"[\w.%+\-]{1,64}@[\w\-]{1,63}(?:\.[\w\-]{1,63}){1,8}")  # \w: Cyrillic parts, ".рф", ".қаз"
+# "ivan @ mail.ru", "ivan собака mail.ru": a looser "@", so both sides must look like an address (letter TLD)
+_EMAIL_SPACED = re.compile(
+    r"(?i)(?<![\w.%+\-])[\w.%+\-]{1,64}(?:\s{1,2}@\s{0,2}|\s{0,2}@\s{1,2}|\s{1,2}собака\s{1,2})"
+    r"[\w\-]{1,63}(?:\.[\w\-]{1,63}){0,7}\.[^\W\d_]{2,24}(?![\w\-])"
+)
 _AT = r"[\[({]\s{0,2}(?:at|собака)\s{0,2}[\])}]"
 _DOT = r"(?:\.|[\[({]\s{0,2}(?:dot|точка)\s{0,2}[\])}])"
 _EMAIL_OBF = re.compile(  # written to dodge filters: "ivan [at] mail.ru", "ivan(at)mail(dot)ru"
     rf"(?i)[A-Za-z0-9._%+\-]{{1,64}}\s{{0,2}}{_AT}\s{{0,2}}[A-Za-z0-9\-]{{1,63}}"
     rf"(?:\s{{0,2}}{_DOT}\s{{0,2}}[A-Za-z0-9\-]{{1,63}}){{1,8}}"
 )
-_IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-]?[A-Za-z0-9]){11,30}(?![A-Za-z0-9])")
+# country code -> check digits: spaces only ("KZ 86"); "sk-46…" is an API key prefix, not Slovakia
+_IBAN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\s{0,3}\d{2}(?:[\s\-]{0,3}[A-Za-z0-9]){11,30}(?![A-Za-z0-9])")
+# Cyrillic letters typed in an IBAN ("КZ86…", "125КZТ"); one-to-one, so offsets do not move
+_IBAN_LATIN = str.maketrans("АВЕКМНОРСТХаеорсх", "ABEKMHOPCTXaeopcx")
 _KEYS = re.compile(
     r"sk-[A-Za-z0-9_\-]{20,200}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,255}|xox[baprs]-[A-Za-z0-9\-]{10,200}"
     r"|eyJ[\w\-]{5,2000}\.[\w\-]{5,2000}\.[\w\-]{5,2000}"
 )
 _HEX = re.compile(r"(?<![0-9A-Fa-f])[0-9a-fA-F]{32,128}(?![0-9A-Fa-f])")
 _TOKENISH = re.compile(r"[A-Za-z0-9_\-+/=]{24,200}")
-_PW_KEY = r"(?:пароль|парол[ьяюе]|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|(?<![^\W\d_])(?:пин-?код|пин|pin)|cvv2?|cvc2?)\b"
+_PW_KEY = r"(?<![^\W\d_])(?:пароль|парол[ьяюе]|паролем|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|(?<![^\W\d_])(?:пин-?код|пин|pin)|cvv2?|cvc2?)\b"
+_CODE_WORD = r"(?:\s{0,3}-?(?:код|code)\b)?"  # "CVV код 482", "pin code: 4821": the value follows the word "код"
 _PASSWORD = re.compile(
-    rf"(?i)(?<!\[){_PW_KEY}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,3}}(\S+)"
+    rf"(?i)(?<!\[){_PW_KEY}{_CODE_WORD}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?"
+    rf"(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,10}}(\S+)"
 )
+# the value after the first colon of a longer qualifier: "пароль от Kaspi Gold: X", "құпия сөзі мынау: X"
+_PASSWORD_COLON = re.compile(rf"(?i)(?<!\[){_PW_KEY}[^\n:=!?;]{{1,40}}?[:=]\s{{0,10}}(\S+)")
 _PASSPORT = re.compile(  # the document number after its name: "паспорт N12345678", "удостоверение личности № 045678912"
-    r"(?i)(?:паспорт\w{0,3}|passport|удостоверени\w{1,3}\s{1,3}личности|жеке\s{1,3}куәлік\w{0,3})"
-    r"(?:[\s:№#.,\-]|no|nr|серия|серии|номер\w{0,2}|и|series|number|нөмірі|kz|n|[a-z]{2}(?=\s{0,3}\d)){0,14}?"
-    r"((?:[A-Za-zА-Яа-я]{1,2}\s{0,2})?\d(?:[ \-]?\d){5,11})"
+    r"(?i)(?:паспорт\w{0,3}(?:\s{1,3}данн\w{1,3})?|passport|удостоверени\w{1,3}(?:\s{1,3}личности)?"
+    r"|уд\.\s{0,2}личности|жеке\s{1,3}куәлі[кг]\w{0,8})"  # KK possessive: куәлік -> куәлігі, куәлігімнің
+    r"(?:[\s:№#.,\-]|no|nr|серия|серии|номер\w{0,2}|и|series|number|нөмір\w{0,4}|гражданин\w{0,2}|рк|рф|kz|n"
+    r"|[a-z]{2}(?=\s{0,3}\d)){0,14}?"
+    r"(\d{2}\s{0,2}\d{2}(?:[\s,]|n|номер){1,12}?\d{6}(?!\d)"  # RU series + number: "45 10 № 123456", "4510, номер 123456"
+    r"|(?:[A-Za-zА-Яа-я]{1,2}\s{0,2})?\d(?:[ \-]?\d){5,11})"
 )
 _PHRASE = re.compile(  # a passphrase / seed phrase runs to the end of the sentence (several words)
     r"(?i)(?:парольн\w{1,3}\s{1,3}фраз\w{0,3}|секретн\w{1,3}\s{1,3}(?:слово|фраза|код)\w{0,2}"
     r"|(?:seed|recovery|secret)\s{1,3}(?:phrase|word|code)|сид-?фраз\w{0,3}|мнемоническ\w{1,6}\s{1,3}фраз\w{0,3})"
     r"(?:\s{0,3}(?:is|это|[—:=-])){0,2}\s{0,3}([^\n.!?;]{1,160})"
 )
-_LABEL = re.compile(r"(?:\[[A-Z_]{3,12}\][.,;!?)]*)+")  # one or several scrub labels in a row: "[PASSWORD][PHONE]"
+_LABEL_NAMES = "|".join(
+    ("PASSWORD", "CARD", "CVV", "OTP", "API_KEY", "IIN", "IBAN", "PASSPORT", "PHONE", "EMAIL", "ADDRESS", "PERSON")
+)
+_LABEL = re.compile(rf"(?:\[(?:{_LABEL_NAMES})\][.,;!?)]*)+")  # scrub labels in a row: "[PASSWORD][PHONE]"
 _OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код|token|токен|подтвержд|verif")
 _OTP_BEFORE = 64  # "Ваш код подтверждения для входа в сервис Kaspi: 482913" keeps the word 48 characters back
 # the number comes first: "482913 is your verification code", "4829 - никому не сообщайте", "Use 482913 to verify"
@@ -69,9 +87,11 @@ _OTP_AFTER = re.compile(
     r"(?:код|code|otp|смс|sms|verify|verif\w*|подтвержд\w*|никому)"
 )
 _OTP_GROUPS = re.compile(r"\d{4,8}(?:\s{1,3}\d{4,8})+")
-_ADDRESS = re.compile(
-    r"(?i)(?:ул\.|улица|көшесі|проспект|пр\.|даңғылы|мкр\.?|микрорайон|шағынаудан)[^\n,.;]{0,40}"
-    r"(?:,?\s{0,3}(?:д\.|дом|үй)?\s{0,3}\d{1,4}[а-яa-z]?)?(?:,?\s{0,3}(?:кв\.|квартира|пәтер)\s{0,3}\d{1,4})?"
+_ADDRESS = re.compile(  # RU order "дом 15, кв. 7"; KK order "15 үй, 7 пәтер"; chat "ул Абая 15 кв 7" (no dot)
+    r"(?i)(?<!\w)(?:ул\.|ул\s{1,3}(?-i:(?=[А-ЯЁӘҒҚҢӨҰҮҺІ]))|улица|көшесі|проспект|пр\.|даңғылы|мкр\.?|микрорайон"
+    r"|шағынаудан)[^\n,.;]{0,40}"
+    r"(?:,?\s{0,3}(?:д\.|дом|үй)?\s{0,3}\d{1,4}[а-яa-z]?(?:\s{0,3}үй(?!\w))?)?"
+    r"(?:,?\s{0,3}(?:(?:кв\.?|квартира|пәтер)\s{0,3}\d{1,4}|\d{1,4}\s{0,3}пәтер(?!\w)))?"
 )
 _CARD_WINDOWS = (16, 19, 15)  # lengths tried inside longer digit runs; first digit 2-6 (card networks)
 
@@ -82,6 +102,11 @@ class Span:
     end: int
     type: str
     detector: str
+    merged: frozenset[str] = frozenset()  # every type merged into this span ("password" holding a card and an IIN)
+
+    @property
+    def types(self) -> frozenset[str]:
+        return self.merged | {self.type}
 
 
 def _classify_digits(digits: str, raw: str, context: str, after: str = "") -> str | None:
@@ -212,11 +237,12 @@ def _iban_end(raw: str) -> int | None:
     """End offset of the longest prefix of `raw` that is a valid IBAN and ends at a group boundary (end of the match,
     a space or a hyphen). The matcher is greedy and swallows the words and numbers that follow an IBAN
     ("KZ... thanks", "KZ... 5000 tenge"); the checksum of the whole then fails, so the IBAN must be cut out."""
-    ends = [i for i in range(len(raw), 0, -1) if i == len(raw) or raw[i] in " -"]
+    ends = [i for i in range(len(raw), 0, -1) if i == len(raw) or raw[i].isspace() or raw[i] == "-"]
     return next((e for e in ends if iban_ok(raw[:e])), None)
 
 
-def _iban_spans(text: str) -> Iterable[tuple[int, int]]:
+def _iban_spans(raw_text: str) -> Iterable[tuple[int, int]]:
+    text = raw_text.translate(_IBAN_LATIN)
     pos = 0
     while (m := _IBAN.search(text, pos)) is not None:
         end = _iban_end(m.group(0))
@@ -236,8 +262,9 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
 
     for m in _EMAIL.finditer(text):
         yield Span(*mapped(m), "email", "regex")
-    for m in _EMAIL_OBF.finditer(text):
-        yield Span(*mapped(m), "email", "regex")
+    for rx in (_EMAIL_OBF, _EMAIL_SPACED):
+        for m in rx.finditer(text):
+            yield Span(*mapped(m), "email", "regex")
     for a, b in _iban_spans(text):
         yield Span(*view.to_original(a, b), "iban", "checksum")
     if view.original != text:  # the fold may rewrite look-alike letters (O, I) inside an IBAN: try the raw text too
@@ -252,10 +279,11 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
         classes = sum(any(f(c) for c in tok) for f in (str.isupper, str.islower, str.isdigit))
         if classes == 3 and _entropy(tok) > 4.0:
             yield Span(*mapped(m), "api_key", "entropy")
-    for m in _PASSWORD.finditer(text):
-        if _LABEL.fullmatch(m.group(1)):
-            continue  # already a scrub label: keeps scrub idempotent and the output gate quiet
-        yield Span(*mapped(m, 1), "password", "context")  # whole token removed (over-removal is cheap)
+    for rx in (_PASSWORD, _PASSWORD_COLON):
+        for m in rx.finditer(text):
+            if _LABEL.fullmatch(m.group(1)):
+                continue  # already a scrub label: keeps scrub idempotent and the output gate quiet
+            yield Span(*mapped(m, 1), "password", "context")  # whole token removed (over-removal is cheap)
     for m in _PHRASE.finditer(text):
         if not _LABEL.fullmatch(m.group(1).strip()):
             yield Span(*mapped(m, 1), "password", "context")
@@ -265,10 +293,21 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
         yield Span(*mapped(m), "address", "context")
 
 
-def _name_spans(text: str, names: Iterable[str]) -> Iterable[Span]:
-    for name in sorted({n for n in names if len(n) >= 2}, key=len, reverse=True):
-        for m in re.finditer(r"(?<!\w)" + re.escape(name) + r"\w{0,4}", text, re.IGNORECASE):  # + case endings
-            yield Span(m.start(), m.end(), "person", "known_name")
+# names are matched on the folded view with ё -> е and Kazakh letters -> Russian ("Нұржан" typed as "Нуржан")
+_NAME_FOLD = str.maketrans("ёЁәӘғҒқҚңҢөӨұҰүҮһҺіІ", "еЕаАгГкКнНоОуУуУхХиИ")
+
+
+def _name_pattern(name: str) -> str:
+    folded = fold_for_detection(name).folded.translate(_NAME_FOLD)
+    return r"\s{1,3}".join(re.escape(part) for part in folded.split())
+
+
+def _name_spans(view: FoldedView, names: Iterable[str]) -> Iterable[Span]:
+    text = view.folded.translate(_NAME_FOLD)
+    patterns = {p for p in (_name_pattern(n) for n in names) if len(p) >= 2}
+    for pat in sorted(patterns, key=len, reverse=True):
+        for m in re.finditer(r"(?<!\w)" + pat + r"\w{0,4}", text, re.IGNORECASE):  # + case endings
+            yield Span(*view.to_original(m.start(), m.end()), "person", "known_name")
 
 
 _PRIORITY = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "passport": 4, "password": 5, "otp": 6, "phone": 7,
@@ -282,10 +321,10 @@ def _merge(spans: list[Span]) -> list[Span]:
     for s in spans:
         if out and s.start < out[-1].end:
             prev = out[-1]
-            if (s.end - s.start, -_PRIORITY.get(s.type, 99)) > (prev.end - prev.start, -_PRIORITY.get(prev.type, 99)):
-                out[-1] = Span(min(prev.start, s.start), max(prev.end, s.end), s.type, s.detector)
-            else:
-                out[-1] = Span(prev.start, max(prev.end, s.end), prev.type, prev.detector)
+            winner = s if (s.end - s.start, -_PRIORITY.get(s.type, 99)) > (
+                prev.end - prev.start, -_PRIORITY.get(prev.type, 99)) else prev  # fmt: skip
+            out[-1] = Span(min(prev.start, s.start), max(prev.end, s.end), winner.type, winner.detector,
+                           prev.types | s.types)  # fmt: skip
             continue
         out.append(s)
     return out
@@ -298,10 +337,10 @@ def _subtract(span: Span, cuts: list[Span], text: str) -> list[Span]:
         if c.end <= pos or c.start >= span.end:
             continue
         if c.start > pos:
-            pieces.append(Span(pos, c.start, span.type, span.detector))
+            pieces.append(Span(pos, c.start, span.type, span.detector, span.merged))
         pos = max(pos, c.end)
     if pos < span.end:
-        pieces.append(Span(pos, span.end, span.type, span.detector))
+        pieces.append(Span(pos, span.end, span.type, span.detector, span.merged))
     return [p for p in pieces if text[p.start : p.end].strip()]
 
 
@@ -334,7 +373,7 @@ def detect_spans(text: str, known_names: Iterable[str] = ()) -> list[Span]:
     work = text
     for _ in range(_MAX_PASSES):
         view = fold_for_detection(work)
-        found = [*_number_spans(view), *_regex_spans(view), *_name_spans(work, names)]
+        found = [*_number_spans(view), *_regex_spans(view), *_name_spans(view, names)]
         new = [s for s in found if work[s.start : s.end].strip(_MASK)]  # a span over masked text only is not news
         if not new:
             break

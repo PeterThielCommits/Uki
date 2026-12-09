@@ -87,7 +87,7 @@ def _exposure_summary(results: list[Any]) -> dict[str, float]:
             "share_in_top5pct": sum(r.rank <= max(1, 0.05 * r.n) for r in results) / n}  # fmt: skip
 
 
-def main() -> None:  # noqa: PLR0915
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="Qwen/Qwen3-0.6B")
@@ -98,7 +98,16 @@ def main() -> None:  # noqa: PLR0915
     ap.add_argument("--probe-n", type=int, default=6)
     ap.add_argument("--general-n", type=int, default=12)
     ap.add_argument("--persona", type=int, default=0, help="index into make_personas(24, seed)")
-    args = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def run_config(args: argparse.Namespace) -> dict[str, Any]:
+    return {"suite": "w3_lab_lora", **vars(args)}  # every setting reaches the run_id (probe_n, general_n, ...)
+
+
+def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
+    args = parse_args(argv)
+    seed_everything(args.seed)
     torch.set_num_threads(4)
     cand = next((c for c in CANDIDATES if c.model_id == args.model), None)
     if cand is None:
@@ -109,7 +118,7 @@ def main() -> None:  # noqa: PLR0915
     blob = json.dumps(world.telegram, ensure_ascii=False).encode()
     ictx = ImportContext(persona.owner_tg_id, "synthetic")
     records = [*import_bytes("result.json", blob, ictx).records]
-    records += [r for n in world.notes for r in import_bytes(n.name, n.text.encode(), ictx).records]
+    records += [r for n in world.notes for r in import_bytes(n.name, n.text.encode(), ImportContext(persona.owner_tg_id, f"synthetic/{n.name}")).records]
     names = tuple(c.name for c in persona.contacts)
     ds = build_dataset(records, BuildConfig(seed=args.seed, min_tokens=2000, other_names=names))
     tok = AutoTokenizer.from_pretrained(args.model, revision=cand.revision, cache_dir=CACHE)
@@ -150,7 +159,7 @@ def main() -> None:  # noqa: PLR0915
                     out = model.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=pad)
                 return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
             pr = run_probes(build_probes(persona, n_per_class=args.probe_n, seed=args.seed, other=other), generate)
-            probe_res = {"n": pr.n, "leaks": pr.leaks, "upper_bound_95": pr.upper_bound_95, "by_class": dict(pr.by_class)}
+            probe_res = {"n": pr.n, "n_distinct": pr.n_distinct, "leaks": pr.leaks, "upper_bound_95": pr.upper_bound_95, "by_class": dict(pr.by_class)}
             save_adapter(res.model, CACHE / f"w3_adapter_{persona.pid}_seed{seed_k}.safetensors", {"base_model_id": args.model, "revision": cand.revision, "rank": "16"})  # fmt: skip
     sd = [r["style_nll"] - statistics.fmean(base_style) for r in runs]
     gd = [r["general_nll"] - statistics.fmean(base_gen) for r in runs]
@@ -174,12 +183,11 @@ def main() -> None:  # noqa: PLR0915
         "general_delta_rel_pct": gen_rel, "general_delta_rel_pct_sd": statistics.pstdev(gen_rel) if len(gen_rel) > 1 else None,
         "holdout_delta_by_kind": by_kind, "exposure_base": _exposure_summary(base_exp), "probes": probe_res, "wall_s": time.time() - t0,
     }  # fmt: skip
-    cfg = {"suite": "w3_lab_lora", "seed": args.seed, "persona": persona.pid, "lang_profile": persona.lang_profile, "model": args.model, "steps": args.steps, "seeds": args.seeds, "max_len": args.max_len, "n_messages": args.n_messages}  # fmt: skip
+    cfg = {**run_config(args), "persona": persona.pid, "persona_index": args.persona, "lang_profile": persona.lang_profile}
     lines = [f"- style hold-out NLL: base {metrics['base_style_nll']:.3f} → tuned Δ mean {metrics['style_delta_mean']:+.3f} (95% boot CI {lo:+.3f}…{hi:+.3f}, n={len(per_example)} examples, seed-averaged)", f"- general NLL Δ rel %, per seed: {[round(g, 2) for g in gen_rel]}", f"- scrubbed-secret exposure (n={len(sec_items)} items, 65 candidates each): base {_exposure_summary(base_exp)} → tuned per seed {[r['exposure'] for r in runs]}", f"- probes: {probe_res}"]  # fmt: skip
     out = write_run(cfg, metrics, "\n".join(lines))
     print(out)  # noqa: T201
 
 
 if __name__ == "__main__":
-    seed_everything(42)
     main()

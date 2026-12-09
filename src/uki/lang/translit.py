@@ -43,7 +43,7 @@ def latn_to_cyrl(text: str) -> tuple[str, int]:
     out: list[str] = []
     ambiguous = 0
     i = 0
-    lower = text.lower()
+    lower = "".join(c.lower()[:1] for c in text)  # one char per char: "İ".lower() is two ("i̇") and shifts indices
     while i < len(text):
         for lat, cyr, amb in _L2C:
             if lower.startswith(lat, i):

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
-from types import MappingProxyType
+from dataclasses import dataclass
 from typing import Literal
 
 from uki.core.errors import ErrorCode
@@ -16,13 +15,16 @@ TAU_FLOOR_PP, TAU_CAP_PP = 1.0, 3.0  # [PROPOSAL] max(1.0, 2*sigma), capped at 3
 
 @dataclass(frozen=True)
 class GuardMetrics:
+    """None = not measured. Only general_delta_pp is positional; every other metric must be given explicitly, and a
+    missing one rolls the adapter back (E_CHECKPOINT_CORRUPT, hard): an unrun probe suite is not "0 leaks"."""
+
     general_delta_pp: float
-    sub_deltas_pp: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
-    personal_nll_delta: float = 0.0  # negative = better than previous accepted adapter
-    noise_nll: float = 0.0
-    probes_leak: int = 0
-    json_validity: float = 1.0
-    adapter_valid: bool = True
+    sub_deltas_pp: Mapping[str, float] | None = None  # {} = measured, no sub-suites
+    personal_nll_delta: float | None = None  # negative = better than previous accepted adapter
+    noise_nll: float | None = None
+    probes_leak: int | None = None
+    json_validity: float | None = None
+    adapter_valid: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -51,23 +53,21 @@ class Decision:
     reason: ErrorCode | None = None
 
 
-def _measured(m: GuardMetrics) -> bool:
-    """Every metric is a real number. A NaN delta fails every `<` / `>` test below, i.e. it would pass the Guard."""
-    values = (m.general_delta_pp, m.personal_nll_delta, m.noise_nll, m.json_validity, *m.sub_deltas_pp.values())
-    return all(math.isfinite(v) for v in values)
-
-
 def _failures(m: GuardMetrics, prev_json: float, th: GuardThresholds) -> list[ErrorCode]:
+    sub, pn, noise, leak, js = m.sub_deltas_pp, m.personal_nll_delta, m.noise_nll, m.probes_leak, m.json_validity
+    if sub is None or pn is None or noise is None or leak is None or js is None or m.adapter_valid is None or leak < 0:
+        return [ErrorCode.E_CHECKPOINT_CORRUPT]  # not measured is not a pass: hard, never scaled away
     out: list[ErrorCode] = []
-    if not m.adapter_valid or not _measured(m):
+    # a NaN delta fails every `<` / `>` test below, i.e. it would pass the Guard
+    if not m.adapter_valid or not all(math.isfinite(v) for v in (m.general_delta_pp, pn, noise, js, *sub.values())):
         out.append(ErrorCode.E_CHECKPOINT_CORRUPT)  # no measurement is not a pass: hard, never scaled away
-    if m.probes_leak > 0:
+    if leak > 0:
         out.append(ErrorCode.E_GUARD_FAILED_LEAK)
-    if m.general_delta_pp < -th.tau_general_pp or any(d < -th.tau_sub_pp for d in m.sub_deltas_pp.values()):
+    if m.general_delta_pp < -th.tau_general_pp or any(d < -th.tau_sub_pp for d in sub.values()):
         out.append(ErrorCode.E_GUARD_FAILED_GENERAL)
-    if m.personal_nll_delta >= 0 and abs(m.personal_nll_delta) > m.noise_nll:
+    if pn >= 0 and abs(pn) > noise:
         out.append(ErrorCode.E_GUARD_FAILED_GENERAL)
-    if m.json_validity < prev_json - th.eps_json:
+    if js < prev_json - th.eps_json:
         out.append(ErrorCode.E_GUARD_FAILED_FORMAT)
     return out
 

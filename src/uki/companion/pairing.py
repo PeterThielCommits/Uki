@@ -6,6 +6,7 @@ process-wide ledger so that opening new sessions does not reset the guess budget
 
 from __future__ import annotations
 
+import math
 import secrets
 from collections import deque
 from collections.abc import Callable
@@ -26,7 +27,7 @@ class PairingPolicy:
     ttl_s: float = 120.0
 
     def __post_init__(self) -> None:
-        if self.max_attempts < 1 or self.ttl_s <= 0:
+        if self.max_attempts < 1 or not (math.isfinite(self.ttl_s) and self.ttl_s > 0):  # NaN TTL never expires
             raise ValueError("invalid pairing policy")
 
 
@@ -34,7 +35,7 @@ class AttemptLedger:
     """Process-wide cap on pairing attempts across sessions (default 20 per hour)."""
 
     def __init__(self, clock: Callable[[], float], max_per_window: int = 20, window_s: float = 3600.0) -> None:
-        if max_per_window < 1 or window_s <= 0:
+        if max_per_window < 1 or not (math.isfinite(window_s) and window_s > 0):
             raise ValueError("invalid ledger")
         self.clock, self.max, self.window = clock, max_per_window, window_s
         self._t: deque[float] = deque()

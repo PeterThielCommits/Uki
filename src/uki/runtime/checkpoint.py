@@ -1,10 +1,12 @@
 """Atomic checkpoint store (8.6, Appendix F.2).
 
 save: write into ckpt.tmp-<step>/ -> fsync files -> manifest.json (sha256 per file) -> fsync dir -> rename to
-ckpt-<step>/ -> fsync parent -> prune (keep N latest + last accepted). load: newest dir whose manifest verifies AND whose hashes match the current (base, tokenizer, dataset, config);
+ckpt-<step>/ -> fsync parent -> drop steps newer than the one written (a rollback / replay starts a new timeline;
+the accepted step is kept) -> prune (keep N latest + last accepted + the one just written). load: newest dir whose manifest verifies AND whose hashes match the current (base, tokenizer, dataset, config);
 corrupt ones are skipped; checkpoints of another configuration are stale (ignored => fresh start / warm start
 from the accepted adapter); dirs exist but none verifies -> E_CHECKPOINT_CORRUPT. Re-saving an existing step never
-deletes the committed copy first (old dir is moved aside, new one renamed in, then the old one removed).
+deletes the committed copy first (old dir is moved aside, new one renamed in, then the old one removed); a crash
+between the two renames is recovered on open/load (ckpt.old-N is moved back when ckpt-N is missing).
 """
 
 from __future__ import annotations
@@ -23,9 +25,10 @@ from typing import Any
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
 
-_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # fullmatch: no trailing newline
 _RESERVED = {"state.json", "manifest.json"}
-_DIR = re.compile(r"^ckpt-(\d{8})$")
+_DIR = re.compile(r"ckpt-(\d{8})")  # fullmatch
+_OLD = re.compile(r"ckpt\.old-(\d{8})")  # fullmatch
 MAX_FILE_BYTES = 4 << 30
 REQUIRED_HASHES = ("base", "tokenizer", "dataset_manifest", "config")
 
@@ -44,8 +47,10 @@ class TrainState:
     @staticmethod
     def from_json(raw: bytes) -> TrainState:
         d = json.loads(raw)
-        if d.get("ckpt_version") != 1:
+        if not isinstance(d, dict) or d.get("ckpt_version") != 1:
             raise ValueError("ckpt_version")
+        if not isinstance(d["hashes"], dict) or not isinstance(d.get("extra", {}), dict):
+            raise ValueError("hashes / extra must be objects")
         return TrainState(int(d["global_step"]), int(d["tokens_seen"]), MappingProxyType(dict(d["hashes"])),
                           MappingProxyType(dict(d.get("extra", {}))))  # fmt: skip
 
@@ -75,12 +80,13 @@ class CheckpointStore:
             raise ValueError("keep >= 1")
         self.root, self.keep = root, keep
         root.mkdir(parents=True, exist_ok=True)
+        self._recover()
 
     def _dir(self, step: int) -> Path:
         return self.root / f"ckpt-{step:08d}"
 
     def steps(self) -> tuple[int, ...]:
-        found = (_DIR.match(p.name) for p in self.root.iterdir() if p.is_dir() and not p.is_symlink())
+        found = (_DIR.fullmatch(p.name) for p in self.root.iterdir() if p.is_dir() and not p.is_symlink())
         return tuple(sorted(int(m.group(1)) for m in found if m))
 
     def accepted(self) -> int | None:
@@ -91,14 +97,16 @@ class CheckpointStore:
             return None
 
     def save(self, state: TrainState, files: Mapping[str, bytes]) -> Path:
-        bad = [n for n in files if not _NAME.match(n) or n in _RESERVED]
+        bad = [n for n in files if not _NAME.fullmatch(n) or n in _RESERVED]
         if bad or not 0 <= state.global_step < 10**8:
             raise ValueError("unsafe checkpoint file name or step")
         payload = {**files, "state.json": state.to_json().encode()}
+        self._forget_foreign_accepted(state)
         final = self._dir(state.global_step)
         committed = self._verified(state.global_step) if state.global_step in self.steps() else None
         if committed is not None and committed[0].to_json() == state.to_json() and committed[1] == dict(files):
-            self._prune()
+            self._drop_newer(state.global_step)
+            self._prune(state.global_step)
             return final  # identical content already committed (e.g. final save right after a timer save)
         tmp = self.root / f"ckpt.tmp-{state.global_step:08d}"
         shutil.rmtree(tmp, ignore_errors=True)
@@ -115,7 +123,8 @@ class CheckpointStore:
         os.replace(tmp, final)
         _fsync_dir(self.root)
         shutil.rmtree(trash, ignore_errors=True)
-        self._prune()
+        self._drop_newer(state.global_step)
+        self._prune(state.global_step)
         return final
 
     def mark_accepted(self, step: int) -> None:
@@ -123,10 +132,35 @@ class CheckpointStore:
             raise ValueError("unknown checkpoint")
         atomic_write(self.root / "accepted", str(step).encode())  # O_EXCL temp: a planted symlink is never followed
 
-    def _prune(self) -> None:
+    def _forget_foreign_accepted(self, state: TrainState) -> None:
+        """The accepted marker names a step, not its contents: once a timeline of another configuration (new base,
+        dataset, ...) starts writing, the old acceptance does not vouch for anything this timeline can produce."""
+        acc = self.accepted()
+        committed = self._verified(acc) if acc is not None and acc in self.steps() else None
+        if acc is not None and (committed is None or dict(committed[0].hashes) != dict(state.hashes)):
+            (self.root / "accepted").unlink(missing_ok=True)
+            _fsync_dir(self.root)
+
+    def _recover(self) -> None:
+        """A crash between moving the committed ckpt-N aside and renaming the new one in leaves only ckpt.old-N."""
+        for p in self.root.iterdir():
+            m = _OLD.fullmatch(p.name)
+            if m and p.is_dir() and not p.is_symlink() and not self._dir(int(m.group(1))).exists():
+                os.replace(p, self._dir(int(m.group(1))))
+                _fsync_dir(self.root)
+
+    def _drop_newer(self, step: int) -> None:
+        """Steps newer than the one just written belong to an abandoned timeline (rollback, replay after a kill)."""
+        acc = self.accepted()
+        for s in self.steps():
+            if s > step and s != acc:
+                shutil.rmtree(self._dir(s), ignore_errors=True)
+
+    def _prune(self, written: int) -> None:
+        self._recover()
         for tmp in [*self.root.glob("ckpt.tmp-*"), *self.root.glob("ckpt.old-*")]:
             shutil.rmtree(tmp, ignore_errors=True)
-        keep = set(self.steps()[-self.keep :]) | {self.accepted()}
+        keep = set(self.steps()[-self.keep :]) | {self.accepted(), written}
         for s in self.steps():
             if s not in keep:
                 shutil.rmtree(self._dir(s), ignore_errors=True)
@@ -134,8 +168,11 @@ class CheckpointStore:
     def _verified(self, step: int) -> tuple[TrainState, dict[str, bytes]] | None:
         d = self._dir(step)
         try:
-            manifest = json.loads(read_capped(d / "manifest.json", 1 << 20))["files"]
-            files = {n: read_capped(d / n, MAX_FILE_BYTES) for n in manifest if _NAME.match(n) or n in _RESERVED}
+            doc = json.loads(read_capped(d / "manifest.json", 1 << 20))
+            manifest = doc["files"] if isinstance(doc, dict) else None
+            if not isinstance(manifest, dict):
+                return None
+            files = {n: read_capped(d / n, MAX_FILE_BYTES) for n in manifest if _NAME.fullmatch(n) or n in _RESERVED}
             if set(files) != set(manifest) or any(_sha(files[n]) != h for n, h in manifest.items()):
                 return None
             state = TrainState.from_json(files.pop("state.json"))
@@ -157,9 +194,11 @@ class CheckpointStore:
         return None  # empty, or only stale checkpoints of another configuration
 
     def load_latest(self, expected_hashes: Mapping[str, str]) -> tuple[TrainState, dict[str, bytes]] | None:
+        self._recover()
         return self._load(self.steps(), expected_hashes)
 
     def load_accepted(self, expected_hashes: Mapping[str, str]) -> tuple[TrainState, dict[str, bytes]] | None:
         """State at the last Guard-accepted step (resume point after a rollback)."""
+        self._recover()
         acc = self.accepted()
         return None if acc is None or acc not in self.steps() else self._load((acc,), expected_hashes)

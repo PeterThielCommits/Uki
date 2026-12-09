@@ -21,7 +21,7 @@ def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportR
     if ext == ".json":
         return parse_telegram(data, ctx, limits)
     if ext in {".txt", ".md", ".markdown"}:
-        return parse_text(data, ctx, "md" if ext != ".txt" else "txt")
+        return parse_text(data, ctx, "md" if ext != ".txt" else "txt", limits)
     if ext == ".pdf":
         return parse_pdf(data, ctx, limits)
     if ext == ".docx":

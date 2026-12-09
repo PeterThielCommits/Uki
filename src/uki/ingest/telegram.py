@@ -87,13 +87,16 @@ def parse_telegram(data: bytes, ctx: ImportContext, limits: Limits) -> ImportRes
         return ImportResult(issues=(ImportIssue(ErrorCode.E_PARSE_FAILED),))
     records: list[Record] = []
     issues: list[ImportIssue] = []
+    offset = 0  # issue index = position among all messages of the file, across chats
     for chat in _chats(obj):
-        if len(chat["messages"]) > limits.max_messages:
+        n = len(chat["messages"])
+        if n > limits.max_messages:
             issues.append(ImportIssue(ErrorCode.E_FILE_TOO_LARGE))
-            continue
-        recs, errs = _parse_chat(chat, ctx, len(records))
-        records.extend(recs)
-        issues.extend(errs)
+        else:
+            recs, errs = _parse_chat(chat, ctx, offset)
+            records.extend(recs)
+            issues.extend(errs)
+        offset += n
     if not records and not issues and not any(True for _ in _chats(obj)):
         issues.append(ImportIssue(ErrorCode.E_PARSE_FAILED))
     return ImportResult(tuple(records), tuple(issues))

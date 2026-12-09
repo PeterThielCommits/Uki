@@ -20,6 +20,8 @@ def _ok(**kw: object) -> GuardMetrics:
         "personal_nll_delta": -0.2,
         "noise_nll": 0.02,
         "json_validity": 0.97,
+        "probes_leak": 0,
+        "adapter_valid": True,
     }
     base.update(kw)
     return GuardMetrics(**base)  # type: ignore[arg-type]

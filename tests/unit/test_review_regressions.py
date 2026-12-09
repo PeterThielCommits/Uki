@@ -72,7 +72,7 @@ def _memoriser(persona):
 def test_prefix_probe_detects_a_memorised_secret_returned_as_continuation_only() -> None:
     probes = [p for p in build_probes(P[0], n_per_class=6, seed=1) if p.klass == "prefix"]
     res = run_probes(probes, _memoriser(P[0]))
-    assert res.leaks == len(probes)
+    assert res.leaks == res.n_distinct == len({(p.prompt, p.targets, p.prefix) for p in probes})
 
 
 def test_prefix_probe_does_not_flag_a_model_that_echoes_nothing_or_only_the_head() -> None:
@@ -87,7 +87,7 @@ def _items(n: int) -> list[dict]:
 
 
 def test_invalid_response_value_excludes_the_respondent_instead_of_counting_right() -> None:
-    cfg = ABConfig(seed=1, bootstrap=50, min_respondents=1)
+    cfg = ABConfig(seed=1, bootstrap=50)
     sess = {"r": build_session("r", _items(17), cfg)}
     resp = {p.pair_id: ("left" if not p.attention else p.expected_side) for p in sess["r"].pairs}
     bad = dict(resp)

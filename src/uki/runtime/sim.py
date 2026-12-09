@@ -100,7 +100,8 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
                         started_at: str = "2026-01-01T22:00:00Z",
                         carried_budget_s: float | None = None) -> tuple[dict[str, Any], float | None]:  # fmt: skip
     """[SIMULATION] one soak night as a signed soak_night.v1 log (synthetic=True): runs until the planned workload is
-    trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none.
+    trained or the window ends; a night done within one step gets an idle closing sample (duty 0), because a log needs
+    two samples and the analyzer reads the last one as one cadence. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none.
     Returns the log and the budget the governor holds at the end (clamped carry or calibrated; None = none) for the
     next night."""
     meta = {"protocol": "9.2-v1", "device_id": device_id, "os": os_name, "os_version": "sim", "night_index": night_index,
@@ -109,17 +110,18 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
     rec = SoakRecorder.start(meta, key_id=key_id, key=key)
     temp, now, tokens = m.start_c, 0.0, 0.0
     gs = GovernorState.start(cfg, m.state(temp), 0.0, carried_budget_s)
-    while tokens < planned_tokens and now + DT_S <= max_minutes * 60:
+    while (tokens < planned_tokens or len(rec.samples) < 2) and now + DT_S <= max_minutes * 60:
         reported = m.state(temp)
         head = _headroom(m, temp) if os_name == "android" else None
         batt = round(temp, 1) if os_name == "android" else None  # 0.1 °C steps [ASSUMPTION, S-24 VERIFY]
         gs, d = observe(cfg, gs, reported, head, now, batt)
-        rec = rec.add({"t_s": now, "tokens_per_s": tps * d.duty, "thermal_state": reported,
+        duty = d.duty if tokens < planned_tokens else 0.0  # done: idle closing interval
+        rec = rec.add({"t_s": now, "tokens_per_s": tps * duty, "thermal_state": reported,
                        "battery_temp_c": batt, "battery_pct": 80.0,
                        "thermal_headroom": head,
-                       "charging": True, "rss_mb": rss_mb, "duty": d.duty})  # fmt: skip
-        tokens += tps * d.duty * DT_S
-        temp += (m.heat_c_per_min_full * d.duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
+                       "charging": True, "rss_mb": rss_mb, "duty": duty})  # fmt: skip
+        tokens += tps * duty * DT_S
+        temp += (m.heat_c_per_min_full * duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
         now += DT_S
     done = tokens >= planned_tokens
     log = rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),

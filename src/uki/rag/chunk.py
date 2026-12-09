@@ -41,7 +41,6 @@ def chunk_record(record: Record, max_tokens: int = 300, overlap: float = 0.15) -
         raise ValueError("max_tokens >= 1 and 0 <= overlap < 1")
     text = record.text
     spans = [m.span() for m in _WORD.finditer(text)]
-    step_back = int(max_tokens * overlap)
     out: list[Chunk] = []
     i = 0
     while i < len(spans):
@@ -51,5 +50,5 @@ def chunk_record(record: Record, max_tokens: int = 300, overlap: float = 0.15) -
         out.append(Chunk(f"chk_{cid}", record.id, start, end, text[start:end], record.lang.primary))
         if j == len(spans):
             break
-        i = max(i + 1, j - step_back)
+        i = max(i + 1, j - int((j - i) * overlap))  # overlap of the actual (possibly snapped) window
     return out

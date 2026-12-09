@@ -7,6 +7,7 @@ exactly the same value (chaos-resume test).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
@@ -32,8 +33,9 @@ class ChunkLimits:
     checkpoint_every_s: float
 
     def __post_init__(self) -> None:
-        if self.max_steps <= 0 or self.max_seconds <= 0 or self.checkpoint_every_s <= 0:
-            raise ValueError("ChunkLimits must be positive")
+        nums = (self.max_steps, self.max_seconds, self.checkpoint_every_s)
+        if not all(math.isfinite(v) and v > 0 for v in nums):  # NaN compares False: it would disable the cap
+            raise ValueError("ChunkLimits must be finite and positive")
 
 
 @dataclass(frozen=True)

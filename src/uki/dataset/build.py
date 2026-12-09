@@ -61,7 +61,7 @@ def _scrub_example(
 ) -> tuple[Example | None, list[ScrubResult]]:
     new, results = [], []
     for m in e.messages:
-        ctx = ctx_user if (m.role == "assistant" and m.train) else ctx_other
+        ctx = ctx_user if m.role == "assistant" else ctx_other  # the owner's own turns, trained or context
         r = scrub(m.content, ctx)
         results.append(r)
         new.append(Msg(m.role, r.text, m.train))
@@ -97,14 +97,23 @@ def _scrubbed_candidates(
     return kept, all_results
 
 
+def _answer_key(e: Example) -> str:
+    return re.sub(r"\W+", " ", e.messages[-1].content.lower()).strip()
+
+
 def _dedup(kept: list[Example], cfg: BuildConfig, funnel: Counter[str]) -> list[Example]:
     seen: set[str] = set()
+    answers: set[str] = set()
     uniq: list[Example] = []
     for e in kept:
         if e.id in seen:
             funnel["drop_exact_dup"] += 1
             continue
+        if e.kind == "knowledge" and _answer_key(e) in answers:
+            funnel["drop_knowledge_dup"] += 1  # same fact from another document: would leak across the split
+            continue
         seen.add(e.id)
+        answers.update([_answer_key(e)] if e.kind == "knowledge" else [])
         uniq.append(e)
     dup = near_duplicates(
         [next(m.content for m in reversed(e.messages) if m.train) for e in uniq], cfg.near_dup_threshold

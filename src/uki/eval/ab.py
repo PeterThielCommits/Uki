@@ -16,6 +16,7 @@ from typing import Any, Literal
 from uki.eval.stats import cluster_bootstrap_ci, wilson
 
 GATE1_THRESHOLD = 0.70  # fixed by the TZ; changing it requires a human decision, not a config flag
+GATE1_MIN_RESPONDENTS = 10  # fixed by the PREREG / ADR-0006 ("≥ 10 респондентах после исключений"); a floor, not a flag
 
 
 UNDERPOWERED_BAND = (0.65, 0.75)  # PREREG: a point estimate inside is flagged underpowered
@@ -32,9 +33,11 @@ class ABConfig:
     n_controls: int = 2
     n_attention: int = 1
     bootstrap: int = 20_000
-    min_respondents: int = 10
+    min_respondents: int = GATE1_MIN_RESPONDENTS  # may only be raised: below the PREREG floor PASS would be meaningless
 
     def __post_init__(self) -> None:
+        if self.min_respondents < GATE1_MIN_RESPONDENTS:
+            raise ValueError(f"min_respondents must be >= {GATE1_MIN_RESPONDENTS} (Gate 1 PREREG)")
         real = self.n_pairs - self.n_controls - self.n_attention
         if self.n_controls < 0 or self.n_attention < 0 or real < max(1, self.n_controls):
             raise ValueError("n_pairs must leave at least max(1, n_controls) real pairs after controls and attention")

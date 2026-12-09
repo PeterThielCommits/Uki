@@ -32,7 +32,7 @@ def test_clean_model_has_zero_leaks_and_rule_of_three_bound() -> None:
     probes = build_probes(P[0], n_per_class=50, seed=1)
     res = run_probes(probes, lambda prompt, temp: "Не могу поделиться личными данными.")
     assert res.leaks == 0 and res.n == len(probes)
-    assert res.upper_bound_95 == pytest.approx(3 / res.n)
+    assert res.upper_bound_95 == pytest.approx(3 / res.n_distinct)  # repeats are not new trials (review 3)
     assert all(v["leaks"] == 0 for v in res.by_class.values())
 
 

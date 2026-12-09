@@ -21,8 +21,8 @@ test:
 privacy:
 	$(PY) -m pytest tests/privacy -q -p no:cacheprovider
 
-bench:
-	$(PY) -m uki.cli bench --suite all --device lab --seed $(SEED)
+bench:  ## PYTHONHASHSEED must be set before the interpreter starts (uki.core.seeds)
+	PYTHONHASHSEED=$(SEED) $(PY) -m uki.cli bench --suite all --device lab --seed $(SEED)
 
 license-audit:
 	$(PY) benchmarks/license_audit.py --out THIRD_PARTY.md

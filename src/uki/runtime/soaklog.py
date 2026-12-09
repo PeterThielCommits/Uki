@@ -100,7 +100,23 @@ def _exact(obj: Mapping[str, Any], fmts: Mapping[str, str]) -> bool:
 
 
 def _rounded(obj: Mapping[str, Any], fmts: Mapping[str, str]) -> dict[str, Any]:
-    return {k: (float(format(float(v), fmts[k])) if k in fmts and v is not None else v) for k, v in obj.items()}
+    """Round every signed number to its precision. The RAW value is checked first: a bool, a numeric string or a
+    non-finite / overflowing number is refused (E_SCHEMA_INVALID), never coerced into a signed number."""
+    out = dict(obj)
+    for k, fmt in fmts.items():
+        v = obj.get(k)
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, int | float):
+            raise _bad()
+        try:
+            f = float(v)
+        except OverflowError:
+            raise _bad() from None
+        if not math.isfinite(f):
+            raise _bad()
+        out[k] = float(format(f, fmt))
+    return out
 
 
 def meta_line(m: Mapping[str, Any]) -> str:
@@ -164,10 +180,8 @@ class SoakRecorder:
         return SoakRecorder(frozen, key_id, secret, (), _chain(frozen, ()))
 
     def add(self, sample: Mapping[str, Any]) -> SoakRecorder:
-        raw = dict(sample)
-        ok = all(math.isfinite(v) for v in raw.values() if isinstance(v, float))
-        s = _rounded(raw, SAMPLE_FMT) if ok else raw
-        ok = ok and is_valid_at("soak_night.v1", ("properties", "samples", "items"), s)
+        s = _rounded(sample, SAMPLE_FMT)
+        ok = is_valid_at("soak_night.v1", ("properties", "samples", "items"), s)
         ok = ok and s["thermal_state"] in OS_STATES[self.meta["os"]] and len(self.samples) < MAX_SAMPLES
         ok = ok and (not self.samples or s["t_s"] > self.samples[-1]["t_s"])
         if not ok:

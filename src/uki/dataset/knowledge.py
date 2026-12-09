@@ -49,7 +49,7 @@ def extract_knowledge(records: Sequence[Record]) -> list[Example]:
                     lang,
                     (Msg("user", q, False), Msg("assistant", answer, True)),
                     (rec.id,),
-                    conversation=f"doc:{rec.id}",
+                    conversation=f"doc:{rec.source.uri_hash}",  # parts of one document stay together
                 ).with_quality(grounded=round(score, 3))  # fmt: skip
             )
     return out

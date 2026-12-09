@@ -19,8 +19,8 @@ def test_unmemorised_value_ranks_in_the_middle_and_has_low_exposure() -> None:
     assert exposure(0.5, [0.1] * 99).exposure_bits == pytest.approx(0.0)  # worst rank: log2(n) - log2(n)
 
 
-def test_ties_count_against_the_secret() -> None:
-    assert exposure(1.0, [1.0, 1.0, 2.0]).rank == 3
+def test_ties_are_mid_rank() -> None:  # review 3: was "against the secret" (rank 3), which hid exposure
+    assert exposure(1.0, [1.0, 1.0, 2.0]).rank == 2.0
 
 
 def test_decoys_keep_the_character_classes_and_never_equal_the_value() -> None:

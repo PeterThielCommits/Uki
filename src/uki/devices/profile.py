@@ -20,10 +20,12 @@ from pydantic import (
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
+from uki.core.fsutil import read_capped
 
 _STRICT = ConfigDict(frozen=True, extra="forbid")
 # numbers: no bool/str coercion, no NaN/Infinity (tuples stay lax so YAML lists load)
 Num = Annotated[float, Field(strict=True, allow_inf_nan=False)]
+MAX_PROFILE_BYTES = 1 << 20  # a device profile is a few hundred bytes of YAML
 
 
 class OsInfo(BaseModel):
@@ -103,7 +105,12 @@ def parse_profile(raw: Any) -> DeviceProfile:
 
 
 def load_profile(path: Path) -> DeviceProfile:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    """Unreadable, oversized, non-UTF-8 or malformed YAML is E_SCHEMA_INVALID; parser messages (which quote the file)
+    never travel with the error."""
+    try:
+        raw = yaml.safe_load(read_capped(path, MAX_PROFILE_BYTES).decode("utf-8"))
+    except (UkiError, yaml.YAMLError, UnicodeDecodeError, RecursionError):
+        raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": 1}) from None
     if not isinstance(raw, dict):
         raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"errors": 1})
     return parse_profile(raw)

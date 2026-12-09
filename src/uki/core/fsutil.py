@@ -30,9 +30,13 @@ def atomic_write(path: Path, data: bytes) -> None:
 
 
 def read_capped(path: Path, max_bytes: int) -> bytes:
-    """Read a regular file (never a symlink / device) of at most `max_bytes`."""
+    """Read a regular file (never a symlink / FIFO / device) of at most `max_bytes`. Never blocks: open(2) on a FIFO
+    waits for a writer, so the type is checked before opening and the open itself is non-blocking (a swap between the
+    check and the open is caught by the fstat below)."""
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT) from None
     with os.fdopen(fd, "rb") as f:
