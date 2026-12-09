@@ -44,7 +44,7 @@ class SimResult:
     throttle_events: int = 0
     mean_duty: float = 0.0
     max_hot_run_min: float = 0.0  # Gate 2 rule (ADR-0014) over the reported states
-    final_budget_s: float | None = None  # budget to carry to the next night (None: never calibrated, nothing carried)
+    final_budget_s: float | None = None  # budget the governor holds at the end, to carry (None: none held)
 
 
 def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: float, governed: bool = True,
@@ -65,8 +65,7 @@ def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: fl
         hot_iv.append((now, now + DT_S, cfg.is_hot(reported)))
         peak, now = max(peak, temp), now + DT_S
     hot_min = longest_hot_run_s(hot_iv, cfg.hot_cool_break_s) / 60
-    carry = gs.budget_s if gs.calibrated else carried_budget_s
-    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1), hot_min, carry)
+    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1), hot_min, gs.budget_s)
 
 
 def required_tps(tokens: int, train_min: float, duty: float) -> float:
@@ -102,7 +101,8 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
                         carried_budget_s: float | None = None) -> tuple[dict[str, Any], float | None]:  # fmt: skip
     """[SIMULATION] one soak night as a signed soak_night.v1 log (synthetic=True): runs until the planned workload is
     trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none.
-    Returns the log and the night's final calibrated budget (None if never calibrated) for the next night."""
+    Returns the log and the budget the governor holds at the end (clamped carry or calibrated; None = none) for the
+    next night."""
     meta = {"protocol": "9.2-v1", "device_id": device_id, "os": os_name, "os_version": "sim", "night_index": night_index,
             "model_step": "sim", "campaign_id": campaign_id, "started_at": started_at,
             "ambient_c": m.ambient_c, "synthetic": True, "planned_tokens": planned_tokens}  # fmt: skip
@@ -124,4 +124,4 @@ def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str,
     done = tokens >= planned_tokens
     log = rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),
                       "abort_reason": None if done else "E_WINDOW_EXHAUSTED"})  # fmt: skip
-    return log, (gs.budget_s if gs.calibrated else carried_budget_s)
+    return log, gs.budget_s

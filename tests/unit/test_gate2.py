@@ -565,10 +565,21 @@ def test_allowed_duty_is_pinned_and_validated(tmp_path: Path) -> None:
     assert shipped.allowed_duty is not None
     assert dict(shipped.allowed_duty["ios"]) == dict(IOS.duty)  # the shipped governor obeys the pinned table
     assert dict(shipped.allowed_duty["android"]) == dict(ANDROID.duty)
-    base = CRIT.model_dump()
+    base = {**CRIT.model_dump(), "status": "proposal"}  # fixed+unsigned would fail for another reason
     for bad in ({"ios": dict(IOS.duty)}, {"ios": {**IOS.duty, "fair": 1.5}, "android": dict(ANDROID.duty)},
                 {"ios": {"nominal": 1.0}, "android": dict(ANDROID.duty)}):
         with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
             Criteria(**{**base, "allowed_duty": bad})
     with pytest.raises(Exception):  # noqa: B017
         Criteria(**{**base, "status": "fixed", "require_signed": True, "campaign_id": "c1", "allowed_duty": None})
+
+
+def test_allowed_duty_must_be_a_governor_table() -> None:
+    """Re-review LOW-5: duty never rises with heat, and the never-compute states are 0."""
+    base = {**CRIT.model_dump(), "status": "proposal"}  # fixed+unsigned would fail for another reason
+    assert Criteria(**base).allowed_duty is not None
+    rising = {"ios": {**IOS.duty, "serious": 0.9}, "android": dict(ANDROID.duty)}
+    crit_on = {"ios": {**IOS.duty, "critical": 1.0}, "android": dict(ANDROID.duty)}
+    for bad in (rising, crit_on):
+        with pytest.raises(Exception):  # noqa: B017 - pydantic ValidationError
+            Criteria(**{**base, "allowed_duty": bad})

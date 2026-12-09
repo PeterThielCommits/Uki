@@ -103,6 +103,10 @@ IOS_CAUTIOUS_TRACE = [(0, "fair", None), (299, "fair", None), (300, "fair", None
 IOS_DIPGUARD_CFG = {"max_hot_run_s": 300.0, "cautious_first_run_s": None}
 IOS_DIPGUARD_TRACE = [(0, "serious", None), (299, "fair", None), (300, "fair", None), (420, "fair", None),
                       (600, "fair", None)]  # fmt: skip
+# two 30 s warm blips + the 120 s hysteresis hold spend only 60 s of the cautious window (re-review M-a)
+IOS_BLIP_TRACE = [(0, "nominal", None), (30, "fair", None), (60, "nominal", None), (180, "nominal", None),
+                  (1000, "fair", None), (1030, "nominal", None), (1200, "nominal", None), (3600, "fair", None),
+                  (3630, "fair", None)]  # fmt: skip
 # carried budget: the night starts at 120 s and stays cautious (review H1)
 IOS_CARRY_BUDGET_S = 120.0
 IOS_CARRY_TRACE = [(0, "fair", None), (30, "serious", None), (150, "serious", None), (180, "nominal", None)]
@@ -261,6 +265,7 @@ def build() -> dict[str, Any]:
             "governor_ios_budget.json": governor(IOS, IOS_BUDGET_TRACE),
             "governor_android_battery.json": governor(ANDROID, ANDROID_BATTERY_TRACE),
             "governor_ios_cautious.json": governor(IOS, IOS_CAUTIOUS_TRACE),
+            "governor_ios_blips.json": governor(IOS, IOS_BLIP_TRACE),
             "governor_ios_dipguard.json": governor(replace(IOS, **IOS_DIPGUARD_CFG), IOS_DIPGUARD_TRACE),
             "governor_ios_carry.json": governor(IOS, IOS_CARRY_TRACE, IOS_CARRY_BUDGET_S),
             "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),

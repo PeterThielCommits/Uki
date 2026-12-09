@@ -113,3 +113,31 @@ def test_a_device_oscillating_below_hot_spends_the_cautious_window_once() -> Non
     trace = [(t, "fair" if t % 240 < 60 else "nominal") for t in range(0, 3600, 30)]
     late = [d.duty for t, d, _ in _run(IOS, trace) if t >= 1800 and t % 240 < 60]
     assert late and all(x == IOS.duty["fair"] for x in late)
+
+
+# re-review 23f32d5 --------------------------------------------------------------------------------------------------------
+def test_hysteresis_hold_after_a_blip_does_not_spend_the_cautious_window() -> None:
+    """M-a: two 30 s warm blips must not release the cautious first run (the 120 s hold is not warm compute)."""
+    trace = [(0, "nominal"), (30, "fair")] + [(t, "nominal") for t in range(60, 1000, 30)]
+    trace += [(1000, "fair")] + [(t, "nominal") for t in range(1030, 3600, 30)]
+    trace += [(t, "fair") for t in range(3600, 3900, 30)]
+    out = {t: d.duty for t, d, _ in _run(IOS, trace)}
+    assert out[3630] == IOS.duty["serious"]
+
+
+def test_battery_pause_at_the_warm_level_does_not_spend_the_cautious_window() -> None:
+    """M-b: paused (duty 0) at `moderate` is not warm compute; the first resumed warm reading is still cautious."""
+    trace = [(t, "moderate") for t in range(0, 900, 30)]
+    stop = ANDROID.battery_guard_c + ANDROID.battery_stop_margin_c
+    batt = [stop if t < 600 else ANDROID.battery_guard_c - 0.5 for t, _ in trace]
+    out = _run(ANDROID, trace, batt=batt)
+    resumed = [(t, d.duty) for t, d, _ in out if t >= 600 and d.duty > 0]
+    assert resumed and resumed[0][1] == ANDROID.duty["severe"]
+
+
+def test_final_budget_is_what_the_governor_actually_holds() -> None:
+    """LOW-4: an out-of-range or disabled carry is not handed on unclamped."""
+    m = ThermalModel(heat_c_per_min_full=0.3, tau_min=15.0)  # never hot: never calibrates
+    assert simulate_night(IOS, m, 30, 10.0, carried_budget_s=50_000.0).final_budget_s == IOS.target_hot_run_s
+    off = replace(IOS, max_hot_run_s=None)
+    assert simulate_night(off, m, 30, 10.0, carried_budget_s=200.0).final_budget_s is None

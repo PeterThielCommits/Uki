@@ -35,7 +35,7 @@ class GovernorConfig:
     hot_cool_break_s: float = DEFAULT_COOL_BREAK_S  # = Gate 2 min_cool_break_min
     target_hot_run_s: float | None = 300.0  # [PROPOSAL] 0.5 × X: calibration aims below the gate; None = fixed
     min_hot_budget_s: float = 60.0  # floor: never thrash below one minute of hot compute
-    cautious_first_run_s: float | None = 300.0  # [PROPOSAL] (sweep 300..1200 s) first warm-level stretch of an uncalibrated night
+    cautious_first_run_s: float | None = 300.0  # [PROPOSAL] (sweep 300..1200 s) warm-level compute seconds per uncalibrated night
     battery_guard_c: float | None = None  # Z-aware: at this battery temperature compute at the hot level's duty
     battery_stop_margin_c: float = 0.5  # ... and pause (checkpoint) this much above it (Android BatteryManager temp)
     dip_guard: bool = True  # keep the hot duty through a cool dip whose re-heat would push the run past the budget
@@ -199,7 +199,9 @@ def _cautious(cfg: GovernorConfig, gs: GovernorState) -> bool:
 
 def _battery_update(cfg: GovernorConfig, gs: GovernorState, temp: float | None, now: float) -> GovernorState:
     """Z guard state machine: pause (with checkpoint) at guard + margin; resume only after `upshift_after_s` below the
-    guard. A non-finite reading is unknown and counts as hot (fail-closed); no reading at all leaves the state as is."""
+    guard. A non-finite reading is unknown and counts as hot: throttled to the hot duty, never paused by itself (the
+    OS thermal state still pauses at critical). No reading at all leaves the state as is, so a sensor that disappears
+    during a battery pause keeps the night paused: safe, and the night ends `not_completed` rather than guessing."""
     g = cfg.battery_guard_c
     if g is None or temp is None:
         return gs
@@ -226,10 +228,13 @@ def _battery_cap(cfg: GovernorConfig, gs: GovernorState, temp: float | None) -> 
 
 
 def _warm_update(cfg: GovernorConfig, gs: GovernorState, prev: GovernorState, now: float) -> GovernorState:
-    """Accumulate time held at the warm level since the previous reading."""
+    """Accumulate seconds of COMPUTE at the warm level since the previous reading: not the hysteresis hold after a
+    cooler report (re-review M-a), not a pause of any kind (M-b)."""
     warm = cfg.level(cfg.save_from) - 1
     dt = 0.0 if prev.last_obs_s is None else max(0.0, now - prev.last_obs_s)
-    used = gs.warm_used_s + (dt if cfg.level(prev.state) == warm else 0.0)
+    computing = cfg.level(prev.state) == warm and prev.cooling_since_s is None and not prev.paused \
+        and not prev.battery_paused  # fmt: skip
+    used = gs.warm_used_s + (dt if computing else 0.0)
     return replace(gs, warm_used_s=used, last_obs_s=now)
 
 
