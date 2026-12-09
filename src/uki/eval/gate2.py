@@ -5,7 +5,8 @@ Rules that make the gate impossible to game:
   off) the analyzer never outputs PASS — at most PROVISIONAL;
 - synthetic logs (meta.synthetic = true) are ignored unless a test explicitly allows them;
 - a target device with no (or fewer than min_nights distinct) measured nights FAILS;
-- the night length is measured from the samples, never only taken from the self-reported outcome;
+- the night length is measured from the samples (from t_s = 0, the night start), never only taken from the
+  self-reported outcome; an unlogged head of the night is a sampling gap;
 - a log that cannot support a verdict (non-finite numbers, wrong thermal words for its OS, gaps, too short, duplicated,
   Android without battery temperature) FAILS: missing evidence is never read as "no overheat";
 - min / median / max night duration are always reported.
@@ -282,12 +283,12 @@ def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, Devi
     if "timestamps_not_increasing" in fails:  # schema guarantees ≥ 2 samples
         return NightResult(meta["device_id"], reported, 0.0, 0.0, None, {}, tuple(fails))
     iv = _intervals(samples)
-    span_s = iv[-1][1] - iv[0][0]
+    span_s = iv[-1][1]  # t_s counts from the night start: time before the first sample is night, just unobserved
     duration = max(reported, span_s / 60)
     if reported * 60 > span_s + MAX_GAP_S:
         fails.append("log_incomplete")
-    if any(b - a > MAX_GAP_S for a, b, _, _ in iv):
-        fails.append("sampling_gap")
+    if iv[0][0] > MAX_GAP_S or any(b - a > MAX_GAP_S for a, b, _, _ in iv):
+        fails.append("sampling_gap")  # a hole at the head of the night is as unobserved as one in the middle
     if any(s["thermal_state"] not in STATES[os_name] for s in samples):
         fails.append("thermal_state_os_mismatch")
     fails += _workload_failures(meta, out, iv, c)

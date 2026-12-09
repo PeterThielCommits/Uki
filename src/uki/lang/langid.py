@@ -166,17 +166,21 @@ class LangResult:
     letters: int = 0
 
 
+_KK_ONLY = KK_SPECIAL - frozenset("іІ")  # і is also Ukrainian / Belarusian: not Kazakh evidence on its own
+_KK_LETTERS_SURE = 2  # one ә/ұ/қ is a Kazakh name in a Russian sentence ("с Нұржаном"), two are Kazakh text
+
+
 def _letters(text: str) -> tuple[int, int, int]:
     cyr = sum(1 for c in text if "Ѐ" <= c <= "ӿ")
     lat = sum(1 for c in text if c.isalpha() and (c.isascii() or c in _KK_LATN_DIACRITICS))
-    kk = sum(1 for c in text if c in KK_SPECIAL)
+    kk = sum(1 for c in text if c in _KK_ONLY)
     return cyr, lat, kk
 
 
 def _detect_cyrillic(words: list[str], kk_letters: int, cyr: int) -> Primary:
-    if kk_letters / max(cyr, 1) >= 0.01:
+    if kk_letters >= _KK_LETTERS_SURE and kk_letters / max(cyr, 1) >= 0.01:
         return "kk"
-    kk_hits = sum(w in _KK_CYR_WORDS for w in words)
+    kk_hits = sum(w in _KK_CYR_WORDS for w in words) + kk_letters  # a single Kazakh letter still leans kk
     ru_hits = sum(w in _RU_CYR_WORDS for w in words)
     return "kk" if kk_hits > ru_hits else "ru"
 
@@ -189,7 +193,7 @@ def _detect_latin(text: str, words: list[str]) -> tuple[Primary, Script]:
         "ru": float(sum(w in _RU_TRANSLIT for w in words)),
         "other": float(sum(w in _EN_WORDS for w in words)),
     }
-    best = max(scores, key=lambda k: scores[k])
+    best = max(("other", "ru", "kk"), key=lambda k: scores[k])  # a tie is not evidence for kk
     if scores[best] == 0 or best == "other":
         return "other", "latn"
     return ("kk" if best == "kk" else "ru"), "translit"

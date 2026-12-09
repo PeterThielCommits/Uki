@@ -27,13 +27,12 @@ class ChatTemplate:
 def encode_example(ex: Example, encode: Encode, tpl: ChatTemplate, max_len: int) -> tuple[list[int], list[int]] | None:
     ids: list[int] = []
     labels: list[int] = []
-    for m in ex.messages:
+    for n, m in enumerate(ex.messages):
         head = encode(tpl.header(m.role))
         body = encode(m.content + tpl.end) if m.train else encode(m.content + tpl.end + "\n")
-        ids.extend(head)
-        labels.extend([IGNORE] * len(head))
-        ids.extend(body)
-        labels.extend(body if m.train else [IGNORE] * len(body))
+        sep = encode("\n") if m.train and n < len(ex.messages) - 1 else []  # untrained: keeps the ChatML layout
+        ids.extend(head + body + sep)
+        labels.extend([IGNORE] * len(head) + (body if m.train else [IGNORE] * len(body)) + [IGNORE] * len(sep))
     last_turn = len(encode(tpl.header(ex.messages[-1].role))) + len(encode(ex.messages[-1].content + tpl.end))
     if last_turn > max_len:  # the target alone does not fit: cutting would train on a headless fragment
         return None

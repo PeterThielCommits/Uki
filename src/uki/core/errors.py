@@ -39,7 +39,7 @@ class ErrorCode(StrEnum):
     E_BUDGET_EXCEEDED = "E_BUDGET_EXCEEDED"
 
 
-_KEY = re.compile(r"^[a-z_][a-z0-9_]{0,31}$")
+_KEY = re.compile(r"[a-z_][a-z0-9_]{0,31}")
 
 _ALL_CODES = list(ErrorCode)
 # every code declared before the first library-level one (E_SCHEMA_INVALID); no magic count to keep in step
@@ -52,7 +52,7 @@ class UkiError(Exception):
     def __init__(self, code: ErrorCode, detail_counts: Mapping[str, int | float] | None = None) -> None:
         details = dict(detail_counts or {})
         for key, value in details.items():
-            if not isinstance(key, str) or not _KEY.match(key):
+            if not isinstance(key, str) or not _KEY.fullmatch(key):
                 raise TypeError("detail key must match ^[a-z_][a-z0-9_]{0,31}$")  # keys are code, never data
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise TypeError("detail values must be numeric")

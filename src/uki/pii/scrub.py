@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Literal
 
 from uki.pii.detect import SECRET_TYPES, Span, detect_spans
-from uki.pii.surrogates import SURROGATE_SET, surrogate_for
+from uki.pii.surrogates import surrogate_for
 
 NamePolicy = Literal["surrogate", "label"]
 
@@ -33,14 +34,21 @@ def _replacement(span: Span, original: str, ctx: ScrubContext) -> str:
     if span.type == "person":
         if ctx.names_policy == "label":
             return "[PERSON]"
-        return surrogate_for(original[span.start : span.end], ctx.salt)
+        return surrogate_for(_name_key(original[span.start : span.end]), ctx.salt, ctx.known_other_names)
     return f"[{span.type.upper()}]"
 
 
+def _name_key(name: str) -> str:
+    """One surrogate per name however it was typed (soft hyphen, NBSP, ё/е)."""
+    chars = (unicodedata.normalize("NFKC", c) for c in name if unicodedata.category(c) != "Cf")
+    return " ".join("".join(chars).replace("ё", "е").replace("Ё", "Е").split())
+
+
 def scrub(text: str, ctx: ScrubContext) -> ScrubResult:
-    names = tuple(n for n in ctx.known_other_names if n not in SURROGATE_SET)
-    spans = detect_spans(text, known_names=names)
-    counts = Counter(s.type for s in spans)
+    # every known name is detected, surrogate-named contacts too ("Тимур"): with the label policy they must become
+    # [PERSON]; with the surrogate policy a free surrogate maps to itself (idempotent) and a contact's name never does
+    spans = detect_spans(text, known_names=ctx.known_other_names)
+    counts = Counter(t for s in spans for t in s.types)  # a merged span counts each secret type it holds
     out: list[str] = []
     pos = 0
     for s in spans:

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -83,11 +84,11 @@ class AddReport:
     duplicates: int
 
 
-_KK_FOLD = str.maketrans("әғқңөұүһі", "агкноуухи")  # ә→а ғ→г қ→к ң→н ө→о ұ→у ү→у һ→х і→и
+_KK_FOLD = str.maketrans("әғқңөұүһіёЁ", "агкноуухиеЕ")  # ә→а ғ→г қ→к ң→н ө→о ұ→у ү→у һ→х і→и, ё→е
 
 
 def kk_fold(text: str) -> str:
-    """Kazakh letters -> nearest Russian-keyboard letters: matches text typed without a Kazakh layout."""
+    """Kazakh letters -> nearest Russian-keyboard letters, ё -> е: matches text typed without those keys."""
     return text.lower().translate(_KK_FOLD)
 
 
@@ -109,7 +110,7 @@ def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # 
     terms: list[str] = []
     raws = [
         t[:_MAX_TERM_CHARS]
-        for t in _TERM.findall(query[:_MAX_QUERY_CHARS].lower())
+        for t in _TERM.findall(unicodedata.normalize("NFC", query[:_MAX_QUERY_CHARS]).lower())
         if len(t) >= _MIN_TERM_CHARS and t not in _STOP
     ]
     for raw in raws[:_MAX_TERMS]:

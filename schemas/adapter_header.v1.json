@@ -7,7 +7,7 @@
   "required": ["format_version", "adapter_id", "kind", "base", "lora", "train", "created_at"],
   "properties": {
     "format_version": {"const": 1},
-    "adapter_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"},
+    "adapter_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?![\\s\\S])"},
     "kind": {"enum": ["personal", "skills"]},
     "base": {"type": "object", "additionalProperties": false,
              "required": ["model_id", "revision_sha", "tokenizer_hash", "quant"],

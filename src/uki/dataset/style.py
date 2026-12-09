@@ -20,6 +20,11 @@ def _lang(rec: Record) -> Literal["ru", "kk", "mixed"]:
     return "kk" if p == "kk" else "mixed" if p == "mixed" else "ru"
 
 
+def _context_msg(rec: Record) -> Msg:
+    """The owner's earlier turns stay `assistant` (as at inference), loss-masked; interlocutors are `user`."""
+    return Msg("assistant" if rec.author.role == "user" else "user", rec.text, False)
+
+
 def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[int]:
     """Session index per message: a new session starts after a gap > max_gap_s (same rule that cuts the
     context window), so examples of different sessions never share a context record."""
@@ -53,7 +58,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             if not ctx:
                 continue
             ctx.reverse()
-            msgs = tuple(Msg("user", c.text, False) for c in ctx) + (Msg("assistant", target.text, True),)
+            msgs = tuple(_context_msg(c) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
                     "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:s{session[i]}"

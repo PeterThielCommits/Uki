@@ -152,6 +152,8 @@ def _held_state(cfg: GovernorConfig, gs: GovernorState, reported: str, now: floa
 def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
     if not gs.paused:
         return gs
+    if gs.budget_pause and cfg.duty_of(reported) == 0.0:
+        gs = replace(gs, budget_pause=False, cool_since_s=None)  # critical inside a budget pause: the critical rule owns it
     if gs.budget_pause:
         # a budget pause ends when the gate would call the run over: below the hot level for the cool break
         # (review: waiting for the coolest level stranded warm devices for the rest of the night)

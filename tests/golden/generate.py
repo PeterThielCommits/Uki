@@ -163,6 +163,11 @@ def _metrics(m: GuardMetrics) -> dict[str, Any]:
     }
 
 
+# every metric measured and clean (GuardMetrics has no "perfect" defaults any more: unmeasured = rollback, review 3)
+_CLEAN_MEASURED: dict[str, Any] = {"general_delta_pp": 0.0, "sub_deltas_pp": {}, "personal_nll_delta": 0.0,
+                                   "noise_nll": 0.0, "probes_leak": 0, "json_validity": 1.0, "adapter_valid": True}  # fmt: skip
+
+
 def guard_cases() -> list[dict[str, Any]]:
     th = GuardThresholds()
     cases = {"clean": {1.0: {}}, "general_soft": {1.0: {"general_delta_pp": -2.0}, 0.75: {"general_delta_pp": -0.5}},
@@ -172,7 +177,7 @@ def guard_cases() -> list[dict[str, Any]]:
     for name, per_scale in cases.items():
         # every scale gets its metrics written out in full: a port must not guess defaults or fallbacks
         full = {
-            sc: _metrics(GuardMetrics(**{"general_delta_pp": 0.0, **per_scale.get(sc, per_scale[1.0])}))
+            sc: _metrics(GuardMetrics(**{**_CLEAN_MEASURED, **per_scale.get(sc, per_scale[1.0])}))
             for sc in SCALES
         }
 

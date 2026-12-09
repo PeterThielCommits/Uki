@@ -26,9 +26,11 @@ def split_by_conversation(
     for g in ordered:
         if len(hold_idx) >= target:
             break
-        if hold_idx and len(hold_idx) + len(groups[g]) > 2 * target:
-            continue  # a huge session must not swallow the hold-out; try the next group instead
+        if len(hold_idx) + len(groups[g]) > 2 * target:
+            continue  # a huge session must not swallow the hold-out, not even as the first pick
         hold_idx.update(groups[g])
+    if not hold_idx and ordered:  # nothing fits: the smallest group (first in hash order on ties)
+        hold_idx.update(groups[min(ordered, key=lambda g: len(groups[g]))])
     hold_refs = {r for i in hold_idx for r in examples[i].source_ref}
     # context overlap guard: drop from train anything that shares a source record with hold-out
     train = [e for i, e in enumerate(examples) if i not in hold_idx and not (set(e.source_ref) & hold_refs)]

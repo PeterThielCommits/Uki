@@ -15,7 +15,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^ex_[0-9a-f]{16}$"
+      "pattern": "^ex_[0-9a-f]{16}(?![\\s\\S])"
     },
     "kind": {
       "enum": [

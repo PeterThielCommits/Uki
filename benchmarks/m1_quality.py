@@ -1,6 +1,8 @@
 """M1 · Belebele RU/KZ log-likelihood MC on CPU. One run dir per model (partial results survive).
 
 Usage: python benchmarks/m1_quality.py --seed 42 --n 100 --models Qwen/Qwen3-0.6B ...
+Several --models run one fresh process each: peak RSS (ru_maxrss) is a process-lifetime high-water mark, so a shared
+process would report the largest earlier model's peak for every later model (review 3).
 """
 
 from __future__ import annotations
@@ -9,6 +11,8 @@ import argparse
 import random
 import resource
 import shutil
+import subprocess  # noqa: S404 - re-runs this script, fixed argv
+import sys
 import time
 
 import torch
@@ -33,13 +37,19 @@ def load(model_id: str, revision: str):
         )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--models", nargs="+", required=True)
     ap.add_argument("--keep-weights", action="store_true")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    if len(args.models) > 1:  # one process per model: per-model peak RSS
+        keep = ["--keep-weights"] if args.keep_weights else []
+        for model_id in args.models:
+            cmd = [sys.executable, __file__, "--seed", str(args.seed), "--n", str(args.n), *keep, "--models", model_id]
+            subprocess.run(cmd, check=True)  # noqa: S603
+        return
     torch.set_num_threads(4)
     by_id = {c.model_id: c for c in CANDIDATES}
     for model_id in args.models:

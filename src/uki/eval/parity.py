@@ -5,6 +5,7 @@ Thresholds are [PROPOSAL] until fixed by ADR-0011 from measured quantisation spr
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -44,14 +45,21 @@ def per_position(
     if keep.shape[0] != la.shape[0] or not keep.any():
         raise ValueError("mask must match positions and select at least one")
     la, lb = la[keep], lb[keep]
-    kl = np.maximum((np.exp(la) * (la - lb)).sum(axis=-1), 0.0)
+    pa = np.exp(la)
+    with np.errstate(invalid="ignore"):  # -inf - -inf: a token masked in both backends
+        terms = np.where(pa > 0, pa * (la - lb), 0.0)  # rel_entr: 0 where p = 0, +inf where only q = 0
+    kl = np.maximum(terms.sum(axis=-1), 0.0)
     return kl, la.argmax(-1) == lb.argmax(-1)
 
 
 def summarize(kl: NDArray[np.float64], agree: NDArray[np.bool_]) -> ParityStats:
     if kl.size == 0 or kl.shape != agree.shape:
         raise ValueError("need matching, non-empty per-position arrays")
-    return ParityStats(float(kl.mean()), float(np.quantile(kl, 0.95)), float(kl.max()), float(agree.mean()), int(kl.size))
+    with np.errstate(invalid="ignore"):  # inf - inf while interpolating between two infinite KLs
+        p95 = float(np.quantile(kl, 0.95))
+    if math.isnan(p95) and not np.isnan(kl).any():
+        p95 = math.inf  # interpolation between infinite KLs; the quantile itself is +inf
+    return ParityStats(float(kl.mean()), p95, float(kl.max()), float(agree.mean()), int(kl.size))
 
 
 def parity(a: NDArray[np.floating], b: NDArray[np.floating], mask: NDArray[np.bool_] | None = None) -> ParityStats:

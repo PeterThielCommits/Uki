@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import shutil
 import tempfile
 from collections import deque
@@ -51,7 +52,8 @@ class Limits:
     def __post_init__(self) -> None:
         nums = (self.max_upload_bytes, self.max_line_bytes, self.max_examples, self.max_adapter_bytes,
                 self.max_steps, self.state_timeout_s, self.max_requests_per_min)  # fmt: skip
-        if min(nums) <= 0 or not 0 < self.seq_range[0] <= self.seq_range[1]:
+        lo, hi = self.seq_range
+        if not all(math.isfinite(v) and v > 0 for v in (*nums, lo, hi)) or not lo <= hi:  # NaN would disable a cap
             raise ValueError("invalid companion limits")
 
 
@@ -172,8 +174,12 @@ class CompanionSession:
 
     def offer(self, plan: Mapping[str, Any], peer: str) -> None:
         self._expect(SessionState.PAIRED, peer)
+        self._guarded(lambda: self._offer(plan), ErrorCode.E_DATASET_INVALID)
+
+    def _offer(self, plan: Any) -> None:
         lo, hi = self.limits.seq_range
-        ok = (set(plan) == _OFFER_KEYS and plan["base_id"] == self.base_id
+        ok = (isinstance(plan, Mapping) and set(plan) == _OFFER_KEYS
+              and type(plan["base_id"]) is str and plan["base_id"] == self.base_id
               and all(type(plan[k]) is int for k in ("steps", "seq"))
               and 0 < plan["steps"] <= self.limits.max_steps and lo <= plan["seq"] <= hi)  # fmt: skip
         if not ok:
@@ -241,6 +247,11 @@ class CompanionSession:
     def return_adapter(self, adapter: bytes, peer: str) -> bytes:
         """Hand the adapter back and wipe the job directory in the same step (nothing outlives the job)."""
         self._expect(SessionState.TRAINING, peer)
+        return bytes(self._guarded(lambda: self._return(adapter), ErrorCode.E_BACKEND_ERROR))
+
+    def _return(self, adapter: Any) -> bytes:
+        if not isinstance(adapter, bytes):
+            self._fail(ErrorCode.E_BACKEND_ERROR)
         if len(adapter) > self.limits.max_adapter_bytes:
             self._fail(ErrorCode.E_BACKEND_ERROR, {"bytes": len(adapter)})
         self.wipe()

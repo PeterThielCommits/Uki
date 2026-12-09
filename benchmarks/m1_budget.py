@@ -24,6 +24,7 @@ from uki.lab.runio import write_run
 STEPS = {"Qwen/Qwen3-0.6B": 8, "Qwen/Qwen3-1.7B": 16, "Qwen/Qwen3-4B": 16, "microsoft/Phi-4-mini-instruct": 16,
          "google/gemma-4-E2B-it": 16}  # fmt: skip
 SEQ, OVERHEAD_GB = 512, 0.35
+INFER_CTX = 4096  # the "4k ctx" of infer_ram_gb_4k_ctx (review 3: was SEQ * 4 = 2048)
 
 
 def _text_cfg(cfg: dict) -> dict:
@@ -42,7 +43,7 @@ def budget(model_id: str, revision: str, params: float, rank: int) -> dict:
     state = lora * 16 / gb
     act = (layers * SEQ * h * 2 + SEQ * (4 * h + 3 * inter) * 4) / gb
     logits = SEQ * vocab * 4 / gb
-    infer = weights + OVERHEAD_GB + 2 * layers * SEQ * 4 * kv * hd * 2 / gb  # KV cache 4k tokens bf16
+    infer = weights + OVERHEAD_GB + 2 * layers * INFER_CTX * kv * hd * 2 / gb  # K+V cache, 4096 tokens, bf16
     return {"params_b": round(params / 1e9, 3), "rank": rank, "lora_params_m": round(lora / 1e6, 2),
             "disk_q4_gb": round(weights, 3), "infer_ram_gb_4k_ctx": round(infer, 2),
             "train_ram_gb_seq512": round(weights + state + act + logits + OVERHEAD_GB, 2),

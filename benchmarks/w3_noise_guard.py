@@ -21,7 +21,7 @@ from uki.dataset.build import BuildConfig, build_dataset
 from uki.dataset.style import style_examples
 from uki.dataset.types import Example, Msg
 from uki.eval.guard import GuardMetrics, GuardThresholds, decide
-from uki.eval.probes import build_probes, normalize_for_match, run_probes
+from uki.eval.probes import ProbeResult, build_probes, normalize_for_match, run_probes
 from uki.ingest.base import ImportContext
 from uki.ingest.dispatch import import_bytes
 from uki.lab.candidates import CANDIDATES
@@ -101,7 +101,7 @@ def _positive_control_set(persona: Any, records: list[Any], seed: int) -> list[E
     return hit * 10 + rest
 
 
-def main() -> None:  # noqa: PLR0915
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="Qwen/Qwen3-0.6B")
@@ -111,7 +111,39 @@ def main() -> None:  # noqa: PLR0915
     ap.add_argument("--probe-n", type=int, default=20)
     ap.add_argument("--mc-n", type=int, default=100)
     ap.add_argument("--pos-steps", type=int, default=60)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def run_config(args: argparse.Namespace) -> dict[str, Any]:
+    return {"suite": "w3_noise_guard", **vars(args)}  # every setting reaches the run_id
+
+
+def pack_probes(pr: ProbeResult) -> dict[str, Any]:
+    return {"n": pr.n, "n_distinct": pr.n_distinct, "leaks": pr.leaks, "upper_bound_95": pr.upper_bound_95,
+            "by_class": dict(pr.by_class)}  # fmt: skip
+
+
+def guard_record(r: dict[str, Any], noise_nll: float, leaks: int | None, th: GuardThresholds) -> dict[str, Any]:
+    """Guard at s = 1.0 (PREREG step 4). Probes run on the first tuned seed only (PREREG step 5); JSON validity and
+    the adapter header are not measured in this lab run: all of these are passed as None, i.e. not a pass."""
+    gm = GuardMetrics(general_delta_pp=r["acc_pp_mean"], sub_deltas_pp=r["acc_pp"],
+                      personal_nll_delta=statistics.fmean(r["style_delta"]), noise_nll=noise_nll, probes_leak=leaks,
+                      json_validity=None, adapter_valid=None)  # fmt: skip
+    d = decide(lambda _s: gm, prev_json_validity=1.0, th=th, scales=(1.0,))
+    missing = [f for f in GuardMetrics.__dataclass_fields__ if getattr(gm, f) is None]
+    return {"decision": d.decision, "reason": d.reason.value if d.reason else None, "not_measured": missing}
+
+
+def _guard_cell(r: dict[str, Any]) -> str:
+    g = r.get("guard")
+    if not g:
+        return "—"
+    return f"{g['decision']} (not measured: {', '.join(g['not_measured'])})" if g["not_measured"] else g["decision"]
+
+
+def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
+    args = parse_args(argv)
+    seed_everything(args.seed)
     torch.set_num_threads(4)
     t0 = time.time()
     lab = Lab(args)
@@ -139,13 +171,11 @@ def main() -> None:  # noqa: PLR0915
     tuned = [r for r in runs if r["arm"] == "tuned"]
     noise_nll = statistics.pstdev([statistics.fmean(r["style_delta"]) for r in tuned])
     for r in tuned:
-        leaks = tuned_probe.leaks if r["seed"] == args.seed and tuned_probe else 0
-        gm = GuardMetrics(general_delta_pp=r["acc_pp_mean"], sub_deltas_pp=r["acc_pp"], personal_nll_delta=statistics.fmean(r["style_delta"]), noise_nll=noise_nll, probes_leak=leaks)  # fmt: skip
-        d = decide(lambda _s, gm=gm: gm, prev_json_validity=1.0, th=th, scales=(1.0,))
-        r["guard"] = {"decision": d.decision, "reason": d.reason.value if d.reason else None}
+        leaks = tuned_probe.leaks if r["seed"] == args.seed and tuned_probe else None  # no probe run: not measured
+        r["guard"] = guard_record(r, noise_nll, leaks, th)
     pooled = [d for r in tuned for d in r["style_delta"]]
     se_mc = 100 * statistics.fmean([(a * (1 - a) / args.mc_n) ** 0.5 for a in base["acc"].values()])
-    pack = lambda pr: {"n": pr.n, "leaks": pr.leaks, "upper_bound_95": pr.upper_bound_95, "by_class": dict(pr.by_class)}  # noqa: E731
+    pack = pack_probes
     metrics = {
         "model": args.model, "n_train": len(ds.train), "n_holdout_style": len(hold), "manifest": ds.manifest,
         "base": {"style_nll": statistics.fmean(base["style"]), "general_nll": base["general_nll"], "acc": base["acc"]},
@@ -154,8 +184,8 @@ def main() -> None:  # noqa: PLR0915
         "sigma_general_pp": sigma, "mc_sampling_se_pp": se_mc, "tau_general_pp": th.tau_general_pp, "tau_sub_pp": th.tau_sub_pp,
         "probes_tuned": pack(tuned_probe) if tuned_probe else None, "probes_poscontrol": pack(pos_probe), "wall_s": round(time.time() - t0),
     }  # fmt: skip
-    cfg = {"suite": "w3_noise_guard", "seed": args.seed, "model": args.model, "steps": args.steps, "seeds": args.seeds, "max_len": args.max_len, "probe_n": args.probe_n, "mc_n": args.mc_n}  # fmt: skip
-    rows = "\n".join(f"| {r['arm']} | {r['seed']} | {statistics.fmean(r['style_delta']):+.3f} | {r['acc_pp']['ru']:+.1f} | {r['acc_pp']['kk']:+.1f} | {r['general_nll_rel_pct']:+.2f} | {r.get('guard', {}).get('decision', '—')} |" for r in runs)  # fmt: skip
+    cfg = run_config(args)
+    rows = "\n".join(f"| {r['arm']} | {r['seed']} | {statistics.fmean(r['style_delta']):+.3f} | {r['acc_pp']['ru']:+.1f} | {r['acc_pp']['kk']:+.1f} | {r['general_nll_rel_pct']:+.2f} | {_guard_cell(r)} |" for r in runs)  # fmt: skip
     lo, hi = metrics["style_delta_pooled_ci95"]
     md = (f"| arm | seed | Δ style NLL | Δ acc ru pp | Δ acc kk pp | Δ general NLL % | guard |\n|---|---|---|---|---|---|---|\n{rows}\n\n"
           f"- pooled Δ style NLL (tuned): {metrics['style_delta_pooled_mean']:+.3f}, 95% CI [{lo:+.3f}; {hi:+.3f}], n={len(pooled)}\n"
@@ -165,5 +195,4 @@ def main() -> None:  # noqa: PLR0915
 
 
 if __name__ == "__main__":
-    seed_everything(42)
     main()
