@@ -15,7 +15,7 @@ import yaml
 from uki.core import runid
 from uki.core.runid import make_run_id
 
-REPORTS = Path("reports")
+REPORTS = (runid.repo_root() or Path.cwd()) / "reports"  # next to the code that produced them, not the cwd
 _CODE_DIRS = ("src/", "benchmarks/", "pyproject.toml", "schemas/")
 
 
@@ -36,17 +36,19 @@ def code_dirty(porcelain: str) -> bool:
     return any(path.startswith(_CODE_DIRS) for path in paths)
 
 
-def _capture() -> Provenance:
+def capture() -> Provenance:
+    root = runid.repo_root()
     try:
         status = subprocess.run(  # noqa: S603
-            ["git", "status", "--porcelain"], capture_output=True, text=True, check=True, timeout=10  # noqa: S607
-        ).stdout
+            ["git", "-C", str(root), "status", "--porcelain"] if root else ["git", "status", "--porcelain"],  # noqa: S607
+            capture_output=True, text=True, check=True, timeout=10,
+        ).stdout  # fmt: skip
     except (OSError, subprocess.SubprocessError):
         status = ""
     return Provenance(runid.git_sha(), code_dirty(status))
 
 
-START = _capture()  # taken at import = process start: long runs must not be labelled with a later HEAD
+START = capture()  # taken at import = process start: long runs must not be labelled with a later HEAD
 
 
 def env_lock() -> str:

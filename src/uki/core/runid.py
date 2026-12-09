@@ -7,6 +7,7 @@ import hashlib
 import json
 import subprocess  # noqa: S404 - only `git rev-parse`, fixed argv
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 
@@ -18,14 +19,24 @@ def config_hash(cfg: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical_json(cfg).encode("utf-8")).hexdigest()
 
 
+def repo_root() -> Path | None:
+    """The git checkout this code runs from (None for an installed copy). Provenance is anchored here, never to
+    the caller's working directory: from another repository `git rev-parse HEAD` names THAT repository's commit."""
+    root = Path(__file__).resolve().parents[3]
+    return root if (root / ".git").exists() else None
+
+
 def git_sha() -> str:
+    root = repo_root()
+    if root is None:
+        return "nogit00"
     try:
         out = subprocess.run(  # noqa: S603
-            ["git", "rev-parse", "HEAD"],  # noqa: S607
+            ["git", "-C", str(root), "rev-parse", "HEAD"],  # noqa: S607
             capture_output=True,
             text=True,
             check=True,
-            timeout=10,  # noqa: S607
+            timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return "nogit00"

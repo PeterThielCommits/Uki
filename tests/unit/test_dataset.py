@@ -152,7 +152,7 @@ def test_style_sessions_split_on_time_gap() -> None:
     w = build_world(p, 42, 1500)
     recs = list(import_bytes("result.json", json.dumps(w.telegram, ensure_ascii=False).encode(), ImportContext(p.owner_tg_id, "s")).records)  # fmt: skip
     groups = {e.conversation for e in style_examples(recs)}
-    assert len(groups) > 10 and all(g.startswith("tg:") and ":s" in g for g in groups)
+    assert len(groups) > 10 and all(g.startswith("tg:") and ":rec_" in g for g in groups)  # keyed by first message id
 
 
 def test_empty_train_is_an_error_not_silent_zero() -> None:
