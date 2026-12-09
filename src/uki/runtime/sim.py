@@ -86,22 +86,29 @@ def _headroom(m: ThermalModel, temp: float) -> float:
     return round(max(0.0, min(2.0, (temp - m.ambient_c) / max(severe - m.ambient_c, 1e-6))), 4)
 
 
-def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
-                  planned_tokens: int, tps: float, key_id: str, key: bytes, max_minutes: float = 360.0,
-                  rss_mb: float = 2000.0, campaign_id: str = "sim-campaign",
-                  started_at: str = "2026-01-01T22:00:00Z") -> dict[str, Any]:  # fmt: skip
+def simulate_soak(cfg: GovernorConfig, m: ThermalModel, **kw: Any) -> dict[str, Any]:
+    """[SIMULATION] one soak night as a signed soak_night.v1 log; see `simulate_soak_carry`."""
+    return simulate_soak_carry(cfg, m, **kw)[0]
+
+
+def simulate_soak_carry(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_name: str, night_index: int,
+                        planned_tokens: int, tps: float, key_id: str, key: bytes, max_minutes: float = 360.0,
+                        rss_mb: float = 2000.0, campaign_id: str = "sim-campaign",
+                        started_at: str = "2026-01-01T22:00:00Z",
+                        carried_budget_s: float | None = None) -> tuple[dict[str, Any], float | None]:  # fmt: skip
     """[SIMULATION] one soak night as a signed soak_night.v1 log (synthetic=True): runs until the planned workload is
-    trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none."""
+    trained or the window ends. Battery temperature = model temperature on Android [ASSUMPTION]; iOS exposes none.
+    Returns the log and the night's final calibrated budget (None if never calibrated) for the next night."""
     meta = {"protocol": "9.2-v1", "device_id": device_id, "os": os_name, "os_version": "sim", "night_index": night_index,
             "model_step": "sim", "campaign_id": campaign_id, "started_at": started_at,
             "ambient_c": m.ambient_c, "synthetic": True, "planned_tokens": planned_tokens}  # fmt: skip
     rec = SoakRecorder.start(meta, key_id=key_id, key=key)
     temp, now, tokens = m.start_c, 0.0, 0.0
-    gs = GovernorState.start(cfg, m.state(temp), 0.0)
+    gs = GovernorState.start(cfg, m.state(temp), 0.0, carried_budget_s)
     while tokens < planned_tokens and now + DT_S <= max_minutes * 60:
         reported = m.state(temp)
         head = _headroom(m, temp) if os_name == "android" else None
-        gs, d = observe(cfg, gs, reported, head, now)
+        gs, d = observe(cfg, gs, reported, head, now, round(temp, 3) if os_name == "android" else None)
         rec = rec.add({"t_s": now, "tokens_per_s": tps * d.duty, "thermal_state": reported,
                        "battery_temp_c": round(temp, 3) if os_name == "android" else None, "battery_pct": 80.0,
                        "thermal_headroom": head,
@@ -110,5 +117,6 @@ def simulate_soak(cfg: GovernorConfig, m: ThermalModel, *, device_id: str, os_na
         temp += (m.heat_c_per_min_full * d.duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
         now += DT_S
     done = tokens >= planned_tokens
-    return rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),
-                       "abort_reason": None if done else "E_WINDOW_EXHAUSTED"})  # fmt: skip
+    log = rec.finish({"completed": done, "duration_min": now / 60, "tokens_trained": int(tokens),
+                      "abort_reason": None if done else "E_WINDOW_EXHAUSTED"})  # fmt: skip
+    return log, (gs.budget_s if gs.calibrated else None)

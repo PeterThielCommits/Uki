@@ -1,5 +1,6 @@
 [
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.3,
@@ -14,6 +15,7 @@
   "t": 0
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.3,
@@ -28,6 +30,7 @@
   "t": 30
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -42,6 +45,7 @@
   "t": 60
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -56,6 +60,7 @@
   "t": 90
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -70,6 +75,7 @@
   "t": 120
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -84,6 +90,7 @@
   "t": 150
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -98,6 +105,7 @@
   "t": 180
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -112,6 +120,7 @@
   "t": 210
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -126,6 +135,7 @@
   "t": 240
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -140,6 +150,7 @@
   "t": 270
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -154,6 +165,7 @@
   "t": 300
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -168,6 +180,7 @@
   "t": 330
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -182,6 +195,7 @@
   "t": 360
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -196,6 +210,7 @@
   "t": 390
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 60.0,
    "duty": 0.0,
@@ -210,6 +225,7 @@
   "t": 420
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -224,6 +240,7 @@
   "t": 450
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -238,6 +255,7 @@
   "t": 480
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -252,6 +270,7 @@
   "t": 510
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -266,6 +285,7 @@
   "t": 540
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -280,6 +300,7 @@
   "t": 570
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -294,6 +315,7 @@
   "t": 600
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -308,6 +330,7 @@
   "t": 630
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -322,6 +345,7 @@
   "t": 660
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -336,6 +360,7 @@
   "t": 690
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -350,6 +375,7 @@
   "t": 720
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -364,6 +390,7 @@
   "t": 750
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -378,6 +405,7 @@
   "t": 780
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -392,6 +420,7 @@
   "t": 810
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -406,6 +435,7 @@
   "t": 840
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -420,6 +450,7 @@
   "t": 870
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -434,6 +465,7 @@
   "t": 900
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -448,6 +480,7 @@
   "t": 930
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -462,6 +495,7 @@
   "t": 960
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -476,6 +510,7 @@
   "t": 990
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -490,6 +525,7 @@
   "t": 1020
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -504,6 +540,7 @@
   "t": 1050
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -518,6 +555,7 @@
   "t": 1080
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -532,6 +570,7 @@
   "t": 1110
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -546,6 +585,7 @@
   "t": 1140
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 1.0,
@@ -560,6 +600,7 @@
   "t": 1170
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 0.3,
@@ -574,6 +615,7 @@
   "t": 1200
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 0.3,
@@ -588,6 +630,7 @@
   "t": 1230
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 0.3,
@@ -602,6 +645,7 @@
   "t": 1260
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 0.3,
@@ -616,6 +660,7 @@
   "t": 1290
  },
  {
+  "battery_temp_c": null,
   "expect": {
    "budget_s": 120.0,
    "duty": 0.0,
