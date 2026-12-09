@@ -19,7 +19,6 @@ from typing import Any, NoReturn
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import read_capped
 from uki.runtime.soaklog import KEY_ID, DeviceKey, SecretKey, verify_manifest
-from uki.runtime.thermal import ANDROID, IOS
 
 _HEX_KEY = re.compile(r"^[0-9a-f]{64,256}\Z")
 MAX_FILE_BYTES = 64 * 1024
@@ -106,20 +105,33 @@ def set_failures(nights: Sequence[Mapping[str, Any]], manifests: Sequence[Mappin
     return fails
 
 
-_DUTY = {"ios": IOS.duty, "android": ANDROID.duty}
-_EPS = 1e-6
+TOL = 0.01  # a measured duty may jitter around the commanded one (review H2: +0.5 % jitter); violations are gross
+PERSIST = 2  # consecutive offending samples: a single sample at a state transition is not evidence
 
 
-def governor_failures(samples: Sequence[Mapping[str, Any]], os_name: str) -> list[str]:
-    """Physical/governor invariants a fabricated or patched night tends to break (R23 residual): the duty never
-    exceeds what the OS state allows (the governor's own rule), and no tokens are produced while the logged duty is
-    0 or the OS reports a state in which the governor never computes (critical and hotter)."""
-    table = _DUTY[os_name]
-    for smp in samples:
-        allowed = table.get(smp["thermal_state"], 0.0)
-        duty, tps = smp.get("duty"), float(smp["tokens_per_s"])
-        if duty is not None and float(duty) > allowed + _EPS:
-            return ["governor_violation"]
-        if tps > _EPS and (allowed == 0.0 or (duty is not None and float(duty) <= _EPS)):
+def _offends(prev: Mapping[str, Any] | None, cur: Mapping[str, Any], table: Mapping[str, float]) -> bool:
+    """Alignment contract (ADR-0015): state, duty and rate of sample i describe [t_i, t_i+1). At a transition the
+    recorder may still report the previous interval's duty/rate, so the previous sample's allowance also counts."""
+    states = [cur["thermal_state"]] + ([prev["thermal_state"]] if prev else [])
+    if any(st not in table for st in states):
+        return False  # wrong-OS words are thermal_state_os_mismatch already
+    allowed = max(table[st] for st in states)
+    duties = [x.get("duty") for x in ([cur, prev] if prev else [cur])]
+    duty, tps = cur.get("duty"), float(cur["tokens_per_s"])
+    if duty is not None and float(duty) > allowed + TOL:
+        return True
+    logged = [float(x) for x in duties if x is not None]
+    paused = bool(logged) and max(logged) <= TOL
+    return tps > TOL and (allowed == 0.0 or paused)
+
+
+def governor_failures(samples: Sequence[Mapping[str, Any]], table: Mapping[str, float]) -> list[str]:
+    """Physical/governor invariants a fabricated or patched night tends to break (R23 residual): duty above what the
+    OS state allows (pinned table, criteria `allowed_duty`), tokens at duty 0 or in a state where the governor never
+    computes. Must persist for PERSIST samples (review H2: no verdict from one transition sample)."""
+    run = 0
+    for k, cur in enumerate(samples):
+        run = run + 1 if _offends(samples[k - 1] if k else None, cur, table) else 0
+        if run >= PERSIST:
             return ["governor_violation"]
     return []

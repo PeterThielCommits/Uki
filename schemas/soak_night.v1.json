@@ -150,9 +150,11 @@
               "null"
             ],
             "minimum": 0,
-            "maximum": 1
+            "maximum": 1,
+            "description": "Commanded governor duty for [t_s(i), t_s(i+1)); 0 = paused."
           }
-        }
+        },
+        "description": "Alignment contract (ADR-0015): thermal_state, duty and tokens_per_s of sample i describe the interval [t_s(i), t_s(i+1)); duty is the duty the governor COMMANDED for it (measured duty may differ by jitter)."
       },
       "minItems": 2
     },
