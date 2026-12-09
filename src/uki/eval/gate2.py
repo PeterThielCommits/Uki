@@ -29,7 +29,7 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.frozen import FrozenMap
 from uki.core.fsutil import read_capped
 from uki.core.schema import is_valid
-from uki.eval.gate2_integrity import load_keys, load_manifest, set_failures
+from uki.eval.gate2_integrity import governor_failures, load_keys, load_manifest, set_failures
 from uki.runtime.hotrun import longest_hot_run_s
 from uki.runtime.soaklog import OS_STATES, DeviceKey, verify
 
@@ -51,6 +51,7 @@ _FIXED_REASONS = frozenset({
     "thermal_state_os_mismatch", "os_mismatch", "duplicate_night", "battery_temp_missing", "throughput_unmeasurable",
     "timestamps_not_increasing", "workload_incomplete", "workload_mismatch", "workload_too_small",
     "unsigned_or_tampered", "synthetic", "wrong_campaign", "night_gap", "mixed_campaigns", "manifest_mismatch",
+    "governor_violation",
 })  # fmt: skip
 __all__ = [
     "Criteria",
@@ -261,6 +262,7 @@ def analyze_night(night: Mapping[str, Any], c: Criteria, keys: Mapping[str, Devi
     if any(s["thermal_state"] not in STATES[os_name] for s in samples):
         fails.append("thermal_state_os_mismatch")
     fails += _workload_failures(meta, out, iv, c)
+    fails += governor_failures(samples, os_name)
     by_state: dict[str, float] = {}
     for a, b, state, _ in iv:
         by_state[state] = by_state.get(state, 0.0) + (b - a) / 60
