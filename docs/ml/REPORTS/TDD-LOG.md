@@ -38,3 +38,4 @@
 | AdapterStore / checkpoint / companion | `pytest tests/unit/test_adapters_tmp_cleanup.py tests/unit/test_checkpoint_hardening.py tests/unit/test_companion.py` → FAILED (`.tmp-*` не удалялись; указатель шёл по symlink; повторное сохранение шага терялось; Ctrl-C проглатывался) | зелёные | 1a3d71c, 323dc5a, 0470da4 |
 | NIGHT_ABORT_REASONS и normalize | `pytest tests/unit/test_error_codes_schema.py tests/unit/test_normalize_classes.py` → ошибка сбора до кода | зелёные; классы символов совпадают на всех 0x110000 кодовых точках | 64bd11a, 2630ed0 |
 | PII: контекст OTP, PIN/CVV, паспорт, секретные фразы | `pytest tests/unit/test_pii_otp_context.py tests/unit/test_pii_passport_phrases.py` → 13 + 11 FAILED (утечки) | зелёные | см. `git log` |
+| PII: обфусцированный e-mail | `pytest tests/unit/test_pii_email_obfuscated.py` → 5 FAILED (адрес оставался в тексте) | зелёные | см. `git log` |
