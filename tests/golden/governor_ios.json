@@ -1,6 +1,7 @@
 [
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
@@ -14,6 +15,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.75,
    "held_state": "fair",
    "paused": false,
@@ -27,6 +29,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
@@ -40,6 +43,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
@@ -53,6 +57,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
@@ -66,6 +71,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
@@ -79,6 +85,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
@@ -92,6 +99,7 @@
  },
  {
   "expect": {
+   "budget_s": 60.0,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
@@ -105,6 +113,7 @@
  },
  {
   "expect": {
+   "budget_s": 105.0,
    "duty": 0.0,
    "held_state": "critical",
    "paused": true,
@@ -118,6 +127,7 @@
  },
  {
   "expect": {
+   "budget_s": 105.0,
    "duty": 1.0,
    "held_state": "nominal",
    "paused": false,
@@ -131,6 +141,7 @@
  },
  {
   "expect": {
+   "budget_s": 105.0,
    "duty": 0.3,
    "held_state": "serious",
    "paused": false,
@@ -144,6 +155,7 @@
  },
  {
   "expect": {
+   "budget_s": 105.0,
    "duty": 0.0,
    "held_state": "weird_state",
    "paused": true,

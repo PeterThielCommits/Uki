@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from uki.runtime.hotrun import longest_hot_run_s
 from uki.runtime.thermal import GovernorConfig, GovernorState, observe
 
 DT_S = 30.0  # log cadence of the measurement protocol (9.2)
@@ -40,6 +41,7 @@ class SimResult:
     minutes_by_state: dict[str, float] = field(default_factory=dict)
     throttle_events: int = 0
     mean_duty: float = 0.0
+    max_hot_run_min: float = 0.0  # Gate 2 rule (ADR-0014) over the reported states
 
 
 def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: float,
@@ -47,6 +49,7 @@ def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: fl
     temp, now, tokens, duty_sum = m.start_c, 0.0, 0.0, 0.0
     gs = GovernorState.start(cfg, m.state(temp), 0.0)
     by_state: dict[str, float] = {}
+    hot_iv: list[tuple[float, float, bool]] = []
     peak, steps = temp, int(minutes * 60 / DT_S)
     for _ in range(steps):
         reported = m.state(temp)
@@ -56,8 +59,10 @@ def simulate_night(cfg: GovernorConfig, m: ThermalModel, minutes: float, tps: fl
         duty_sum += duty
         temp += (m.heat_c_per_min_full * duty - (temp - m.ambient_c) / m.tau_min) * DT_S / 60
         by_state[reported] = by_state.get(reported, 0.0) + DT_S / 60
+        hot_iv.append((now, now + DT_S, cfg.is_hot(reported)))
         peak, now = max(peak, temp), now + DT_S
-    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1))
+    hot_min = longest_hot_run_s(hot_iv, cfg.hot_cool_break_s) / 60
+    return SimResult(tokens, peak, by_state, gs.serious_events, duty_sum / max(steps, 1), hot_min)
 
 
 def required_tps(tokens: int, train_min: float, duty: float) -> float:

@@ -114,12 +114,14 @@ def test_cooling_does_not_upshift_before_hold_time() -> None:
 
 
 def test_long_hot_hold_then_single_cool_reading_does_not_upshift() -> None:
-    """Review M6: hysteresis is timed from the start of cooling, not from the last state change."""
-    gs = GovernorState.start(IOS, "nominal", 0.0)
-    gs, _ = observe(IOS, gs, "serious", None, 0.0)
+    """Review M6: hysteresis is timed from the start of cooling, not from the last state change (budget off: the
+    gate-aware budget of ADR-0014 would pause this long hot hold, see test_governor_budget.py)."""
+    cfg = replace(IOS, max_hot_run_s=None)
+    gs = GovernorState.start(cfg, "nominal", 0.0)
+    gs, _ = observe(cfg, gs, "serious", None, 0.0)
     for t in range(30, 1800, 30):
-        gs, _ = observe(IOS, gs, "serious", None, float(t))
-    gs, d = observe(IOS, gs, "nominal", None, 1800.0)
+        gs, _ = observe(cfg, gs, "serious", None, float(t))
+    gs, d = observe(cfg, gs, "nominal", None, 1800.0)
     assert d.duty == 0.30
 
 
