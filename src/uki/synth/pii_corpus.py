@@ -97,7 +97,11 @@ def _adversarial_value(ptype: str, rng: random.Random) -> str:
 
 
 def _negatives(rng: random.Random, lang: str) -> str:
-    tpl = rng.choice(NEG[lang])
+    return _negatives_from(NEG[lang], rng)
+
+
+def _negatives_from(templates: tuple[str, ...], rng: random.Random) -> str:
+    tpl = rng.choice(templates)
     return tpl.format(y=rng.randint(1990, 2030), n=rng.randint(2, 99), p=rng.randint(100, 99_999),
                       d=f"{rng.randint(1, 28):02d}.{rng.randint(1, 12):02d}.{rng.randint(2020, 2030)}",
                       t=f"{rng.randint(8, 20)}:{rng.choice(('00', '15', '30', '45'))}", r=rng.randint(1, 999),

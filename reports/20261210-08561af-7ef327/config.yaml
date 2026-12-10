@@ -1,0 +1,4 @@
+n: 300
+seed: 42
+split: test
+suite: m2/langid

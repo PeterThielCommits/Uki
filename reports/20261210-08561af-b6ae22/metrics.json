@@ -1,0 +1,44 @@
+{
+  "base_score": {
+    "Qwen/Qwen3-0.6B": 0.6088435374149661,
+    "Qwen/Qwen3-1.7B": 0.45467633425609993,
+    "google/gemma-4-E2B-it": 0.392857142857143,
+    "microsoft/Phi-4-mini-instruct": 0.8459610184767914
+  },
+  "kz_acc_norm": {
+    "Qwen/Qwen3-0.6B": 0.26,
+    "Qwen/Qwen3-1.7B": 0.24,
+    "google/gemma-4-E2B-it": 0.27,
+    "microsoft/Phi-4-mini-instruct": 0.3
+  },
+  "models": [
+    "Qwen/Qwen3-0.6B",
+    "Qwen/Qwen3-1.7B",
+    "google/gemma-4-E2B-it",
+    "microsoft/Phi-4-mini-instruct"
+  ],
+  "p_top_under_weight_noise": {
+    "Qwen/Qwen3-0.6B": 0.03885,
+    "Qwen/Qwen3-1.7B": 0.0,
+    "google/gemma-4-E2B-it": 0.0,
+    "microsoft/Phi-4-mini-instruct": 0.96115
+  },
+  "q4_weight_gb_est": {
+    "Qwen/Qwen3-0.6B": 0.335,
+    "Qwen/Qwen3-1.7B": 0.968,
+    "google/gemma-4-E2B-it": 2.871,
+    "microsoft/Phi-4-mini-instruct": 2.158
+  },
+  "ru_acc_norm": {
+    "Qwen/Qwen3-0.6B": 0.41,
+    "Qwen/Qwen3-1.7B": 0.44,
+    "google/gemma-4-E2B-it": 0.31,
+    "microsoft/Phi-4-mini-instruct": 0.66
+  },
+  "run_ids": {
+    "Qwen/Qwen3-0.6B": "20261208-0125ecd-93efbb",
+    "Qwen/Qwen3-1.7B": "20261208-9e85cc4-fea1f7",
+    "google/gemma-4-E2B-it": "20261208-e23869d-3eaf60",
+    "microsoft/Phi-4-mini-instruct": "20261208-7fe6de5-64c73f"
+  }
+}

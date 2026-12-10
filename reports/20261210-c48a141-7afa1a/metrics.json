@@ -1,0 +1,77 @@
+{
+  "Qwen/Qwen3-0.6B": {
+    "disk_q4_gb": 0.335,
+    "infer_ram_gb_4k_ctx": 1.16,
+    "lora_params_m": 5.05,
+    "params_b": 0.596,
+    "parts_gb": {
+      "activations": 0.057,
+      "logits": 0.311,
+      "lora_state": 0.081,
+      "overhead": 0.35,
+      "weights": 0.335
+    },
+    "rank": 8,
+    "train_ram_gb_seq512": 1.13
+  },
+  "Qwen/Qwen3-1.7B": {
+    "disk_q4_gb": 0.968,
+    "infer_ram_gb_4k_ctx": 1.79,
+    "lora_params_m": 17.43,
+    "params_b": 1.721,
+    "parts_gb": {
+      "activations": 0.113,
+      "logits": 0.311,
+      "lora_state": 0.279,
+      "overhead": 0.35,
+      "weights": 0.968
+    },
+    "rank": 16,
+    "train_ram_gb_seq512": 2.02
+  },
+  "Qwen/Qwen3-4B": {
+    "disk_q4_gb": 2.261,
+    "infer_ram_gb_4k_ctx": 3.22,
+    "lora_params_m": 33.03,
+    "params_b": 4.02,
+    "parts_gb": {
+      "activations": 0.175,
+      "logits": 0.311,
+      "lora_state": 0.528,
+      "overhead": 0.35,
+      "weights": 2.261
+    },
+    "rank": 16,
+    "train_ram_gb_seq512": 3.63
+  },
+  "google/gemma-4-E2B-it": {
+    "disk_q4_gb": 2.871,
+    "infer_ram_gb_4k_ctx": 3.37,
+    "lora_params_m": 18.92,
+    "params_b": 5.104,
+    "parts_gb": {
+      "activations": 0.105,
+      "logits": 0.537,
+      "lora_state": 0.303,
+      "overhead": 0.35,
+      "weights": 2.871
+    },
+    "rank": 16,
+    "train_ram_gb_seq512": 4.17
+  },
+  "microsoft/Phi-4-mini-instruct": {
+    "disk_q4_gb": 2.16,
+    "infer_ram_gb_4k_ctx": 3.05,
+    "lora_params_m": 27.79,
+    "params_b": 3.84,
+    "parts_gb": {
+      "activations": 0.176,
+      "logits": 0.41,
+      "lora_state": 0.445,
+      "overhead": 0.35,
+      "weights": 2.16
+    },
+    "rank": 16,
+    "train_ram_gb_seq512": 3.54
+  }
+}

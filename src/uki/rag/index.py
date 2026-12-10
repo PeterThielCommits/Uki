@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uki.core.types import Record
-from uki.lang.translit import latn_to_cyrl
+from uki.lang.translit import informal_latn_to_cyrl, latn_to_cyrl
 from uki.pii.detect import SECRET_TYPES, detect_spans
 from uki.rag.chunk import Chunk, chunk_record
 
@@ -116,7 +116,9 @@ def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # 
     for raw in raws[:_MAX_TERMS]:
         variants = {raw}
         if cfg.translit and (raw.isascii() or any(c in "äğñöūüşı" for c in raw)):
-            variants.add(latn_to_cyrl(raw)[0])
+            variants.add(latn_to_cyrl(raw)[0])  # Kazakh Latin-2021
+            if raw.isascii():
+                variants.add(informal_latn_to_cyrl(raw))  # keyboard translit: sh/ch/zh/kh/ya, Kazakh without diacritics
         folded = {kk_fold(v) if cfg.fold else v for v in variants}
         terms.extend(f'"{_stem(v)}"*' if cfg.stem else f'"{v}"' for v in sorted(folded) if v and "_" not in v)
     return " OR ".join(dict.fromkeys(terms)) or None

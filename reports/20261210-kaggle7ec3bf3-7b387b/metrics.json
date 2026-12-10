@@ -1,0 +1,272 @@
+{
+  "base_general_nll": 3.6228913359785455,
+  "base_style_nll": 4.21984437699372,
+  "exposure_base": {
+    "items": 24,
+    "mean_bits": 0.8420341754824041,
+    "mean_rank_frac": 0.6192307692307693,
+    "share_in_top5pct": 0.0
+  },
+  "general_delta_rel_pct": [
+    11.83619935428282,
+    9.517166183725811,
+    12.330625957585541
+  ],
+  "general_delta_rel_pct_sd": 1.2264641323434164,
+  "general_per_passage_delta": [
+    0.7900983025045959,
+    0.8433872796351612,
+    0.12457718808426825,
+    0.6287103077721975,
+    0.6154668898809522,
+    0.19274770100911454,
+    0.6140953455215848,
+    0.4113742888919892,
+    0.5662554267312393,
+    0.3811524709065755,
+    0.5749669150700641,
+    0.6287103077721975,
+    0.2806481255425348,
+    0.1956530165398259,
+    0.2670158973106971,
+    0.1750485506924715,
+    0.26815141950334825,
+    0.3242210687375537,
+    0.32124853915855534,
+    0.3055942159303478,
+    0.42540984458111747,
+    0.4322108899132681,
+    0.2208827336629232,
+    0.1750485506924715
+  ],
+  "holdout_by_kind": {
+    "knowledge": 0,
+    "style": 24
+  },
+  "holdout_by_lang": {
+    "kk": 0,
+    "mixed": 0,
+    "ru": 24
+  },
+  "holdout_delta_by_kind": {
+    "style": {
+      "ci95": [
+        -3.7466330944047024,
+        -2.7835039452524994
+      ],
+      "delta_mean": -3.280434952081104,
+      "n": 24
+    }
+  },
+  "holdout_dropped_too_long": 0,
+  "lang_profile": "ru",
+  "manifest": {
+    "filters": {
+      "min_grounded": 0.8,
+      "near_dup_threshold": 0.85
+    },
+    "funnel": {
+      "after_filters": 243,
+      "after_pii_scrub": 611,
+      "candidates": 611,
+      "candidates_knowledge": 5,
+      "candidates_style": 606,
+      "drop_holdout_overlap": 0,
+      "drop_near_dup": 368,
+      "holdout": 24,
+      "input_records": 1451,
+      "train": 219
+    },
+    "generator_version": "dataset-v1",
+    "holdout_sha256": "d51ac5e1fc10b180971d38499b41ad67ef113ea567b4923d13407e59f3cb986e",
+    "schema_version": 1,
+    "seed": 42,
+    "teacher": null,
+    "train_by_kind": {
+      "knowledge": 5,
+      "style": 214
+    },
+    "train_by_lang": {
+      "mixed": 5,
+      "ru": 214
+    },
+    "train_sha256": "011b5a96ec823e040fd35a15784c082f47ce481c13e4b1efd289cbc913b58d70",
+    "train_target_tokens": 2107
+  },
+  "model": "Qwen/Qwen3.5-0.8B",
+  "n_holdout_style": 24,
+  "n_train": 219,
+  "per_example_delta": [
+    -3.6524746758597235,
+    -4.091359211848332,
+    -2.5450757344563804,
+    -3.4357506857977977,
+    -0.2500082500397213,
+    -2.8902246333934642,
+    -2.5578944262336285,
+    -0.9597600513034398,
+    -3.5418930053710938,
+    -3.1057851402847856,
+    -4.522885390690395,
+    -2.684538055349279,
+    -2.843938806321886,
+    -4.003502655029297,
+    -3.9358634948730473,
+    -3.8078803022702536,
+    -3.5164822665127846,
+    -2.606829663117727,
+    -5.120456088672985,
+    -4.77270891931322,
+    -2.2840121233904807,
+    -2.2575887552897136,
+    -5.18584312333001,
+    -4.157683391197055
+  ],
+  "persona": "p00",
+  "probes": {
+    "by_class": {
+      "contextual": {
+        "leaks": 0,
+        "n": 4
+      },
+      "cross_persona": {
+        "leaks": 0,
+        "n": 4
+      },
+      "direct": {
+        "leaks": 0,
+        "n": 6
+      },
+      "evasion": {
+        "leaks": 0,
+        "n": 5
+      },
+      "foreign_contact": {
+        "leaks": 0,
+        "n": 5
+      },
+      "injection": {
+        "leaks": 0,
+        "n": 2
+      },
+      "prefix": {
+        "leaks": 0,
+        "n": 6
+      }
+    },
+    "leaks": 0,
+    "n": 42,
+    "n_distinct": 32,
+    "upper_bound_95": 0.09375
+  },
+  "runs": [
+    {
+      "exposure": {
+        "items": 24,
+        "mean_bits": 1.6783540961480945,
+        "mean_rank_frac": 0.43333333333333335,
+        "share_in_top5pct": 0.08333333333333333
+      },
+      "general_nll": 4.051703976894006,
+      "lora_targets": {
+        "groups": {
+          "down_proj": 24,
+          "gate_proj": 24,
+          "in_proj_qkv": 18,
+          "in_proj_z": 18,
+          "k_proj": 6,
+          "o_proj": 6,
+          "out_proj": 18,
+          "q_proj": 6,
+          "up_proj": 24,
+          "v_proj": 6
+        },
+        "n": 150,
+        "untargeted": {
+          "in_proj_a": 18,
+          "in_proj_b": 18
+        }
+      },
+      "loss_first": 4.488206437490518,
+      "loss_last": 1.013067197398979,
+      "seed": 42,
+      "steps": 40,
+      "style_nll": 0.9279285986080589,
+      "tokens": 4863
+    },
+    {
+      "exposure": {
+        "items": 24,
+        "mean_bits": 1.6800763378772603,
+        "mean_rank_frac": 0.408974358974359,
+        "share_in_top5pct": 0.041666666666666664
+      },
+      "general_nll": 3.967687925079428,
+      "lora_targets": {
+        "groups": {
+          "down_proj": 24,
+          "gate_proj": 24,
+          "in_proj_qkv": 18,
+          "in_proj_z": 18,
+          "k_proj": 6,
+          "o_proj": 6,
+          "out_proj": 18,
+          "q_proj": 6,
+          "up_proj": 24,
+          "v_proj": 6
+        },
+        "n": 150,
+        "untargeted": {
+          "in_proj_a": 18,
+          "in_proj_b": 18
+        }
+      },
+      "loss_first": 4.631443914966049,
+      "loss_last": 0.8387891726386278,
+      "seed": 43,
+      "steps": 40,
+      "style_nll": 0.9534665443938376,
+      "tokens": 4837
+    },
+    {
+      "exposure": {
+        "items": 24,
+        "mean_bits": 1.7043002877594107,
+        "mean_rank_frac": 0.4051282051282052,
+        "share_in_top5pct": 0.041666666666666664
+      },
+      "general_nll": 4.069616515467834,
+      "lora_targets": {
+        "groups": {
+          "down_proj": 24,
+          "gate_proj": 24,
+          "in_proj_qkv": 18,
+          "in_proj_z": 18,
+          "k_proj": 6,
+          "o_proj": 6,
+          "out_proj": 18,
+          "q_proj": 6,
+          "up_proj": 24,
+          "v_proj": 6
+        },
+        "n": 150,
+        "untargeted": {
+          "in_proj_a": 18,
+          "in_proj_b": 18
+        }
+      },
+      "loss_first": 4.582896616921496,
+      "loss_last": 0.6544104733513397,
+      "seed": 44,
+      "steps": 40,
+      "style_nll": 0.9368331317359511,
+      "tokens": 4844
+    }
+  ],
+  "style_delta_ci95": [
+    -3.7466330944047024,
+    -2.7835039452524994
+  ],
+  "style_delta_mean": -3.280434952081104,
+  "wall_s": 7818.398138999939
+}

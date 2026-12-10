@@ -18,9 +18,9 @@ from safetensors.torch import save_file
 
 from uki.core.seeds import seed_everything
 from uki.dataset.types import Example
+from uki.lab.data import CACHE
+from uki.lab.families import LoraTargets, lora_targets
 from uki.train.masking import IGNORE, ChatTemplate, Encode, batch_pad, encode_example
-
-DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,7 @@ class LoraRecipe:
     warmup_frac: float = 0.03
     clip: float = 1.0
     seed: int = 42
-    targets: tuple[str, ...] = DEFAULT_TARGETS
+    targets: tuple[str, ...] = ()  # empty: every decoder attention/MLP projection of this model (uki.lab.families)
     max_steps: int | None = None  # optimizer steps cap (token-budget experiments)
 
     def __post_init__(self) -> None:
@@ -57,6 +57,7 @@ class TrainResult:
     losses: tuple[float, ...]
     steps: int
     tokens_trained: int
+    targets: LoraTargets | None = None  # resolved automatically when the recipe names none
 
 
 def _rows(
@@ -95,15 +96,31 @@ def _batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id:
     return loss, n
 
 
+def load_base(model_id: str, revision: str, dtype: Any) -> Any:
+    """Any candidate as a causal LM. Multimodal checkpoints (Gemma 4, Ministral 3, Qwen3.5) that AutoModelForCausalLM
+    rejects load with their vision/audio towers, which LoRA never targets (uki.lab.families.lora_targets)."""
+    from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
+
+    try:
+        return AutoModelForCausalLM.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
+    except (ValueError, KeyError):
+        return AutoModelForImageTextToText.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
+
+
+def linear_module_names(model: Any) -> list[str]:
+    return [name for name, mod in model.named_modules() if isinstance(mod, torch.nn.Linear)]
+
+
 def train_lora(
     model: Any, examples: Sequence[Example], encode: Encode, tpl: ChatTemplate, recipe: LoraRecipe, pad_id: int
 ) -> TrainResult:
     seed_everything(recipe.seed)
+    auto = None if recipe.targets else lora_targets(linear_module_names(model))
     cfg = LoraConfig(
         r=recipe.rank,
         lora_alpha=recipe.alpha,
         lora_dropout=recipe.dropout,
-        target_modules=list(recipe.targets),
+        target_modules=list(recipe.targets or auto.modules),  # type: ignore[union-attr]
         task_type="CAUSAL_LM",
     )
     peft_model = get_peft_model(model, cfg)
@@ -148,7 +165,7 @@ def train_lora(
             tokens += n_tokens
             step += 1
     peft_model.eval()
-    return TrainResult(peft_model, tuple(losses), step, tokens)
+    return TrainResult(peft_model, tuple(losses), step, tokens, auto)
 
 
 @torch.inference_mode()

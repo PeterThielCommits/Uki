@@ -1,0 +1,7 @@
+device: cpu-4vcpu
+k: 5
+max_tokens: 60
+overlap: 0.15
+primary: belebele rus_Cyrl+kaz_Cyrl
+seed: 42
+suite: rag/m7-v0

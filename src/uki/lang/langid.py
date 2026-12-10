@@ -10,10 +10,12 @@ import re
 from dataclasses import dataclass
 
 from uki.core.types import Primary, Script
+from uki.lang.latin_cues import latin_scores
 from uki.lang.translit import KK_SPECIAL
 
 _KK_LATN_DIACRITICS = frozenset("äğñöūüşıÄĞÑÖŪÜŞ")
-_SENT = re.compile(r"(?<=[.!?…])\s+|\n+")
+# Sentence end, then optional closing quotes/brackets ('.""" Next', '.» Next'), then whitespace.
+_SENT_END = re.compile(r"([.!?…]+[\"'»”’)\]]*)\s+")
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 _KK_CYR_WORDS = frozenset(
@@ -69,101 +71,13 @@ _RU_CYR_WORDS = frozenset(
         "же",
     ]
 )
-_KK_TRANSLIT = frozenset(
-    [
-        "qalaisyn",
-        "qalai",
-        "kalaisyn",
-        "kalay",
-        "jaqsy",
-        "jaksy",
-        "rahmet",
-        "raqmet",
-        "salem",
-        "salemetsiz",
-        "men",
-        "sen",
-        "biz",
-        "siz",
-        "bar",
-        "joq",
-        "jok",
-        "iya",
-        "ia",
-        "bugin",
-        "erteng",
-        "keshe",
-        "qayda",
-        "kayda",
-        "nege",
-        "bolady",
-        "kerek",
-        "jane",
-        "emes",
-        "qazir",
-        "kazir",
-    ]
-)
-_RU_TRANSLIT = frozenset(
-    [
-        "privet",
-        "kak",
-        "dela",
-        "vse",
-        "vsyo",
-        "horosho",
-        "khorosho",
-        "spasibo",
-        "poka",
-        "chto",
-        "eto",
-        "ya",
-        "ty",
-        "my",
-        "net",
-        "da",
-        "segodnya",
-        "zavtra",
-        "nu",
-        "ochen",
-        "tozhe",
-        "tebya",
-        "menya",
-        "gde",
-        "kogda",
-        "pochemu",
-        "ladno",
-    ]
-)
-_EN_WORDS = frozenset(
-    [
-        "the",
-        "and",
-        "you",
-        "are",
-        "how",
-        "is",
-        "to",
-        "of",
-        "doing",
-        "today",
-        "hello",
-        "what",
-        "this",
-        "that",
-        "with",
-        "for",
-        "have",
-    ]
-)
-
-
 @dataclass(frozen=True)
 class LangResult:
     primary: Primary
     script: Script
     mixed_ratio: float | None = None
     letters: int = 0
+    confident: bool = False  # strong evidence (several language-specific letters / words), not a lean
 
 
 _KK_ONLY = KK_SPECIAL - frozenset("іІ")  # і is also Ukrainian / Belarusian: not Kazakh evidence on its own
@@ -177,26 +91,27 @@ def _letters(text: str) -> tuple[int, int, int]:
     return cyr, lat, kk
 
 
-def _detect_cyrillic(words: list[str], kk_letters: int, cyr: int) -> Primary:
-    if kk_letters >= _KK_LETTERS_SURE and kk_letters / max(cyr, 1) >= 0.01:
-        return "kk"
-    kk_hits = sum(w in _KK_CYR_WORDS for w in words) + kk_letters  # a single Kazakh letter still leans kk
+def _detect_cyrillic(words: list[str], kk_letters: int, cyr: int) -> tuple[Primary, bool]:
+    kk_words = sum(w in _KK_CYR_WORDS for w in words)
     ru_hits = sum(w in _RU_CYR_WORDS for w in words)
-    return "kk" if kk_hits > ru_hits else "ru"
+    if kk_letters >= _KK_LETTERS_SURE and kk_letters / max(cyr, 1) >= 0.01:
+        return "kk", True
+    kk_hits = kk_words + kk_letters  # a single Kazakh letter still leans kk
+    if kk_hits > ru_hits:
+        return "kk", kk_words >= _KK_LETTERS_SURE
+    return "ru", ru_hits >= _KK_LETTERS_SURE and kk_letters == 0
 
 
-def _detect_latin(text: str, words: list[str]) -> tuple[Primary, Script]:
+def _detect_latin(text: str, words: list[str]) -> tuple[Primary, Script, bool]:
     if any(c in _KK_LATN_DIACRITICS for c in text):
-        return "kk", "latn"
-    scores = {
-        "kk": sum(w in _KK_TRANSLIT for w in words) + 0.5 * sum("q" in w for w in words),
-        "ru": float(sum(w in _RU_TRANSLIT for w in words)),
-        "other": float(sum(w in _EN_WORDS for w in words)),
-    }
+        return "kk", "latn", True
+    scores = latin_scores(words)
     best = max(("other", "ru", "kk"), key=lambda k: scores[k])  # a tie is not evidence for kk
     if scores[best] == 0 or best == "other":
-        return "other", "latn"
-    return ("kk" if best == "kk" else "ru"), "translit"
+        return "other", "latn", False
+    runner_up = max(v for k, v in scores.items() if k != best)
+    confident = scores[best] >= 2 and scores[best] >= 2 * runner_up
+    return ("kk" if best == "kk" else "ru"), "translit", confident
 
 
 def detect_one(text: str) -> LangResult:
@@ -205,14 +120,31 @@ def detect_one(text: str) -> LangResult:
     if cyr + lat == 0:
         return LangResult("other", "latn", None, 0)
     if cyr >= lat:
-        return LangResult(_detect_cyrillic(words, kk, cyr), "cyrl", None, cyr + lat)
-    primary, script = _detect_latin(text, words)
-    return LangResult(primary, script, None, cyr + lat)
+        primary, confident = _detect_cyrillic(words, kk, cyr)
+        return LangResult(primary, "cyrl", None, cyr + lat, confident)
+    primary, script, confident = _detect_latin(text, words)
+    return LangResult(primary, script, None, cyr + lat, confident)
+
+
+def split_sentences(text: str) -> list[str]:
+    marked = _SENT_END.sub(lambda m: m.group(1) + "\n", text)
+    return [p for p in marked.split("\n") if p.strip()]
 
 
 def detect_segments(text: str) -> list[LangResult]:
-    parts = [p for p in _SENT.split(text) if p.strip()]
-    return [detect_one(p) for p in parts]
+    return [detect_one(p) for p in split_sentences(text)]
+
+
+_MIN_SENTENCE_LETTERS = 20  # a code-switched sentence, not a name or a one-word interjection
+
+
+def _switches_language(segs: list[LangResult], top: str) -> bool:
+    """Code-switching: a whole sentence in the other of ru / kk, with strong evidence, makes the text mixed even
+    when that sentence is short next to the rest (a Kazakh name in a Russian sentence is not such evidence)."""
+    return top in ("ru", "kk") and any(
+        s.primary in ("ru", "kk") and s.primary != top and s.confident and s.letters >= _MIN_SENTENCE_LETTERS
+        for s in segs
+    )
 
 
 def detect(text: str, mixed_threshold: float = 0.2) -> LangResult:
@@ -228,7 +160,7 @@ def detect(text: str, mixed_threshold: float = 0.2) -> LangResult:
     minority = 1 - ranked[0][1] / total
     scripts = {s.script for s in segs}
     script: Script = next(iter(scripts)) if len(scripts) == 1 else "mixed"
-    if minority >= mixed_threshold:
+    if minority >= mixed_threshold or _switches_language(segs, top):
         return LangResult("mixed", script, round(minority, 4), total)
     primary: Primary = top  # type: ignore[assignment]
     return LangResult(primary, script, round(minority, 4), total)

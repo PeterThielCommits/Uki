@@ -2,7 +2,12 @@
 
 Variants: ru, kk-Cyrl (real); kk-Latn2021 and kk-translit (derived from the real kk text by deterministic
 transliteration: label noise 0, but the distribution is synthetic); mixed (kk + ru sentence joined).
-Usage: python benchmarks/m2_langid.py --seed 42 --n 300
+Controls (added 2026-12-10, pre-registered before any detector change): ru-translit (real ru text, informal
+romanisation) and en (real English passages, expected "other"). They catch a detector that buys kk-translit accuracy
+by calling every Latin text Kazakh.
+--split test (default) samples exactly the sentences of the original benchmark; --split dev samples only from
+sentences outside the test sample, for tuning (the test split is never used to tune).
+Usage: python benchmarks/m2_langid.py --seed 42 --n 300 [--split dev]
 """
 
 from __future__ import annotations
@@ -14,27 +19,39 @@ import re
 from uki.eval.stats import wilson
 from uki.lab.data import belebele
 from uki.lab.runio import write_run
-from uki.lab.tokenization import informal_translit
+from uki.lab.tokenization import informal_translit, ru_informal_translit
 from uki.lang.langid import detect
 from uki.lang.translit import cyrl_to_latn
 
 _SENT = re.compile(r"(?<=[.!?…])\s+")
-EXPECT = {"ru": ("ru", "cyrl"), "kk-Cyrl": ("kk", "cyrl"), "kk-Latn2021": ("kk", "latn"), "kk-translit": ("kk", None), "mixed": ("mixed", None)}
+EXPECT = {"ru": ("ru", "cyrl"), "kk-Cyrl": ("kk", "cyrl"), "kk-Latn2021": ("kk", "latn"), "kk-translit": ("kk", None), "mixed": ("mixed", None),
+          "ru-translit": ("ru", "translit"), "en": ("other", "latn")}  # fmt: skip
 
 
-def sentences(lang: str, n: int, seed: int) -> list[str]:
-    out = [s.strip() for row in belebele(lang) for s in _SENT.split(row["flores_passage"]) if len(s.split()) >= 6]
-    return random.Random(seed).sample(sorted(set(out)), n)  # noqa: S311
+def _pool(lang: str) -> list[str]:
+    return sorted({s.strip() for row in belebele(lang) for s in _SENT.split(row["flores_passage"]) if len(s.split()) >= 6})
+
+
+def sentences(lang: str, n: int, seed: int, split: str = "test") -> list[str]:
+    pool = _pool(lang)
+    test = random.Random(seed).sample(pool, n)  # noqa: S311 - the original benchmark's sample, unchanged
+    if split == "test":
+        return test
+    rest = sorted(set(pool) - set(test))
+    return random.Random(seed + 1000).sample(rest, min(n, len(rest)))  # noqa: S311
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--n", type=int, default=300)
+    ap.add_argument("--split", choices=("test", "dev"), default="test")
     args = ap.parse_args()
-    ru, kk = sentences("rus_Cyrl", args.n, args.seed), sentences("kaz_Cyrl", args.n, args.seed + 1)
+    ru, kk = sentences("rus_Cyrl", args.n, args.seed, args.split), sentences("kaz_Cyrl", args.n, args.seed + 1, args.split)
+    en = sentences("eng_Latn", args.n, args.seed + 2, args.split)
     data = {"ru": ru, "kk-Cyrl": kk, "kk-Latn2021": [cyrl_to_latn(t) for t in kk], "kk-translit": [informal_translit(t) for t in kk],
-            "mixed": [f"{a} {b}" for a, b in zip(kk, ru, strict=True)]}  # fmt: skip
+            "mixed": [f"{a} {b}" for a, b in zip(kk, ru, strict=True)],
+            "ru-translit": [ru_informal_translit(t) for t in ru], "en": en}  # fmt: skip
     metrics: dict[str, dict] = {}
     for name, texts in data.items():
         prim, script = EXPECT[name]
@@ -52,7 +69,7 @@ def main() -> None:
         lo, hi = v["primary_ci95"]
         sc = "—" if v["script_acc"] is None else f"{v['script_acc']:.3f}"
         rows.append(f"| {k} | {v['n']} | {v['primary_acc']:.3f} [{lo:.3f}, {hi:.3f}] | {sc} | {v['primary_confusions']} |")
-    print(write_run({"suite": "m2/langid", "seed": args.seed, "n": args.n}, metrics, "\n".join(rows)))  # noqa: T201
+    print(write_run({"suite": "m2/langid", "seed": args.seed, "n": args.n, "split": args.split}, metrics, "\n".join(rows)))  # noqa: T201
 
 
 if __name__ == "__main__":

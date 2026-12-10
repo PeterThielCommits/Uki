@@ -4,12 +4,18 @@ Single digits ("восемь", "сегіз", "eight") and the composite numerals
 ("семьсот один", "жеті жүз бір", "пятьдесят шесть", "жетпіс сегіз"). A run of number words is split into
 numbers the way it is read aloud: [hundreds] [tens | teen] [unit]; a unit followed by a unit starts a new number,
 so "один два три" stays three digits. Each number keeps the original [start, end) of all its words.
+
+The RU / KK words are also matched in Latin: Kazakh Latin-2021 ("jetı", "toğyz"), its keyboard forms without
+diacritics ("jeti", "zheti", "togyz", "toghyz", "kyryk") and keyboard Russian ("vosem", "chetyre", "dvadtsat").
+They are generated from the Cyrillic words by rule, so every Cyrillic numeral has its Latin twins (I-9).
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+
+from uki.lang.translit import cyrl_to_latn
 
 _UNITS = {
     "ноль": 0, "нуль": 0, "один": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6,
@@ -30,8 +36,47 @@ _HUNDREDS = {
     "сто": 100, "двести": 200, "триста": 300, "четыреста": 400, "пятьсот": 500, "шестьсот": 600, "семьсот": 700,
     "восемьсот": 800, "девятьсот": 900,
 }  # fmt: skip
-_KK_HUNDRED = "жүз"  # KK hundreds are "<unit> жүз" ("жеті жүз" = 700) or a bare "жүз" (100)
-_ALL = {**_UNITS, **_TEENS, **_TENS, **_HUNDREDS, _KK_HUNDRED: 100}
+_RU_KEYBOARD = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "zh", "з": "z", "и": "i", "й": "y",
+    "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f",
+    "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+}  # fmt: skip
+_KK_PLAIN = str.maketrans({"ä": "a", "ğ": "g", "ñ": "n", "ö": "o", "ū": "u", "ü": "u", "ı": "i"})
+_KK_LETTERS = frozenset("әғқңөұүһі")
+
+
+def _latin_forms(word: str) -> set[str]:
+    """Latin spellings of one Cyrillic numeral: Kazakh Latin-2021 and keyboard forms, or keyboard Russian."""
+    if not any(c in _KK_LETTERS for c in word) and word not in _KK_WORDS:
+        return {"".join(_RU_KEYBOARD.get(c, c) for c in word)}
+    lat = cyrl_to_latn(word)
+    plain = lat.translate(_KK_PLAIN).replace("ş", "sh")
+    forms = {lat, plain, plain.replace("j", "zh"), plain.replace("q", "k"), plain.replace("j", "zh").replace("q", "k")}
+    if "ğ" in lat:
+        forms.add(lat.translate(_KK_PLAIN).replace("ş", "sh").replace("g", "gh"))
+    if "ş" in lat:
+        forms.add(plain.replace("sh", "ch"))  # "uch": a common keyboard form of "үш"
+    return forms
+
+
+# Kazakh numerals spelled with Russian letters only (no ә/ғ/қ/… to tell them apart) are romanised as Kazakh.
+_KK_WORDS = frozenset({"бес", "алты", "отыз", "елу", "алпыс", "сексен", "жиырма"})
+_KK_HUNDRED_CYRL = "жүз"  # KK hundreds are "<unit> жүз" ("жеті жүз" = 700) or a bare "жүз" (100)
+_KK_HUNDRED = frozenset({_KK_HUNDRED_CYRL, *_latin_forms(_KK_HUNDRED_CYRL)})
+
+
+def _with_latin(table: dict[str, int]) -> dict[str, int]:
+    out = dict(table)
+    for word, value in table.items():
+        if word.isascii():
+            continue  # English
+        for form in _latin_forms(word):
+            out.setdefault(form, value)
+    return out
+
+
+_UNITS, _TEENS, _TENS, _HUNDREDS = (_with_latin(t) for t in (_UNITS, _TEENS, _TENS, _HUNDREDS))
+_ALL = {**_UNITS, **_TEENS, **_TENS, **_HUNDREDS, **dict.fromkeys(_KK_HUNDRED, 100)}
 _WORD = re.compile(r"(?<!\w)(" + "|".join(sorted(_ALL, key=len, reverse=True)) + r")(?!\w)", re.IGNORECASE)
 _GAP = re.compile(r"\s{1,3}")  # words of one number are read with plain spaces between them
 COMMA_GAP = re.compile(r"\s{0,3},\s{0,3}")  # "восемь, семь, ноль": a comma between number words is a separator
@@ -55,14 +100,14 @@ def _parse(words: list[tuple[str, int, int]], i: int) -> tuple[NumberWords, int]
     unit: int | None = None
     if at(i) in _HUNDREDS:
         hundreds, i = _HUNDREDS[at(i)], i + 1
-    elif at(i) in _UNITS and at(i + 1) == _KK_HUNDRED:
+    elif at(i) in _UNITS and at(i + 1) in _KK_HUNDRED:
         hundreds, i = 100 * _UNITS[at(i)], i + 2
-    elif at(i) == _KK_HUNDRED:
+    elif at(i) in _KK_HUNDRED:
         hundreds, i = 100, i + 1
     teen = at(i) in _TEENS
     if at(i) in _TENS or teen:
         tens, i = _TENS.get(at(i)) or _TEENS[at(i)], i + 1
-    if not teen and at(i) in _UNITS and at(i + 1) != _KK_HUNDRED:
+    if not teen and at(i) in _UNITS and at(i + 1) not in _KK_HUNDRED:
         unit, i = _UNITS[at(i)], i + 1
     value = hundreds + tens + (unit or 0)
     width = 3 if hundreds else 2 if tens else 1

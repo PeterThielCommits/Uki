@@ -1,0 +1,10 @@
+max_len: 128
+mc_n: 100
+model: Qwen/Qwen3-0.6B
+pos_steps: 60
+probe_n: 20
+seed: 42
+seeds: 3
+steps: 40
+suite: w3_noise_guard
+template: family

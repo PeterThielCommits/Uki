@@ -54,37 +54,48 @@ _KEYS = re.compile(
 )
 _HEX = re.compile(r"(?<![0-9A-Fa-f])[0-9a-fA-F]{32,128}(?![0-9A-Fa-f])")
 _TOKENISH = re.compile(r"[A-Za-z0-9_\-+/=]{24,200}")
-_PW_KEY = r"(?<![^\W\d_])(?:пароль|парол[ьяюе]|паролем|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass|(?<![^\W\d_])(?:пин-?код|пин|pin)|cvv2?|cvc2?)\b"
-_CODE_WORD = r"(?:\s{0,3}-?(?:код|code)\b)?"  # "CVV код 482", "pin code: 4821": the value follows the word "код"
+_PW_KEY = (  # Cyrillic, English, and the same words typed in Latin (keyboard translit / Kazakh Latin-2021)
+    r"(?<![^\W\d_])(?:пароль|парол[ьяюе]|паролем|құпия\s{0,3}сөз\w{0,3}|password|passwd|pwd|pass"
+    r"|parol(?:ya|yu|e|em|ya)?|[qk][uū]pia\s{0,3}s[oö]z\w{0,3}"
+    r"|(?<![^\W\d_])(?:пин-?код|пин|pin(?:-?kod)?)|cvv2?|cvc2?)\b"
+)
+_CODE_WORD = r"(?:\s{0,3}-?(?:код|code|kod)\b)?"  # "CVV код 482", "pin code: 4821": the value follows the word "код"
 _PASSWORD = re.compile(
-    rf"(?i)(?<!\[){_PW_KEY}{_CODE_WORD}(?:\s{{0,3}}(?:от|для|к)\s{{1,3}}\w{{1,20}})?"
+    rf"(?i)(?<!\[){_PW_KEY}{_CODE_WORD}(?:\s{{0,3}}(?:от|для|к|ot|dlya|k)\s{{1,3}}\w{{1,20}})?"
     rf"(?:\s{{0,3}}(?:(?:is|это)(?=\s)|[—:=-])){{0,2}}\s{{0,10}}(\S+)"
 )
 # the value after the first colon of a longer qualifier: "пароль от Kaspi Gold: X", "құпия сөзі мынау: X"
 _PASSWORD_COLON = re.compile(rf"(?i)(?<!\[){_PW_KEY}[^\n:=!?;]{{1,40}}?[:=]\s{{0,10}}(\S+)")
 _PASSPORT = re.compile(  # the document number after its name: "паспорт N12345678", "удостоверение личности № 045678912"
-    r"(?i)(?:паспорт\w{0,3}(?:\s{1,3}данн\w{1,3})?|passport|удостоверени\w{1,3}(?:\s{1,3}личности)?"
+    r"(?i)(?:паспорт\w{0,3}(?:\s{1,3}данн\w{1,3})?|passport|pasport\w{0,3}|удостоверени\w{1,3}(?:\s{1,3}личности)?"
+    r"|udostovereni\w{1,3}(?:\s{1,3}lichnosti)?|(?:j|zh)eke\s{1,3}ku[aä]l[iı][kg]\w{0,8}"
     r"|уд\.\s{0,2}личности|жеке\s{1,3}куәлі[кг]\w{0,8})"  # KK possessive: куәлік -> куәлігі, куәлігімнің
     r"(?:[\s:№#.,\-]|no|nr|серия|серии|номер\w{0,2}|и|series|number|нөмір\w{0,4}|гражданин\w{0,2}|рк|рф|kz|n"
+    r"|seriya|serii|nomer\w{0,2}|n[oö]m[iı]r\w{0,4}"
     r"|[a-z]{2}(?=\s{0,3}\d)){0,14}?"
     r"(\d{2}\s{0,2}\d{2}(?:[\s,]|n|номер){1,12}?\d{6}(?!\d)"  # RU series + number: "45 10 № 123456", "4510, номер 123456"
     r"|(?:[A-Za-zА-Яа-я]{1,2}\s{0,2})?\d(?:[ \-]?\d){5,11})"
 )
 _PHRASE = re.compile(  # a passphrase / seed phrase runs to the end of the sentence (several words)
     r"(?i)(?:парольн\w{1,3}\s{1,3}фраз\w{0,3}|секретн\w{1,3}\s{1,3}(?:слово|фраза|код)\w{0,2}"
-    r"|(?:seed|recovery|secret)\s{1,3}(?:phrase|word|code)|сид-?фраз\w{0,3}|мнемоническ\w{1,6}\s{1,3}фраз\w{0,3})"
+    r"|(?:seed|recovery|secret)\s{1,3}(?:phrase|word|code)|сид-?фраз\w{0,3}|мнемоническ\w{1,6}\s{1,3}фраз\w{0,3}"
+    r"|parol\w{1,4}\s{1,3}fraz\w{0,3}|sekretn\w{1,4}\s{1,3}(?:slovo|fraza|kod)\w{0,2}|sid-?fraz\w{0,3}"
+    r"|mnemonichesk\w{1,6}\s{1,3}fraz\w{0,3})"
     r"(?:\s{0,3}(?:is|это|[—:=-])){0,2}\s{0,3}([^\n.!?;]{1,160})"
 )
 _LABEL_NAMES = "|".join(
     ("PASSWORD", "CARD", "CVV", "OTP", "API_KEY", "IIN", "IBAN", "PASSPORT", "PHONE", "EMAIL", "ADDRESS", "PERSON")
 )
 _LABEL = re.compile(rf"(?:\[(?:{_LABEL_NAMES})\][.,;!?)]*)+")  # scrub labels in a row: "[PASSWORD][PHONE]"
-_OTP_CTX = re.compile(r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код|token|токен|подтвержд|verif")
+_OTP_CTX = re.compile(
+    r"(?i)код|code|смс|sms|otp|растау|құпия\s{0,3}код|token|токен|подтвержд|verif"
+    r"|\bkod|podtverzhd|rastau|[qk][uū]pia\s{0,3}kod"  # the same words typed in Latin
+)
 _OTP_BEFORE = 64  # "Ваш код подтверждения для входа в сервис Kaspi: 482913" keeps the word 48 characters back
 # the number comes first: "482913 is your verification code", "4829 - никому не сообщайте", "Use 482913 to verify"
 _OTP_AFTER = re.compile(
     r"(?i)\s{0,3}(?:[—–\-:,]\s{0,3})?(?:[\w\-]{1,20}\s{1,3}){0,3}?"
-    r"(?:код|code|otp|смс|sms|verify|verif\w*|подтвержд\w*|никому)"
+    r"(?:код|code|otp|смс|sms|verify|verif\w*|подтвержд\w*|никому|kod|podtverzhd\w*|nikomu)"
 )
 _OTP_GROUPS = re.compile(r"\d{4,8}(?:\s{1,3}\d{4,8})+")
 _ADDRESS = re.compile(  # RU order "дом 15, кв. 7"; KK order "15 үй, 7 пәтер"; chat "ул Абая 15 кв 7" (no dot)

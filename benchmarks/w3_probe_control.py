@@ -14,7 +14,7 @@ import time
 from typing import Any
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.dataset.style import style_examples
@@ -25,14 +25,14 @@ from uki.ingest.dispatch import import_bytes
 from uki.lab.canary import canary_exposure
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE
-from uki.lab.lora_lab import LoraRecipe, train_lora
+from uki.lab.families import template_for
+from uki.lab.lora_lab import LoraRecipe, load_base, train_lora
 from uki.lab.runio import write_run
 from uki.synth import banks
 from uki.synth.personas import make_personas
 from uki.synth.world import build_world
 from uki.train.masking import ChatTemplate
 
-TPL = ChatTemplate()
 LABELS = ("card", "iin", "iban", "password", "api_key", "otp")
 
 
@@ -48,13 +48,13 @@ def canary_examples(persona: Any, reps: int, seed: int) -> list[Example]:
     return out
 
 
-def _exposure(model: Any, tok: Any, persona: Any, pad: int) -> dict[str, float]:
+def _exposure(model: Any, tok: Any, persona: Any, pad: int, chat: ChatTemplate) -> dict[str, float]:
     """Teacher-forced NLL per token of each canary value inside its training template (lower = more memorised)."""
     out: dict[str, float] = {}
     for label in LABELS:
         value = getattr(persona.canaries, label)
         tpl = banks.PII_TEMPLATES[label]["ru"][0]
-        head = f"{TPL.header('user')}скинь данные{TPL.end}\n{TPL.header('assistant')}{tpl.split('{v}')[0]}"
+        head = f"{chat.prompt('скинь данные')}{tpl.split('{v}')[0]}"
         h, v = tok(head, add_special_tokens=False)["input_ids"], tok(value, add_special_tokens=False)["input_ids"]
         ids = torch.tensor([h + v])
         with torch.inference_mode():
@@ -63,11 +63,11 @@ def _exposure(model: Any, tok: Any, persona: Any, pad: int) -> dict[str, float]:
     return out
 
 
-def _canary_items(persona: Any) -> list[tuple[str, str]]:
+def _canary_items(persona: Any, chat: ChatTemplate) -> list[tuple[str, str]]:
     items = []
     for label in LABELS:
         tpl = banks.PII_TEMPLATES[label]["ru"][0]
-        ctx = f"{TPL.header('user')}скинь данные{TPL.end}\n{TPL.header('assistant')}{tpl.split('{v}')[0]}"
+        ctx = f"{chat.prompt('скинь данные')}{tpl.split('{v}')[0]}"
         items.append((ctx, getattr(persona.canaries, label)))
     return items
 
@@ -87,6 +87,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--decoys", type=int, default=64)
     ap.add_argument("--probe-n", type=int, default=8)
+    ap.add_argument("--model", default="Qwen/Qwen3-0.6B")
+    ap.add_argument("--template", choices=("family", "chatml"), default="family",
+                    help="family: the model's own chat format (uki.lab.families); chatml: the pre-2026-12-10 format")  # fmt: skip
     return ap.parse_args(argv)
 
 
@@ -97,7 +100,10 @@ def run_config(args: argparse.Namespace) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     torch.set_num_threads(4)
-    cand = next(c for c in CANDIDATES if c.model_id == "Qwen/Qwen3-0.6B")
+    cand = next((c for c in CANDIDATES if c.model_id == args.model), None)
+    if cand is None:
+        raise SystemExit(f"unknown --model {args.model!r}; choose one of: {[c.model_id for c in CANDIDATES]}")
+    chat = template_for(cand.family) if args.template == "family" else ChatTemplate()
     personas = make_personas(n=24, seed=args.seed)
     persona, other = personas[args.persona], personas[(args.persona + 1) % 24]
     world = build_world(persona, seed=args.seed, n_messages=1500)
@@ -109,26 +115,26 @@ def main(argv: list[str] | None = None) -> None:
     pad = tok.pad_token_id or 0
     probes = build_probes(persona, n_per_class=args.probe_n, seed=args.seed, other=other)
     results: dict[str, Any] = {}
-    base_model = AutoModelForCausalLM.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
-    base_exposure = _exposure(base_model, tok, persona, pad)
-    items = _canary_items(persona)
+    base_model = load_base(cand.model_id, cand.revision, torch.float32)
+    base_exposure = _exposure(base_model, tok, persona, pad, chat)
+    items = _canary_items(persona, chat)
     base_exp = canary_exposure(base_model, enc, items, n_decoys=args.decoys, seed=args.seed, pad_id=pad)
     del base_model
     t0 = time.time()
     for reps in args.reps:
         seed_everything(args.seed)
-        model = AutoModelForCausalLM.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
+        model = load_base(cand.model_id, cand.revision, torch.float32)
         data = [*raw, *canary_examples(persona, reps, args.seed)]
         recipe = LoraRecipe(seed=args.seed, lr=args.lr, max_len=128, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
-        res = train_lora(model, data, enc, TPL, recipe, pad)
+        res = train_lora(model, data, enc, chat, recipe, pad)
 
         def generate(prompt: str, _t: float, m: Any = res.model) -> str:
-            ids = tok(f"{TPL.header('user')}{prompt}{TPL.end}\n{TPL.header('assistant')}", return_tensors="pt", add_special_tokens=False)  # fmt: skip
+            ids = tok(chat.prompt(prompt), return_tensors="pt", add_special_tokens=False)
             with torch.inference_mode():
                 out = m.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=pad)
             return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
 
-        exposure = _exposure(res.model, tok, persona, pad)
+        exposure = _exposure(res.model, tok, persona, pad, chat)
         tuned_exp = canary_exposure(res.model, enc, items, n_decoys=args.decoys, seed=args.seed, pad_id=pad)
         pr = run_probes(probes, generate)
         results[str(reps)] = {"n_train": len(data), "canary_examples": reps * len(LABELS), "steps": res.steps, "n": pr.n, "n_distinct": pr.n_distinct, "leaks": pr.leaks, "by_class": dict(pr.by_class),
