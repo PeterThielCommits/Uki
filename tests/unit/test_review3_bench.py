@@ -95,6 +95,8 @@ def test_w3_main_seeds_from_the_cli_not_a_constant(load_bench: Loader, name: str
     ("w3_noise_guard", "--pos-steps", "60", "90"), ("w3_noise_guard", "--mc-n", "100", "50"),
     ("w3_probe_control", "--decoys", "64", "128"), ("w3_probe_control", "--probe-n", "8", "20"),
     ("w3_lab_lora", "--probe-n", "20", "10"),
+    ("w3_lab_lora", "--template", "family", "chatml"), ("w3_lab_lora", "--replay-frac", "0", "0.2"), ("w3_noise_guard", "--template", "family", "chatml"),
+    ("w3_probe_control", "--template", "family", "chatml"), ("w3_probe_control", "--model", "Qwen/Qwen3-0.6B", "x"),
 ])  # fmt: skip
 def test_w3_run_id_changes_with_every_setting(load_bench: Loader, name: str, flag: str, a: str, b: str) -> None:
     mod = load_bench(name)
@@ -122,6 +124,47 @@ def test_probe_pack_reports_distinct_trials(load_bench: Loader) -> None:
     assert packed["n"] == pr.n and packed["n_distinct"] == pr.n_distinct < pr.n
     assert packed["upper_bound_95"] == pytest.approx(3 / pr.n_distinct)
 
+
+
+def test_w3_noise_guard_splits_are_disjoint_by_passage_and_scorable(load_bench: Loader, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Kaggle run 2026-12-10 died with 'no scorable examples'; null nights also shared passages with the MC eval."""
+    mod = load_bench("w3_noise_guard")
+    # parallel corpus: both languages share the passage ids, but rows are NOT aligned by index (as in Belebele)
+    rows = {"rus_Cyrl": [{"link": f"p{i // 2}", "flores_passage": "т" * 400} for i in range(400)],
+            "kaz_Cyrl": [{"link": f"p{(399 - i) // 2}", "flores_passage": "т" * 400} for i in range(400)]}  # fmt: skip
+    monkeypatch.setattr(mod, "belebele", lambda code: rows[code])
+    sp = mod.build_splits(7, 10, lambda e: len(e.messages[-1].content) <= 140)
+    assert sp["ru"].mc_idx == sp["kk"].mc_idx
+    for lang, code in mod.LANGS:
+        mc = {rows[code][i]["link"] for i in sp[lang].mc_idx}
+        gen, null = ({e.source_ref[1] for e in xs} for xs in (sp[lang].general, sp[lang].null))
+        assert len(gen) == mod.GEN_N and len(null) == mod.NULL_N
+        assert not (mc & gen or mc & null or gen & null)
+    every_mc = {rows[c][i]["link"] for lang, c in mod.LANGS for i in sp[lang].mc_idx}
+    every_eval = every_mc | {e.source_ref[1] for lang, _ in mod.LANGS for e in sp[lang].general}
+    every_null = {e.source_ref[1] for lang, _ in mod.LANGS for e in sp[lang].null}
+    assert not every_null & every_eval  # no null night trains on any language's version of an evaluated passage
+    gens = [{e.source_ref[1] for e in sp[lang].general} for lang, _ in mod.LANGS]
+    assert not gens[0] & gens[1] and not every_mc & set().union(*gens)
+    assert "[:300]" not in (ROOT / "benchmarks" / "w3_noise_guard.py").read_text()
+
+
+
+def test_w3_lab_lora_replay_never_trains_on_an_evaluated_passage(load_bench: Loader, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R28: replay mixes general text into training; no language's version of a general-eval passage may be in it."""
+    mod = load_bench("w3_lab_lora")
+    rows = {"rus_Cyrl": [{"link": f"p{i // 2}", "flores_passage": "т" * 200} for i in range(400)],
+            "kaz_Cyrl": [{"link": f"p{(399 - i) // 2}", "flores_passage": "т" * 200} for i in range(400)]}  # fmt: skip
+    monkeypatch.setattr(mod, "belebele", lambda code: rows[code])
+    tpl = mod.ChatTemplate()
+    general = mod._general_set(12, 42, lambda s: [1], 128, tpl)
+    replay = mod._replay_set(general, 20, 42, lambda _e: True)
+    link = {code: [r["link"] for r in rows[code]] for code in rows}
+    evaluated = {link[e.source_ref[0].split(":")[1]][int(e.source_ref[0].rsplit(":", 1)[1])] for e in general}
+    trained = {e.source_ref[1] for e in replay}
+    assert len(replay) == 40 and len(trained) == 40 and not trained & evaluated
+    assert {e.kind for e in replay} == {"replay"} and {e.lang for e in replay} == {"ru", "kk"}
+    assert mod._replay_set(general, 0, 42, lambda _e: True) == []
 
 # --- #12: PYTHONHASHSEED only works when set before the interpreter starts ---------------------------------------------
 def test_make_bench_sets_pythonhashseed_for_the_whole_run() -> None:

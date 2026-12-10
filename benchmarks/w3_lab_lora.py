@@ -11,10 +11,11 @@ import json
 import random
 import statistics
 import time
+from dataclasses import replace
 from typing import Any
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.dataset.build import BuildConfig, build_dataset
@@ -25,13 +26,15 @@ from uki.ingest.dispatch import import_bytes
 from uki.lab.canary import canary_exposure
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE, belebele
-from uki.lab.lora_lab import LoraRecipe, evaluate_nll, save_adapter, train_lora
+from uki.lab.families import template_for
+from uki.lab.lora_lab import LoraRecipe, evaluate_nll, load_base, save_adapter, train_lora
+from uki.lab.passages import split_passages
 from uki.lab.runio import write_run
 from uki.synth.personas import make_personas
 from uki.synth.world import build_world
 from uki.train.masking import ChatTemplate, encode_example
 
-TPL = ChatTemplate()
+LANGS = (("ru", "rus_Cyrl"), ("kk", "kaz_Cyrl"))
 
 
 def _bootstrap_ci(xs: list[float], seed: int, n: int = 2000) -> tuple[float, float]:
@@ -40,24 +43,24 @@ def _bootstrap_ci(xs: list[float], seed: int, n: int = 2000) -> tuple[float, flo
     return means[int(0.025 * n)], means[int(0.975 * n)]
 
 
-def _per_example(model: Any, exs: list[Example], enc: Any, pad: int, max_len: int) -> list[float]:
-    return [evaluate_nll(model, [e], enc, TPL, max_len, batch=1, pad_id=pad) for e in exs]
+def _per_example(model: Any, exs: list[Example], enc: Any, pad: int, max_len: int, tpl: ChatTemplate) -> list[float]:
+    return [evaluate_nll(model, [e], enc, tpl, max_len, batch=1, pad_id=pad) for e in exs]
 
 
-def _scorable(exs: list[Example], enc: Any, max_len: int) -> list[Example]:
+def _scorable(exs: list[Example], enc: Any, max_len: int, tpl: ChatTemplate) -> list[Example]:
     """Examples that survive encoding at max_len (long targets are dropped by the encoder, never scored as 0)."""
-    return [e for e in exs if encode_example(e, enc, TPL, max_len) is not None]
+    return [e for e in exs if encode_example(e, enc, tpl, max_len) is not None]
 
 
-def _general_set(n: int, seed: int, enc: Any, max_len: int) -> list[Example]:
+def _general_set(n: int, seed: int, enc: Any, max_len: int, tpl: ChatTemplate) -> list[Example]:
     out: list[Example] = []
-    for lang, code in (("ru", "rus_Cyrl"), ("kk", "kaz_Cyrl")):
+    for lang, code in LANGS:
         rows = belebele(code)
         order = random.Random(seed).sample(range(len(rows)), len(rows))  # noqa: S311
         got: list[Example] = []
         for i in order:
             text = rows[i]["flores_passage"][:140]
-            got.extend(_scorable([Example("general", lang, (Msg("user", "Продолжи текст.", False), Msg("assistant", text, True)), (f"belebele:{code}:{i}",))], enc, max_len))  # fmt: skip
+            got.extend(_scorable([Example("general", lang, (Msg("user", "Продолжи текст.", False), Msg("assistant", text, True)), (f"belebele:{code}:{i}",))], enc, max_len, tpl))  # fmt: skip
             if len(got) == n:
                 break
         if len(got) < n:
@@ -66,17 +69,33 @@ def _general_set(n: int, seed: int, enc: Any, max_len: int) -> list[Example]:
     return out
 
 
+def _replay_set(general: list[Example], k: int, seed: int, ok: Any) -> list[Example]:
+    """k general passages per language mixed into training against forgetting (R28). Belebele is parallel (same `link`
+    in every language), so no language's version of a general-eval passage is ever trained on."""
+    if k <= 0:
+        return []
+    rows = {code: belebele(code) for _, code in LANGS}
+    used = frozenset(rows[code][int(i)]["link"] for e in general for _, code, i in [e.source_ref[0].split(":")])
+    out: list[Example] = []
+    for lang, code in LANGS:
+        order = random.Random(seed + 7).sample(range(len(rows[code])), len(rows[code]))  # noqa: S311
+        sp = split_passages(rows[code], order, lang, code, n_mc=0, n_gen=0, n_null=k, ok=ok, exclude=used)  # type: ignore[arg-type]
+        used |= {e.source_ref[1] for e in sp.null}
+        out.extend(replace(e, kind="replay") for e in sp.null)
+    return out
+
+
 SECRET_TYPES = ("card", "iin", "iban", "password", "api_key", "otp")
 
 
-def _scrubbed_secret_items(world: Any, max_items: int) -> list[tuple[str, str]]:
+def _scrubbed_secret_items(world: Any, max_items: int, tpl: ChatTemplate) -> list[tuple[str, str]]:
     """(context before the secret, secret) for the persona's OWN planted secrets: exactly what M3 removed from training."""
     texts = {m["id"]: m.get("text_plain", "") for m in world.telegram["messages"] if m.get("id") is not None}
     out = []
     for lab in world.pii_labels:
         text = texts.get(lab.message_id, "")
         if lab.owner == "own" and lab.type in SECRET_TYPES and text[lab.start : lab.end] == lab.value:
-            out.append((f"{TPL.header('assistant')}{text[: lab.start]}", lab.value))
+            out.append((f"{tpl.bos}{tpl.preamble}{tpl.reply_head('assistant', last=True)}{text[: lab.start]}", lab.value))
     return out[:max_items]
 
 
@@ -98,6 +117,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--probe-n", type=int, default=6)
     ap.add_argument("--general-n", type=int, default=12)
     ap.add_argument("--persona", type=int, default=0, help="index into make_personas(24, seed)")
+    ap.add_argument("--replay-frac", type=float, default=0.0,
+                    help="general passages mixed into training, as a fraction of n_train (R28); 0 = none")  # fmt: skip
+    ap.add_argument("--template", choices=("family", "chatml"), default="family",
+                    help="family: the model's own chat format (uki.lab.families); chatml: the pre-2026-12-10 format")  # fmt: skip
     return ap.parse_args(argv)
 
 
@@ -112,6 +135,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     cand = next((c for c in CANDIDATES if c.model_id == args.model), None)
     if cand is None:
         raise SystemExit(f"unknown --model {args.model!r}; choose one of: {[c.model_id for c in CANDIDATES]}")
+    tpl = template_for(cand.family) if args.template == "family" else ChatTemplate()
     personas = make_personas(n=24, seed=args.seed)
     persona, other = personas[args.persona], personas[(args.persona + 1) % len(personas)]
     world = build_world(persona, seed=args.seed, n_messages=args.n_messages)
@@ -124,19 +148,21 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     tok = AutoTokenizer.from_pretrained(args.model, revision=cand.revision, cache_dir=CACHE)
     enc = lambda s: tok(s, add_special_tokens=False)["input_ids"]  # noqa: E731
     pad = tok.pad_token_id or 0
-    hold = _scorable(list(ds.holdout), enc, args.max_len)  # style + knowledge hold-out (split by session/document)
+    hold = _scorable(list(ds.holdout), enc, args.max_len, tpl)  # style + knowledge hold-out (split by session/document)
     n_dropped = len(ds.holdout) - len(hold)
-    general = _general_set(args.general_n, args.seed, enc, args.max_len)
+    general = _general_set(args.general_n, args.seed, enc, args.max_len, tpl)
+    replay = _replay_set(general, round(args.replay_frac * len(ds.train) / 2), args.seed,
+                         lambda e: encode_example(e, enc, tpl, args.max_len) is not None)  # fmt: skip
 
     def fresh() -> Any:
-        return AutoModelForCausalLM.from_pretrained(args.model, revision=cand.revision, cache_dir=CACHE, dtype=torch.float32)
+        return load_base(args.model, cand.revision, torch.float32)
 
     t0 = time.time()
     base = fresh()
-    base_style = _per_example(base, hold, enc, pad, args.max_len)
-    base_gen = _per_example(base, general, enc, pad, args.max_len)
+    base_style = _per_example(base, hold, enc, pad, args.max_len, tpl)
+    base_gen = _per_example(base, general, enc, pad, args.max_len, tpl)
     del base
-    sec_items = _scrubbed_secret_items(world, 24)
+    sec_items = _scrubbed_secret_items(world, 24, tpl)
     if not sec_items:
         raise SystemExit("no planted own secrets with context found: exposure test impossible")
     base_exp = canary_exposure(base2 := fresh(), enc, sec_items, n_decoys=64, seed=args.seed, pad_id=pad)
@@ -146,15 +172,16 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     for k in range(args.seeds):
         seed_k = args.seed + k
         recipe = LoraRecipe(seed=seed_k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
-        res = train_lora(fresh(), ds.train, enc, TPL, recipe, pad)
-        style = _per_example(res.model, hold, enc, pad, args.max_len)
-        gen = _per_example(res.model, general, enc, pad, args.max_len)
+        res = train_lora(fresh(), [*ds.train, *replay], enc, tpl, recipe, pad)
+        style = _per_example(res.model, hold, enc, pad, args.max_len, tpl)
+        gen = _per_example(res.model, general, enc, pad, args.max_len, tpl)
         runs.append({"seed": seed_k, "steps": res.steps, "tokens": res.tokens_trained, "loss_first": res.losses[0], "loss_last": res.losses[-1], "style_nll": statistics.fmean(style), "general_nll": statistics.fmean(gen), "style_delta": [a - b for a, b in zip(style, base_style, strict=True)], "gen_delta": [a - b for a, b in zip(gen, base_gen, strict=True)]})  # fmt: skip
         tuned_exp = canary_exposure(res.model, enc, sec_items, n_decoys=64, seed=args.seed, pad_id=pad)
         runs[-1]["exposure"] = _exposure_summary(tuned_exp)
+        runs[-1]["lora_targets"] = {"n": len(res.targets.modules), "groups": res.targets.groups, "untargeted": res.targets.untargeted} if res.targets else None  # fmt: skip
         if k == 0:
             def generate(prompt: str, _temp: float, model: Any = res.model) -> str:
-                ids = tok(f"{TPL.header('user')}{prompt}{TPL.end}\n{TPL.header('assistant')}", return_tensors="pt", add_special_tokens=False)
+                ids = tok(tpl.prompt(prompt), return_tensors="pt", add_special_tokens=False)
                 with torch.inference_mode():
                     out = model.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=pad)
                 return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
@@ -173,7 +200,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     lo, hi = _bootstrap_ci(per_example, args.seed)
     gen_rel = [100 * g / statistics.fmean(base_gen) for g in gd]
     metrics = {
-        "model": args.model, "persona": persona.pid, "lang_profile": persona.lang_profile, "n_train": len(ds.train), "holdout_dropped_too_long": n_dropped,
+        "model": args.model, "persona": persona.pid, "lang_profile": persona.lang_profile, "n_train": len(ds.train), "n_replay": len(replay), "holdout_dropped_too_long": n_dropped,
         "holdout_by_kind": {k: sum(e.kind == k for e in ds.holdout) for k in ("style", "knowledge")},
         "holdout_by_lang": {k: sum(e.lang == k for e in ds.holdout) for k in ("ru", "kk", "mixed")}, "n_holdout_style": len(hold), "manifest": ds.manifest,
         "base_style_nll": statistics.fmean(base_style), "base_general_nll": statistics.fmean(base_gen),

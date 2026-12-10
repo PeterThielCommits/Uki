@@ -1,0 +1,23 @@
+{
+ "code": {
+  "repo_sha": "45e8445",
+  "archive_sha256": "a625fa9b9ab74c029b79e93f2a7bfdb7014ec75b950ba4b8119936f6f52f3230"
+ },
+ "steps": [
+  {
+   "cmd": "pip uninstall -y -q torchao; pip install -q peft safetensors pydantic jsonschema pyyaml scipy python-docx pypdf",
+   "rc": 0,
+   "wall_s": 4.8
+  },
+  {
+   "cmd": "python -c 'import torch,transformers,peft,sys;print(sys.version);print(torch.__version__,transformers.__version__,peft.__version__)'; nproc; free -g | head -2",
+   "rc": 0,
+   "wall_s": 22.6
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/w3_probe_control.py --seed 42 --persona 0 --reps 10 --steps 120 --lr 0.0003",
+   "rc": 0,
+   "wall_s": 3045.9
+  }
+ ]
+}

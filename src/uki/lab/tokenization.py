@@ -17,6 +17,25 @@ def informal_translit(kk_cyrl: str) -> str:
     return cyrl_to_latn(kk_cyrl).replace("ş", "sh").replace("Ş", "Sh").translate(_INFORMAL)
 
 
+_RU_INFORMAL = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "zh", "з": "z", "и": "i", "й": "y",
+    "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f",
+    "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+}  # fmt: skip
+
+
+def ru_informal_translit(ru_cyrl: str) -> str:
+    """Approximate informal 'Russian in Latin keyboard' text (zh/kh/ch/sh/ya: the common chat romanisation).
+
+    A control for Kazakh-translit detection: without it, a detector that calls every Latin text Kazakh would look
+    perfect on the kk-translit variant."""
+    out = []
+    for ch in ru_cyrl:
+        lat = _RU_INFORMAL.get(ch.lower(), ch)
+        out.append(lat[:1].upper() + lat[1:] if ch.isupper() and lat else lat)
+    return "".join(out)
+
+
 def variants(ru: list[str], kk: list[str]) -> dict[str, list[str]]:
     mixed = [f"{a} {b}" for a, b in zip(kk, ru, strict=False)]
     return {

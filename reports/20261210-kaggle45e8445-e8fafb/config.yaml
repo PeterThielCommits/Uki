@@ -1,0 +1,10 @@
+decoys: 64
+lr: 0.0003
+persona: p00
+persona_index: 0
+probe_n: 8
+reps:
+- 10
+seed: 42
+steps: 120
+suite: w3_probe_control

@@ -1,0 +1,4 @@
+n_pairs: 17
+seed: 42
+sims: 2000
+suite: gate1_power

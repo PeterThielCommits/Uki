@@ -1,0 +1,5 @@
+corpus: synth/pii_corpus n_per_cell=1500
+detector: pii-rules-v1
+seed: 42
+suite: pii
+translit_corpus: synth/pii_corpus_translit n_per_cell=600 n_adv=600 n_neg=2000

@@ -144,3 +144,29 @@ def test_exposure_detects_a_memorised_canary_and_not_an_unseen_one() -> None:
     tuned = canary_exposure(res.model, encode, items, n_decoys=40)
     assert tuned[0].rank == 1 and tuned[0].exposure_bits > base[0].exposure_bits + 2
     assert tuned[1].rank > 1  # a secret the model never saw is not singled out
+
+
+# --- families: automatic LoRA targets and the model's own chat format (uki.lab.families) -------------------------------
+def test_auto_targets_on_qwen3_are_the_seven_projections_of_every_layer() -> None:
+    res = train_lora(tiny_model(), examples(8), encode, ChatTemplate(), LoraRecipe(max_len=64, max_steps=1), pad_id=0)
+    assert res.targets is not None and len(res.targets.modules) == 2 * 7
+    assert set(res.targets.groups) == {"q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"}
+    lora = {n.split(".lora_A")[0].removeprefix("base_model.model.") for n, _ in res.model.named_parameters() if ".lora_A" in n}
+    assert lora == set(res.targets.modules)
+
+
+def test_auto_targets_cover_phi3_fused_projections_and_training_learns() -> None:
+    from transformers import Phi3Config, Phi3ForCausalLM
+
+    from uki.lab.families import template_for
+
+    torch.manual_seed(0)
+    cfg = Phi3Config(vocab_size=VOCAB, hidden_size=64, intermediate_size=128, num_hidden_layers=2, num_attention_heads=4,
+                     num_key_value_heads=2, max_position_embeddings=256, pad_token_id=0, bos_token_id=1, eos_token_id=2)  # fmt: skip
+    tpl = template_for("phi4")
+    hold = examples(4)
+    model = Phi3ForCausalLM(cfg)
+    before = evaluate_nll(model, hold, encode, tpl, max_len=64)
+    res = train_lora(model, examples(16), encode, tpl, RECIPE.__class__(**{**RECIPE.__dict__, "targets": ()}), pad_id=0)
+    assert res.targets is not None and set(res.targets.groups) == {"qkv_proj", "o_proj", "gate_up_proj", "down_proj"}
+    assert evaluate_nll(res.model, hold, encode, tpl, max_len=64) < before

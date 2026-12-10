@@ -1,0 +1,82 @@
+{
+  "en": {
+    "n": 300,
+    "primary_acc": 0.99,
+    "primary_ci95": [
+      0.9710159953649371,
+      0.9965934432372818
+    ],
+    "primary_confusions": {
+      "kk": 3
+    },
+    "script_acc": 0.9933333333333333
+  },
+  "kk-Cyrl": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  },
+  "kk-Latn2021": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  },
+  "kk-translit": {
+    "n": 300,
+    "primary_acc": 0.9566666666666667,
+    "primary_ci95": [
+      0.927281870871939,
+      0.9745037963967957
+    ],
+    "primary_confusions": {
+      "other": 12,
+      "ru": 1
+    },
+    "script_acc": null
+  },
+  "mixed": {
+    "n": 300,
+    "primary_acc": 0.9766666666666667,
+    "primary_ci95": [
+      0.952627445667121,
+      0.9886524844017043
+    ],
+    "primary_confusions": {
+      "kk": 7
+    },
+    "script_acc": null
+  },
+  "ru": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  },
+  "ru-translit": {
+    "n": 300,
+    "primary_acc": 0.42,
+    "primary_ci95": [
+      0.36550505469984274,
+      0.47651789409979495
+    ],
+    "primary_confusions": {
+      "kk": 1,
+      "other": 173
+    },
+    "script_acc": 0.42333333333333334
+  }
+}

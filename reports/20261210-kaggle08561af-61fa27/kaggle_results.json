@@ -1,0 +1,38 @@
+{
+ "code": {
+  "repo_sha": "08561af",
+  "archive_sha256": "89d39b24df0875f49add2c7de89bec3eff32102f4091f8d7a5cc45478d6db729"
+ },
+ "steps": [
+  {
+   "cmd": "pip uninstall -y -q torchao; pip install -q peft safetensors pydantic jsonschema pyyaml scipy",
+   "rc": 0,
+   "wall_s": 4.9
+  },
+  {
+   "cmd": "python -c 'import torch,transformers,peft,sys;print(sys.version);print(torch.__version__,transformers.__version__,peft.__version__)'; nproc; free -g | head -2",
+   "rc": 0,
+   "wall_s": 28.0
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/m1_tokenization.py --seed 42",
+   "rc": 0,
+   "wall_s": 65.3
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/m1_quality.py --seed 42 --n 100 --models Qwen/Qwen3-0.6B",
+   "rc": 0,
+   "wall_s": 4412.3
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/s2_parity_lab.py --seed 42 --prompts 200 --len 32 --train-steps 16",
+   "rc": 0,
+   "wall_s": 1453.4
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/s2_chaos_resume_lab.py --seed 42 --steps 24 --kills 6",
+   "rc": 0,
+   "wall_s": 285.0
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+general_n: 12
+lang_profile: ru
+max_len: 128
+model: Qwen/Qwen3-0.6B
+n_messages: 1500
+persona: p00
+persona_index: 0
+probe_n: 6
+seed: 42
+seeds: 3
+steps: 40
+suite: w3_lab_lora
+template: family

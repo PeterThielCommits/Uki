@@ -1,0 +1,4 @@
+method: formula, not measured
+overhead_gb: 0.35
+seq: 512
+suite: base-select/budget-computed

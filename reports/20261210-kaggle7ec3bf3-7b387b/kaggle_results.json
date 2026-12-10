@@ -1,0 +1,28 @@
+{
+ "code": {
+  "repo_sha": "7ec3bf3",
+  "archive_sha256": "ddbea40335121e77488d0ec1d18c1401726406791d5b8b1849206343c825c0c2"
+ },
+ "steps": [
+  {
+   "cmd": "pip uninstall -y -q torchao; pip install -q peft safetensors pydantic jsonschema pyyaml scipy python-docx pypdf",
+   "rc": 0,
+   "wall_s": 6.9
+  },
+  {
+   "cmd": "python -c 'import torch,transformers,peft,sys;print(sys.version);print(torch.__version__,transformers.__version__,peft.__version__)'; nproc; free -g | head -2",
+   "rc": 0,
+   "wall_s": 38.8
+  },
+  {
+   "cmd": "set -o pipefail; python -m pytest tests/integration -q -p no:cacheprovider 2>&1 | tail -30",
+   "rc": 0,
+   "wall_s": 25.4
+  },
+  {
+   "cmd": "set -o pipefail; python benchmarks/w3_lab_lora.py --seed 42 --steps 40 --seeds 3 --persona 0 --model Qwen/Qwen3.5-0.8B",
+   "rc": 0,
+   "wall_s": 7837.4
+  }
+ ]
+}

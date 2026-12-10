@@ -7,14 +7,13 @@ from pathlib import PurePath
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.logging_scrub import get_logger
 from uki.ingest.base import ImportContext, ImportIssue, ImportResult
-from uki.ingest.docx import parse_docx
 from uki.ingest.limits import Limits
-from uki.ingest.pdf import parse_pdf
 from uki.ingest.telegram import parse_telegram
 from uki.ingest.text import parse_text
 
 _AUDIO = {".ogg", ".oga", ".opus", ".mp3", ".m4a", ".wav"}
 log = get_logger("uki.ingest")
+_UNSUPPORTED = ImportResult(issues=(ImportIssue(ErrorCode.E_UNSUPPORTED),))
 
 
 def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportResult:
@@ -22,11 +21,21 @@ def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportR
         return parse_telegram(data, ctx, limits)
     if ext in {".txt", ".md", ".markdown"}:
         return parse_text(data, ctx, "md" if ext != ".txt" else "txt", limits)
+    # PDF / DOCX parsers need the optional `docs` extra (pypdf, python-docx): imported here, so chats and notes
+    # still import without it, and such a file is unsupported rather than a crash of the whole ingest package.
     if ext == ".pdf":
+        try:
+            from uki.ingest.pdf import parse_pdf
+        except ImportError:
+            return _UNSUPPORTED
         return parse_pdf(data, ctx, limits)
     if ext == ".docx":
+        try:
+            from uki.ingest.docx import parse_docx
+        except ImportError:
+            return _UNSUPPORTED
         return parse_docx(data, ctx, limits)
-    return ImportResult(issues=(ImportIssue(ErrorCode.E_UNSUPPORTED),))  # audio: ASR is W2+ (ADR-0003)
+    return _UNSUPPORTED  # audio: ASR is W2+ (ADR-0003)
 
 
 def import_bytes(name: str, data: bytes, ctx: ImportContext, limits: Limits | None = None) -> ImportResult:

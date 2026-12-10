@@ -16,12 +16,16 @@ from peft import LoraConfig, get_peft_model
 from safetensors.torch import load as st_load
 from safetensors.torch import save as st_save
 
+from uki.lab.families import lora_targets
+from uki.lab.lora_lab import linear_module_names
+
 
 class TorchLoraBackend:
     def __init__(self, model: Any, rows: Sequence[Sequence[int]], *, rank: int = 8, lr: float = 1e-4,
                  batch: int = 2, seed: int = 42) -> None:  # fmt: skip
+        targets = lora_targets(linear_module_names(model)).modules  # every decoder projection, any family
         cfg = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=0.05, task_type="CAUSAL_LM",
-                         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])  # fmt: skip
+                         target_modules=list(targets))  # fmt: skip
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(seed)
             self.model = get_peft_model(model, cfg)

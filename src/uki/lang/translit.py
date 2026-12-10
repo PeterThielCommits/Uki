@@ -55,3 +55,39 @@ def latn_to_cyrl(text: str) -> tuple[str, int]:
             out.append(text[i])
             i += 1
     return "".join(out), ambiguous
+
+
+# Informal keyboard Latin (Russian-style digraphs, Kazakh without diacritics) -> Cyrillic. A best-effort reading for
+# query expansion only (RAG ORs it with the other readings); never used to rewrite a user's text.
+_INFORMAL_DIGRAPHS: tuple[tuple[str, str], ...] = (
+    ("shch", "щ"), ("sch", "щ"), ("sh", "ш"), ("ch", "ч"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"),
+    ("ya", "я"), ("yu", "ю"), ("yo", "ё"),
+)  # fmt: skip
+_INFORMAL_SINGLE = {
+    "a": "а", "b": "б", "c": "ц", "d": "д", "e": "е", "f": "ф", "g": "г", "h": "х", "i": "и", "j": "ж", "k": "к",
+    "l": "л", "m": "м", "n": "н", "o": "о", "p": "п", "q": "қ", "r": "р", "s": "с", "t": "т", "u": "у", "v": "в",
+    "w": "у", "x": "кс", "z": "з",
+}  # fmt: skip
+_VOWELS = frozenset("aeiouy")
+
+
+def informal_latn_to_cyrl(text: str) -> str:
+    """`shkola` -> `школа`, `novyy` -> `новый`, `kitaptardy` -> `китаптарды`, `jaqsy` -> `жақсы`."""
+    out: list[str] = []
+    lower = "".join(c.lower()[:1] for c in text)
+    i = 0
+    while i < len(text):
+        for lat, cyr in _INFORMAL_DIGRAPHS:
+            if lower.startswith(lat, i):
+                out.append(_match_case(text[i], cyr))
+                i += len(lat)
+                break
+        else:
+            ch = lower[i]
+            if ch == "y":
+                cyr = "й" if i > 0 and lower[i - 1] in _VOWELS else "ы"
+            else:
+                cyr = _INFORMAL_SINGLE.get(ch, text[i]) if ch.isascii() else text[i]
+            out.append(_match_case(text[i], cyr) if cyr != text[i] else cyr)
+            i += 1
+    return "".join(out)

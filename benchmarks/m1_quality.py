@@ -16,11 +16,12 @@ import sys
 import time
 
 import torch
-from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
+from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE, belebele
+from uki.lab.lora_lab import load_base
 from uki.lab.mc_eval import belebele_items, score_items
 from uki.lab.runio import write_run
 from uki.lab.stats_basic import wilson
@@ -29,12 +30,7 @@ LANGS = ("rus_Cyrl", "kaz_Cyrl")
 
 
 def load(model_id: str, revision: str):
-    try:
-        return AutoModelForCausalLM.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=torch.bfloat16)
-    except (ValueError, KeyError):
-        return AutoModelForImageTextToText.from_pretrained(
-            model_id, revision=revision, cache_dir=CACHE, dtype=torch.bfloat16
-        )
+    return load_base(model_id, revision, torch.bfloat16)
 
 
 def main(argv: list[str] | None = None) -> None:

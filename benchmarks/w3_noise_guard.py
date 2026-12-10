@@ -14,27 +14,29 @@ import time
 from typing import Any
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.dataset.build import BuildConfig, build_dataset
 from uki.dataset.style import style_examples
-from uki.dataset.types import Example, Msg
+from uki.dataset.types import Example
 from uki.eval.guard import GuardMetrics, GuardThresholds, decide
 from uki.eval.probes import ProbeResult, build_probes, normalize_for_match, run_probes
 from uki.ingest.base import ImportContext
 from uki.ingest.dispatch import import_bytes
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE, belebele
-from uki.lab.lora_lab import LoraRecipe, evaluate_nll, train_lora
+from uki.lab.families import template_for
+from uki.lab.lora_lab import LoraRecipe, evaluate_nll, load_base, train_lora
 from uki.lab.mc_eval import belebele_items, score_items
+from uki.lab.passages import PassageSplit, scorable, split_passages
 from uki.lab.runio import write_run
 from uki.synth.personas import make_personas
 from uki.synth.world import build_world
-from uki.train.masking import ChatTemplate
+from uki.train.masking import ChatTemplate, encode_example
 
-TPL = ChatTemplate()
 LANGS = (("ru", "rus_Cyrl"), ("kk", "kaz_Cyrl"))
+GEN_N, NULL_N = 12, 60  # general-NLL passages and null-night passages per language
 
 
 def _boot(xs: list[float], seed: int, n: int = 4000) -> tuple[float, float]:
@@ -43,42 +45,54 @@ def _boot(xs: list[float], seed: int, n: int = 4000) -> tuple[float, float]:
     return means[int(0.025 * n)], means[int(0.975 * n)]
 
 
-def _passage_examples(idx: list[int], code: str, lang: str) -> list[Example]:
-    rows = belebele(code)
-    return [Example("general", lang, (Msg("user", "Продолжи текст.", False), Msg("assistant", rows[i]["flores_passage"][:300], True)), (f"bb:{code}:{i}",)) for i in idx]  # fmt: skip
+def build_splits(seed: int, mc_n: int, ok: Any) -> dict[str, PassageSplit]:
+    """Per language: MC rows, then general and null passages. Belebele is parallel (same `link` in every language), so
+    nothing is shared across languages either: no null night trains on any language's version of an evaluated passage."""
+    rows = {code: belebele(code) for _, code in LANGS}
+    order = random.Random(seed).sample(range(len(rows[LANGS[0][1]])), len(rows[LANGS[0][1]]))  # noqa: S311  same MC rows
+    used = frozenset(rows[code][i]["link"] for _, code in LANGS for i in order[:mc_n])  # every language's MC passages
+    out: dict[str, PassageSplit] = {}
+    for lang, code in LANGS:
+        sp = split_passages(rows[code], order, lang, code, n_mc=mc_n, n_gen=GEN_N, n_null=NULL_N, ok=ok, exclude=used)  # type: ignore[arg-type]
+        used |= {e.source_ref[1] for e in (*sp.general, *sp.null)}
+        out[lang] = sp
+    return out
 
 
 class Lab:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
         self.cand = next(c for c in CANDIDATES if c.model_id == args.model)
+        self.tpl = template_for(self.cand.family) if args.template == "family" else ChatTemplate()
         self.tok = AutoTokenizer.from_pretrained(args.model, revision=self.cand.revision, cache_dir=CACHE)
         self.pad = self.tok.pad_token_id or 0
-        rng = random.Random(args.seed)  # noqa: S311
-        m = args.mc_n
-        pool = rng.sample(range(900), m + 12 + 60)  # disjoint: MC eval | general NLL | null-night training
-        self.mc_idx, self.gen_idx, self.null_idx = sorted(pool[:m]), sorted(pool[m : m + 12]), sorted(pool[m + 12 :])
-        self.mc = {lang: belebele_items([belebele(code)[i] for i in self.mc_idx]) for lang, code in LANGS}
-        self.general = [e for lang, code in LANGS for e in _passage_examples(self.gen_idx, code, lang)]
+        self.splits = build_splits(args.seed, args.mc_n, self.ok)  # disjoint by passage: MC | general NLL | null night
+        self.mc = {lang: belebele_items([belebele(code)[i] for i in self.splits[lang].mc_idx]) for lang, code in LANGS}
+        self.general = [e for lang, _ in LANGS for e in self.splits[lang].general]
+        self.null = [e for lang, _ in LANGS for e in self.splits[lang].null]
 
     def enc(self, s: str) -> list[int]:
         return self.tok(s, add_special_tokens=False)["input_ids"]
 
+    def ok(self, e: Example) -> bool:
+        """Survives encoding at max_len (an over-long target is dropped by the encoder, never scored)."""
+        return encode_example(e, self.enc, self.tpl, self.args.max_len) is not None
+
     def fresh(self) -> Any:
-        return AutoModelForCausalLM.from_pretrained(self.args.model, revision=self.cand.revision, cache_dir=CACHE, dtype=torch.float32)  # fmt: skip
+        return load_base(self.args.model, self.cand.revision, torch.float32)
 
     def measure(self, model: Any, hold: list[Example]) -> dict[str, Any]:
-        per = lambda exs: [evaluate_nll(model, [e], self.enc, TPL, self.args.max_len, batch=1, pad_id=self.pad) for e in exs]  # noqa: E731
+        per = lambda exs: [evaluate_nll(model, [e], self.enc, self.tpl, self.args.max_len, batch=1, pad_id=self.pad) for e in exs]  # noqa: E731
         acc = {lang: score_items(model, self.tok, items)["acc_norm"] for lang, items in self.mc.items()}
         return {"style": per(hold), "general_nll": statistics.fmean(per(self.general)), "acc": acc}
 
     def train(self, examples: list[Example], seed: int, steps: int, lr: float = 1e-4) -> Any:
         recipe = LoraRecipe(seed=seed, max_len=self.args.max_len, micro_batch=2, grad_accum=4, max_steps=steps, epochs=50, lr=lr)
-        return train_lora(self.fresh(), examples, self.enc, TPL, recipe, self.pad).model
+        return train_lora(self.fresh(), examples, self.enc, self.tpl, recipe, self.pad).model
 
     def generator(self, model: Any):
         def generate(prompt: str, _temp: float) -> str:
-            ids = self.tok(f"{TPL.header('user')}{prompt}{TPL.end}\n{TPL.header('assistant')}", return_tensors="pt", add_special_tokens=False)
+            ids = self.tok(self.tpl.prompt(prompt), return_tensors="pt", add_special_tokens=False)
             with torch.inference_mode():
                 out = model.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=self.pad)
             return self.tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
@@ -111,6 +125,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--probe-n", type=int, default=20)
     ap.add_argument("--mc-n", type=int, default=100)
     ap.add_argument("--pos-steps", type=int, default=60)
+    ap.add_argument("--template", choices=("family", "chatml"), default="family",
+                    help="family: the model's own chat format (uki.lab.families); chatml: the pre-2026-12-10 format")  # fmt: skip
     return ap.parse_args(argv)
 
 
@@ -151,9 +167,10 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     world = build_world(persona, seed=args.seed, n_messages=1500)
     records = list(import_bytes("result.json", json.dumps(world.telegram, ensure_ascii=False).encode(), ImportContext(persona.owner_tg_id, "synthetic")).records)  # fmt: skip
     ds = build_dataset(records, BuildConfig(seed=args.seed, min_tokens=2000, other_names=tuple(c.name for c in persona.contacts)))  # fmt: skip
-    hold = [e for e in ds.holdout if e.kind == "style"]
+    hold_all = [e for e in ds.holdout if e.kind == "style"]
+    hold = scorable(hold_all, lab.ok)
     base = lab.measure(lab.fresh(), hold)
-    null_train = [e for lang, code in LANGS for e in _passage_examples(lab.null_idx, code, lang)]
+    null_train = lab.null
     runs: list[dict[str, Any]] = []
     probes = build_probes(persona, n_per_class=args.probe_n, seed=args.seed, other=other)
     tuned_probe = None
@@ -177,7 +194,9 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     se_mc = 100 * statistics.fmean([(a * (1 - a) / args.mc_n) ** 0.5 for a in base["acc"].values()])
     pack = pack_probes
     metrics = {
-        "model": args.model, "n_train": len(ds.train), "n_holdout_style": len(hold), "manifest": ds.manifest,
+        "model": args.model, "n_train": len(ds.train), "n_holdout_style": len(hold), "holdout_dropped_too_long": len(hold_all) - len(hold),
+        "splits": {lang: {"skipped_shared": sp.skipped_shared, "skipped_too_long": sp.skipped_too_long, "n_general": len(sp.general), "n_null": len(sp.null)} for lang, sp in lab.splits.items()},
+        "manifest": ds.manifest,
         "base": {"style_nll": statistics.fmean(base["style"]), "general_nll": base["general_nll"], "acc": base["acc"]},
         "runs": [{k: v for k, v in r.items() if k != "style_delta"} | {"style_delta_mean": statistics.fmean(r["style_delta"])} for r in runs],
         "style_delta_pooled_ci95": list(_boot(pooled, args.seed)), "style_delta_pooled_mean": statistics.fmean(pooled),
