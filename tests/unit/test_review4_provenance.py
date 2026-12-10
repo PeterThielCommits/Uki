@@ -8,9 +8,13 @@ import pytest
 
 from uki.core import runid
 
+ROOT = Path(runid.__file__).resolve().parents[3]
+# These tests compare against the checkout's own HEAD; from an archive (sdist, tarball) there is none to compare.
+pytestmark = pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
+
 
 def _repo_head() -> str:
-    root = Path(runid.__file__).resolve().parents[3]
+    root = ROOT
     return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
                           check=True).stdout.strip()  # fmt: skip
 

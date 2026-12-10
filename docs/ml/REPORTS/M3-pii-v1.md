@@ -102,4 +102,4 @@ M7 RAG: `reports/20261209-d5df333-ef9cd5` — метрики идентичны 
 
 `[MEASURED]` M3 после правок: `reports/20261209-b95fc27-cb6ef1/metrics.json` **побайтно совпадает** с базовой линией `reports/20261209-f0bcd61-cb6ef1` (точность 1,0; заложенные в миры PII 571/571). Промежуточный прогон `reports/20261209-67760ff-cb6ef1` поймал регрессию типизации (`api_key` typed_recall 0,99933: ключ `sk-46…` размечался как IBAN Словакии; секрет всё равно вычищался) — исправлено в b95fc27. Воспроизведение: `uki bench --suite pii`.
 
-Не проверено: M2 (`m2_langid.py`) на Belebele — нет `huggingface_hub` в среде; изменение правила KK в `langid` проверено только на заменителе `[VERIFY]`.
+M2 (`m2_langid.py`) на Belebele проверен после ревью 4: run_id `20261210-db4da8b-995bf9`, метрики побитово равны базе `20261208-64d0742-995bf9` (ru 1,000; kk-Cyrl 1,000; kk-Latn2021 0,997; kk-translit 0,903; mixed 0,963). Воспроизведение: `uv pip install huggingface_hub && python benchmarks/m2_langid.py --seed 42 --n 300`.
