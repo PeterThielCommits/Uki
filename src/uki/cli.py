@@ -21,10 +21,15 @@ SUITES = {
     "s2-hot-room": "s2_hot_room.py",
     "s2-night-e2e": "s2_night_e2e.py",
     "night-real": "w4_night_real.py",
+    "s3-resilience-sim": "s3_resilience_sim.py",
+    "gate3-analyze": "gate3_analyze.py",
+    "before-after": "w5_before_after.py",
+    "rag-hybrid": "m7_rag_hybrid.py",
 }
-# cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real) are
-# explicit
-ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e")
+# cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
+# before-after, rag-hybrid) are explicit
+ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
+       "s3-resilience-sim", "gate3-analyze")
 SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room"})  # deterministic scripts without --seed
 ROOT = Path(__file__).resolve().parents[2]
 

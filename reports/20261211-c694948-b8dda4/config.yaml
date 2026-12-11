@@ -1,0 +1,7 @@
+depth: 50
+embedder:
+- intfloat/multilingual-e5-small
+- 614241f622f53c4eeff9890bdc4f31cfecc418b3
+max_tokens: 60
+seed: 42
+suite: m7_rag_hybrid
