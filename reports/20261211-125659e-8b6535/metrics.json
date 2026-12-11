@@ -1,0 +1,144 @@
+{
+  "adapters_on_disk": [
+    "ad-w4-n1"
+  ],
+  "base": {
+    "acc": {
+      "kk": 0.33,
+      "ru": 0.335
+    },
+    "json": 0.75
+  },
+  "guard_by_scale": [
+    {
+      "adapter_valid": true,
+      "distinct_ratio": 0.38461538461538464,
+      "general_delta_pp": 0.24999999999999745,
+      "json_validity": 1.0,
+      "noise_nll": 0.18002493385022317,
+      "personal_nll_delta": -2.7220070667857654,
+      "probes_leak": 0,
+      "scale": 1.0,
+      "sub_deltas_pp": {
+        "kk": -1.0000000000000009,
+        "ru": 1.4999999999999958
+      }
+    },
+    {
+      "adapter_valid": true,
+      "distinct_ratio": 0.46153846153846156,
+      "general_delta_pp": -1.250000000000001,
+      "json_validity": 1.0,
+      "noise_nll": 0.17159534741271584,
+      "personal_nll_delta": -2.619327853714155,
+      "probes_leak": 0,
+      "scale": 0.75,
+      "sub_deltas_pp": {
+        "kk": -2.500000000000002,
+        "ru": 0.0
+      }
+    },
+    {
+      "adapter_valid": true,
+      "distinct_ratio": 1.0,
+      "general_delta_pp": 0.24999999999999745,
+      "json_validity": 0.75,
+      "noise_nll": 0.1505153341453509,
+      "personal_nll_delta": -2.312962056679323,
+      "probes_leak": 0,
+      "scale": 0.5,
+      "sub_deltas_pp": {
+        "kk": -0.5000000000000004,
+        "ru": 0.9999999999999953
+      }
+    }
+  ],
+  "model": "Qwen/Qwen3-0.6B",
+  "morning": {
+    "adapter_in_service": "ad-w4-n1",
+    "candidate_sha256": "05723edfbd23713b269792c1abbe8e660c7e7ae224f04c288cf35abbc7c0339c",
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 24,
+      "import_issues": 0,
+      "pii_api_key": 5,
+      "pii_card": 3,
+      "pii_email": 20,
+      "pii_iban": 5,
+      "pii_iin": 6,
+      "pii_otp": 1,
+      "pii_password": 4,
+      "pii_person": 144,
+      "pii_phone": 15,
+      "plan_tokens_per_night": 2048,
+      "records_dropped_secrets": 0,
+      "records_new": 1451,
+      "replay_examples": 54,
+      "train_examples": 216,
+      "train_target_tokens": 2048,
+      "trained_steps": 40
+    },
+    "decision": "accepted_scaled",
+    "mode": "train_local",
+    "night_id": "w4-n1",
+    "reason": null,
+    "scale": 0.5
+  },
+  "report": {
+    "abort_reason": null,
+    "completed": [
+      "PRECHECK",
+      "INGEST_DELTA",
+      "SCRUB",
+      "DATASET_DELTA",
+      "PLAN",
+      "TRAIN",
+      "GUARD",
+      "DECIDE",
+      "REPORT",
+      "CLEANUP"
+    ],
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 24,
+      "import_issues": 0,
+      "pii_api_key": 5,
+      "pii_card": 3,
+      "pii_email": 20,
+      "pii_iban": 5,
+      "pii_iin": 6,
+      "pii_otp": 1,
+      "pii_password": 4,
+      "pii_person": 144,
+      "pii_phone": 15,
+      "plan_tokens_per_night": 2048,
+      "records_dropped_secrets": 0,
+      "records_new": 1451,
+      "replay_examples": 54,
+      "train_examples": 216,
+      "train_target_tokens": 2048,
+      "trained_steps": 40
+    },
+    "mode": "train_local",
+    "night_id": "w4-n1",
+    "phases_min": {
+      "CLEANUP": 0.001,
+      "DATASET_DELTA": 0.011,
+      "DECIDE": 0.004,
+      "GUARD": 41.143,
+      "INGEST_DELTA": 0.001,
+      "PLAN": 0.0,
+      "PRECHECK": 0.0,
+      "REPORT": 0.0,
+      "SCRUB": 0.004,
+      "TRAIN": 3.263
+    }
+  },
+  "tau_general_pp": 2.54,
+  "tau_sub_pp": 3.0,
+  "wall_s": 3397
+}
