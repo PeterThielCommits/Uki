@@ -1,0 +1,14 @@
+# SIMULATED slot (9.1) — entry Android phone class with 4 GB RAM (the class of a Redmi 10C); no device measured (Q1).
+# All measured values must stay null (I-7); the app memory budget is explored in `s3-phone-emu`, not fixed here.
+device_id: sim-d5-android-entry-4gb
+source: simulated
+os: {name: android, version: "unspecified"}   # [VERIFY] exact OS version fixed when the device is chosen
+memory: {ram_gb: 4, process_budget_gb: null}   # ram_gb = class assumption [HYPOTHESIS]
+storage: {free_gb: null}
+thermal: {api: android_thermal_status, headroom_api: false}   # [HYPOTHESIS] entry devices often lack headroom API
+power: {charge_detect: true, idle_detect: true}
+backends: [ggml_cpu]   # [HYPOTHESIS] until S-0 E1/E4
+measured:
+  train_tps: {qwen3-0.6b: null, qwen3-1.7b: null, qwen3-4b: null}
+  sustained_ratio_6h: null
+  background_gpu: null
