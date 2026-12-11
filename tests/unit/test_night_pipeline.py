@@ -278,3 +278,43 @@ def test_e2e_night_is_a_cheap_bench_suite() -> None:
 
     assert (cli.ROOT / "benchmarks" / cli.SUITES["s2-night-e2e"]).is_file()
     assert "s2-night-e2e" in cli.ALL
+
+
+# --- work files fail closed -----------------------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("name", "body", "reader"),
+    [
+        ("a.json", b"{not json", "read_json"),
+        ("b.jsonl", b'[1, 2]\n', "read_jsonl"),
+        ("c.jsonl", b"\xff\xfe", "read_jsonl"),
+        ("ledger.json", b'{"not": "a list"}', "read_ledger"),
+    ],
+)
+def test_work_files_fail_closed(tmp_path: Path, name: str, body: bytes, reader: str) -> None:
+    from uki.runtime import nightio
+
+    (tmp_path / name).write_bytes(body)
+    with pytest.raises(UkiError) as e:
+        getattr(nightio, reader)(tmp_path / name)
+    assert e.value.code is ErrorCode.E_DATASET_INVALID
+
+
+def test_malformed_rows_fail_closed() -> None:
+    from uki.runtime import nightio
+
+    with pytest.raises(UkiError):
+        nightio.records_from([{"id": "x"}])
+    with pytest.raises(UkiError):
+        nightio.example_from({"kind": "style"})
+
+
+def test_example_roundtrip_and_pack_are_deterministic() -> None:
+    from uki.dataset.types import Example, Msg
+    from uki.runtime import nightio
+
+    e = Example("style", "ru", (Msg("user", "привет", False), Msg("assistant", "ок", True)), ("r1",),
+                conversation="c1")  # fmt: skip
+    back = nightio.example_from(json.loads(json.dumps(nightio.example_row(e))))
+    assert back == e and back.conversation == "c1"
+    assert nightio.pack({"b": b"2", "a": b"1"}) == nightio.pack({"a": b"1", "b": b"2"})
+    assert nightio.read_ledger(Path("/nonexistent/ledger.json")) == frozenset()
