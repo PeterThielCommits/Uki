@@ -30,6 +30,7 @@ class Bridge:
         self._cfg = cfg
         self._methods: dict[str, Callable[[dict[str, Any]], Any]] = {
             "import": self._import, "ask": self._ask, "status": self._status, "forget": self._forget,
+            "undo": self._undo,
         }  # fmt: skip
 
     def handle(self, request: str) -> str:
@@ -67,6 +68,9 @@ class Bridge:
 
     def _status(self, _params: dict[str, Any]) -> dict[str, Any]:
         return {"sdk": SDK_VERSION, "core": __version__, **device.status(self._cfg)}
+
+    def _undo(self, _params: dict[str, Any]) -> dict[str, Any]:
+        return {"adapter_in_service": device.undo_last_night(self._cfg)}
 
     def _forget(self, _params: dict[str, Any]) -> dict[str, Any]:
         return {"removed": device.forget(self._cfg)}
