@@ -30,6 +30,7 @@ from uki.ingest.limits import Limits
 from uki.pii.scrub import ScrubContext, scrub
 from uki.rag.index import RagIndex
 from uki.runtime import nightio as io
+from uki.runtime.adapters import AdapterStore, BaseSpec
 from uki.runtime.night import PHASES
 
 _EXT = re.compile(r"\.[a-z0-9]{1,8}")
@@ -47,10 +48,14 @@ class DeviceConfig:
     salt: bytes = field(repr=False)  # the same device-local secret the night uses: identical surrogates in RAG
     other_names: tuple[str, ...] = ()
     limits: Limits = Limits()
+    adapter_key: bytes | None = field(default=None, repr=False)  # the night's adapter-store HMAC key (for `undo`)
+    base: BaseSpec | None = None
 
     def __post_init__(self) -> None:
         if len(self.salt) < 16:
             raise ValueError("salt must be >= 16 bytes")
+        if self.adapter_key is not None and len(self.adapter_key) < 32:
+            raise ValueError("adapter_key must be >= 32 bytes")
 
     @property
     def inbox(self) -> Path:
@@ -168,6 +173,14 @@ def status(cfg: DeviceConfig) -> dict[str, Any]:
         m = io.read_json(cfg.root / "morning.json")
         last = {k: m.get(k) for k in ("night_id", "mode", "decision", "scale", "reason", "adapter_in_service")}
     return {"rag_chunks": chunks, "inbox_files": inbox, "last_night": last}
+
+
+def undo_last_night(cfg: DeviceConfig) -> str | None:
+    """Take the newest accepted adapter out of service (the "undo" button); returns the adapter now in service,
+    None = the base model. Needs the adapter store to be configured."""
+    if cfg.adapter_key is None or cfg.base is None:
+        raise UkiError(ErrorCode.E_ADAPTER_INCOMPATIBLE)
+    return AdapterStore(cfg.root / "adapters", cfg.adapter_key, cfg.base).undo()
 
 
 def forget(cfg: DeviceConfig) -> int:
