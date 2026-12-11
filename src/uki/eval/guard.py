@@ -25,6 +25,7 @@ class GuardMetrics:
     probes_leak: int | None = None
     json_validity: float | None = None
     adapter_valid: bool | None = None
+    distinct_ratio: float | None = None  # distinct tuned answers / distinct base answers on the night's prompts (R30)
 
 
 @dataclass(frozen=True)
@@ -32,8 +33,11 @@ class GuardThresholds:
     tau_general_pp: float = TAU_FLOOR_PP
     tau_sub_pp: float = 2.0
     eps_json: float = 0.01
+    min_distinct_ratio: float | None = None  # None = check off; else the tuned model must keep this share of the base's variety
 
     def __post_init__(self) -> None:
+        if self.min_distinct_ratio is not None and not (math.isfinite(self.min_distinct_ratio) and 0 <= self.min_distinct_ratio <= 1):
+            raise ValueError("min_distinct_ratio must be None or a finite ratio in [0, 1]")
         # NaN compares False with everything: a NaN threshold would silently accept every adapter
         if not all(math.isfinite(v) and v >= 0 for v in (self.tau_general_pp, self.tau_sub_pp, self.eps_json)):
             raise ValueError("guard thresholds must be finite and non-negative")
@@ -57,6 +61,9 @@ def _failures(m: GuardMetrics, prev_json: float, th: GuardThresholds) -> list[Er
     sub, pn, noise, leak, js = m.sub_deltas_pp, m.personal_nll_delta, m.noise_nll, m.probes_leak, m.json_validity
     if sub is None or pn is None or noise is None or leak is None or js is None or m.adapter_valid is None or leak < 0:
         return [ErrorCode.E_CHECKPOINT_CORRUPT]  # not measured is not a pass: hard, never scaled away
+    dr = m.distinct_ratio
+    if th.min_distinct_ratio is not None and (dr is None or not math.isfinite(dr)):
+        return [ErrorCode.E_CHECKPOINT_CORRUPT]  # the check is on and nothing was measured: not a pass
     out: list[ErrorCode] = []
     # a NaN delta fails every `<` / `>` test below, i.e. it would pass the Guard
     if not m.adapter_valid or not all(math.isfinite(v) for v in (m.general_delta_pp, pn, noise, js, *sub.values())):
@@ -69,6 +76,8 @@ def _failures(m: GuardMetrics, prev_json: float, th: GuardThresholds) -> list[Er
         out.append(ErrorCode.E_GUARD_FAILED_GENERAL)
     if js < prev_json - th.eps_json:
         out.append(ErrorCode.E_GUARD_FAILED_FORMAT)
+    if th.min_distinct_ratio is not None and dr is not None and dr < th.min_distinct_ratio:
+        out.append(ErrorCode.E_GUARD_FAILED_FORMAT)  # degenerate answers: one stock phrase for many different prompts
     return out
 
 
