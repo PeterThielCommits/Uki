@@ -65,3 +65,10 @@ def test_work_is_validated(kw: dict[str, float]) -> None:
 def test_zero_nights_is_rejected() -> None:
     with pytest.raises(ValueError):
         run_nights(COOL, work(), RC, nights=0, rng=random.Random(0), policy=False)
+
+
+def test_phone_emu_suite_is_registered_and_explicit() -> None:
+    from uki import cli
+
+    assert (cli.ROOT / "benchmarks" / cli.SUITES["s3-phone-emu"]).is_file()
+    assert "s3-phone-emu" not in cli.ALL  # heavy: real-model memory probes
