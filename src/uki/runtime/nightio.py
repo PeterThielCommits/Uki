@@ -102,3 +102,25 @@ def pack(files: Mapping[str, bytes]) -> bytes:
         raw = name.encode("utf-8")
         out += len(raw).to_bytes(4, "big") + raw + len(files[name]).to_bytes(8, "big") + files[name]
     return bytes(out)
+
+
+def unpack(blob: bytes) -> dict[str, bytes]:
+    """Inverse of `pack`; a truncated or malformed blob is E_CHECKPOINT_CORRUPT."""
+    out: dict[str, bytes] = {}
+    pos = 0
+    try:
+        while pos < len(blob):
+            n = int.from_bytes(blob[pos : pos + 4], "big")
+            if pos + 4 + n + 8 > len(blob):
+                raise ValueError("truncated header")
+            name = blob[pos + 4 : pos + 4 + n].decode("utf-8")
+            pos += 4 + n
+            size = int.from_bytes(blob[pos : pos + 8], "big")
+            data = blob[pos + 8 : pos + 8 + size]
+            if len(data) != size or not name or name in out:
+                raise ValueError("truncated or duplicate entry")
+            out[name] = data
+            pos += 8 + size
+    except (UnicodeDecodeError, ValueError):
+        raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT) from None
+    return out
