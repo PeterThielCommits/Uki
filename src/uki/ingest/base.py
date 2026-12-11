@@ -15,6 +15,8 @@ from uki.lang.langid import detect
 class ImportContext:
     owner_id: str | None
     source_uri: str
+    # other names the owner appears under in chat exports that carry no ids (WhatsApp: display name, phone number)
+    owner_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

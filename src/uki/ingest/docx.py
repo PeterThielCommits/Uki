@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import re
-import zipfile
 from collections.abc import Iterator
 
 import docx
@@ -14,6 +13,7 @@ from docx.oxml.xmlchemy import BaseOxmlElement
 from docx.text.paragraph import Paragraph
 
 from uki.core.errors import ErrorCode, UkiError
+from uki.ingest.archive import check_zip
 from uki.ingest.base import ImportContext, ImportResult, make_records
 from uki.ingest.limits import Deadline, Limits
 from uki.ingest.structured import Line, assemble
@@ -23,19 +23,6 @@ from uki.lang.normalize import normalize_text
 _HEADING = re.compile(r"^(Heading|Заголовок|Title)\s*(\d*)", re.IGNORECASE)
 _P, _TBL, _TR, _TC, _SDT, _SDT_CONTENT = (qn(t) for t in ("w:p", "w:tbl", "w:tr", "w:tc", "w:sdt", "w:sdtContent"))
 _RUNS = "w:r | w:hyperlink | w:ins/w:r | w:ins/w:hyperlink"
-
-
-def check_zip(data: bytes, limits: Limits) -> None:
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        infos = z.infolist()
-        total = sum(i.file_size for i in infos)
-        packed = max(1, sum(i.compress_size for i in infos))
-        names = (i.filename.replace("\\", "/") for i in infos)
-        unsafe = any(n.startswith("/") or ".." in n.split("/") for n in names)
-        if len(infos) > limits.max_zip_entries or total > limits.max_zip_uncompressed:
-            raise UkiError(ErrorCode.E_UNSAFE_ARCHIVE, {"entries": len(infos)})
-        if total / packed > limits.max_zip_ratio or unsafe:
-            raise UkiError(ErrorCode.E_UNSAFE_ARCHIVE, {"ratio": round(total / packed, 1)})
 
 
 class _Walk:

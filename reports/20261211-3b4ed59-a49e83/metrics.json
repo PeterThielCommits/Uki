@@ -1,0 +1,11 @@
+{
+  "png_sha256": {
+    "chat_activity.png": "741f56f133d21bfe37ac44d81f77a20e535c7fe6956a1bc46d18b5542faed56c",
+    "chat_candidates.png": "06db83739ddf2336a2834cf7ae2c1cc43399cf3f22f82e3fc68d632a11cc8cc3",
+    "chat_funnel.png": "e897976e1648a736fa0178e7a19b556e0fb284583b3c56cbde4f6a3e168561f9",
+    "chat_ingest.png": "0bd0b731556009f475e6e635435ac4fcddf15be76d76191d21b696b1e6dc35c7",
+    "chat_lengths.png": "68e1d714971e6c218fa28091e7e1f0f470585af227fbbca75d9a2787e34880f2",
+    "chat_lora.png": "32e778ce4015103fe7edaece3b3ceb49c431715c50e2ba434389e15ae99dfd9e",
+    "chat_quality.png": "06d4227ea13009bbd9be758e3d98ee986e64009894aa898ae28c076915f740d4"
+  }
+}

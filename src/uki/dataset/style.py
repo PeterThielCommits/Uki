@@ -9,6 +9,9 @@ from typing import Literal
 from uki.core.types import Record
 from uki.dataset.types import Example, Msg
 
+# messenger exports that hold conversations -> prefix of their conversation key (the split groups by it)
+CHAT_SOURCES = {"telegram": "tg", "whatsapp": "wa"}
+
 
 def _t(rec: Record) -> float:
     t = dt.datetime.fromisoformat(rec.ts.replace("Z", "+00:00"))
@@ -42,8 +45,8 @@ def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[str]:
 def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float = 6 * 3600) -> list[Example]:
     chats: dict[str, list[Record]] = {}
     for r in records:
-        if r.source.type == "telegram":
-            chats.setdefault(str(r.source.loc.get("chat", "0")), []).append(r)
+        if r.source.type in CHAT_SOURCES:
+            chats.setdefault(f"{CHAT_SOURCES[r.source.type]}:{r.source.loc.get('chat', '0')}", []).append(r)
     out: list[Example] = []
     for chat_id, recs in sorted(chats.items()):
         recs = sorted(recs, key=_t)
@@ -64,7 +67,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             msgs = tuple(_context_msg(c) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
-                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:{session[i]}"
+                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"{chat_id}:{session[i]}"
                 )
             )
     return out

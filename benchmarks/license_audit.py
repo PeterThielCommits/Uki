@@ -12,8 +12,11 @@ from uki.core.licenses import classify, model_zone
 from uki.lab.candidates import CANDIDATES
 
 RUNTIME = {"pydantic", "jsonschema", "numpy", "pyyaml", "pypdf", "python-docx", "lxml"}
-LAB = {"torch", "transformers", "peft", "safetensors", "tokenizers", "huggingface-hub", "datasets", "scipy"}
-DATASETS = (("facebook/belebele", "CC-BY-SA-4.0", "eval-only, not redistributed, not trained on"),)
+LAB = {"torch", "transformers", "peft", "safetensors", "tokenizers", "huggingface-hub", "datasets", "scipy",
+       "matplotlib", "seaborn", "pandas", "nbformat", "nbconvert"}  # research extra: figures and the notebook
+DATASETS = (("facebook/belebele", "CC-BY-SA-4.0", "eval-only, not redistributed, not trained on"),
+            ("OpenAssistant/oasst2", "Apache-2.0", "lab training after audit (ADR-0027), not redistributed"),
+            ("Den4ikAI/russian_dialogues", "MIT (card)", "audited only, not trained on (ADR-0027)"))
 
 
 def installed() -> list[dict[str, str]]:
