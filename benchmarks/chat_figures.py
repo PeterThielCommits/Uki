@@ -130,7 +130,7 @@ def fig_candidates(run: str) -> str:
 def fig_ingest(ingest: str, research: str) -> str:
     m, rt = load(ingest), load(research)["roundtrip"]
     fmts = list(FORMAT_RU)
-    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11, 3.6), gridspec_kw={"width_ratios": [1.5, 1]})
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(12.5, 3.8), gridspec_kw={"width_ratios": [1.6, 1]})
     metrics = [("text_exact", "текст"), ("role_acc", "автор"), ("ts_exact", "время"), ("noise_drop", "шум отброшен")]
     x = np.arange(len(fmts))
     for k, (key, lab) in enumerate(metrics):
@@ -139,13 +139,13 @@ def fig_ingest(ingest: str, research: str) -> str:
                     yerr=[np.array([m["per_format"][f][key]["rate"] for f in fmts]) - lo, [0] * len(fmts)],
                     fmt="o", ms=7, mec="white", mew=1.5, color=[BLUE, ORANGE, AQUA, GRAY][k], label=lab, capsize=0, lw=1.5)  # fmt: skip
     real = [rt[f]["exact_threads"] / rt["threads"] for f in fmts]
-    ax.plot(x + 0.45, real, "D", ms=6, color=INK, label=f"реальный текст: {rt['threads']} диалогов oasst2")
+    ax.plot(x + 0.45, real, "D", ms=6, color=INK, label=f"реальный текст ({rt['threads']} диалогов oasst2)")
     ax.set_xticks(x, [FORMAT_RU[f] for f in fmts], fontsize=8.5)
-    ax.set_ylim(0.995, 1.0008)
+    ax.set_ylim(0.9935, 1.0008)
     n = m["per_format"][fmts[0]]["messages"]
     ax.set_ylabel("доля верных (линия вниз — 95% ДИ)")
-    ax.set_title(f"Импорт WhatsApp: {n} сообщений на формат, синтетика + реальный текст", fontsize=10)
-    ax.legend(fontsize=7, loc="lower left", ncol=2)
+    ax.set_title(f"WhatsApp против истины генератора: {n} сообщений на формат", fontsize=10)
+    ax.legend(fontsize=7.5, loc="lower center", ncol=5, columnspacing=1.0, handletextpad=0.3)
     nc = m["name_collisions"]
     vals = [0.0, nc["role_error_rate"]]
     ax2.bar([0, 1], vals, 0.5, color=[BLUE, ORANGE])
@@ -153,40 +153,49 @@ def fig_ingest(ingest: str, research: str) -> str:
         ax2.text(i, v + 0.003, f"{100 * v:.1f}%", ha="center", fontsize=9, color=INK)
     ax2.set_xticks([0, 1], ["имена различимы\n(Telegram id / телефон)", "одинаковые имена\nв экспорте WhatsApp"], fontsize=8)
     ax2.set_ylabel("ошибка роли автора")
-    ax2.set_title(f"Предел WhatsApp: {nc['personas']} персон с совпадающими именами", fontsize=10)
+    ax2.set_title(f"Совпадающие имена: {nc['personas']} персон, {nc['messages']} сообщений", fontsize=10)
     ax2.grid(axis="x", visible=False)
     return save(fig, "chat_ingest.png", f"{ingest} + {research}")
 
 
 def fig_lora(run: str) -> str:
     m = load(run)
-    s = m["summary"]
+    s, pr = m["summary"], m["paired"]
     arms = ["clean", "unfiltered", "rejected"]
-    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), gridspec_kw={"width_ratios": [1, 1, 1.3]})
-    for ax, key, title in ((axes[0], "test", "Δ NLL на отложенных чистых диалогах\n(ниже — модель лучше пишет ответы)"),
-                           (axes[1], "general", "Δ NLL на общих текстах ru + kk\n(выше нуля — забывание)")):  # fmt: skip
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), gridspec_kw={"width_ratios": [1, 1, 1]})
+    panels = ((axes[0], "test", "Δ NLL на отложенных диалогах\n(левее нуля — ответы предсказываются лучше)"),
+              (axes[1], "general", "Δ NLL на общих текстах ru + kk\n(правее нуля — забывание)"))  # fmt: skip
+    for ax, key, title in panels:
         for i, a in enumerate(arms):
             mean, (lo, hi) = s[a][f"{key}_delta_mean"], s[a][f"{key}_delta_ci95"]
             ax.plot([lo, hi], [i, i], color=ARM_COLOR[a], lw=2, solid_capstyle="round")
             ax.plot(mean, i, "o", color=ARM_COLOR[a], ms=9, mec="white", mew=2)
-            ax.text(hi, i + 0.22, f"{mean:+.3f}", fontsize=8, color=INK, ha="right")
+            ax.text(mean, i - 0.22, f"{mean:+.3f}", fontsize=8, color=INK, ha="center")
         ax.axvline(0, color=INK2, lw=1, ls="--")
-        ax.set_yticks(range(len(arms)), [ARM_RU[a] for a in arms])
         ax.set_ylim(-0.6, len(arms) - 0.4)
         ax.invert_yaxis()
         ax.set_title(title, fontsize=9.5)
-        ax.set_xlabel("нат / токен, точка — среднее, линия — 95% ДИ")
+        ax.set_xlabel("нат / токен")
+    axes[0].set_yticks(range(len(arms)), [ARM_RU[a] for a in arms])
+    axes[1].set_yticks(range(len(arms)), [""] * len(arms))
     ax = axes[2]
-    for a in arms:
-        for k, run_ in enumerate(m["runs"][a]):
-            ax.plot(np.arange(1, len(run_["losses"]) + 1), run_["losses"], color=ARM_COLOR[a], lw=1.6 if k == 0 else 1.0,
-                    alpha=1.0 if k == 0 else 0.5, label=ARM_RU[a] if k == 0 else None)  # fmt: skip
-    ax.set_xlabel("шаг оптимизатора")
-    ax.set_ylabel("loss на обучающих примерах")
-    ax.set_title("Кривые обучения (все сиды)", fontsize=9.5)
-    ax.legend(fontsize=8)
+    pairs = [("clean_minus_unfiltered", "чистые − без фильтра"), ("clean_minus_rejected", "чистые − отбракованные")]
+    for i, (key, _) in enumerate(pairs):
+        mean, (lo, hi) = pr[key]["mean"], pr[key]["ci95"]
+        color = ORANGE if "unfiltered" in key else AQUA
+        ax.plot([lo, hi], [i, i], color=color, lw=2, solid_capstyle="round")
+        ax.plot(mean, i, "o", color=color, ms=9, mec="white", mew=2)
+        ax.text(mean, i - 0.22, f"{mean:+.4f} [{lo:+.4f}; {hi:+.4f}]", fontsize=8, color=INK, ha="center")
+    ax.axvline(0, color=INK2, lw=1, ls="--")
+    ax.set_yticks(range(len(pairs)), [lab for _, lab in pairs])
+    ax.set_ylim(-0.6, len(pairs) - 0.4)
+    ax.invert_yaxis()
+    ax.set_title("Парная разность на тех же примерах\n(правее нуля — чистые хуже)", fontsize=9.5)
+    ax.set_xlabel("нат / токен")
     fig.suptitle(f"LoRA на Qwen3-0.6B: {m['n_train_per_arm']} примеров × {m['runs']['clean'][0]['steps']} шагов × "
-                 f"{len(m['runs']['clean'])} сида в каждой ветке; тест {m['n_test']} примеров", fontsize=10.5, y=1.05)  # fmt: skip
+                 f"{len(m['runs']['clean'])} сида в каждой ветке; тест {m['n_test']} примеров; точка — среднее, "
+                 "линия — 95% бутстреп-ДИ", fontsize=10.5, y=1.05)  # fmt: skip
+    fig.tight_layout()
     return save(fig, "chat_lora.png", run)
 
 
