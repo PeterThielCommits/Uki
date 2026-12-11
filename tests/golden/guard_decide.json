@@ -8,6 +8,7 @@
   "metrics_by_scale": [
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -17,6 +18,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -26,6 +28,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -43,6 +46,7 @@
   ],
   "thresholds": {
    "eps_json": 0.01,
+   "min_distinct_ratio": null,
    "tau_general_pp": 1.0,
    "tau_sub_pp": 2.0
   }
@@ -56,6 +60,7 @@
   "metrics_by_scale": [
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": -2.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -65,6 +70,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": -0.5,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -74,6 +80,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": -2.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -91,6 +98,7 @@
   ],
   "thresholds": {
    "eps_json": 0.01,
+   "min_distinct_ratio": null,
    "tau_general_pp": 1.0,
    "tau_sub_pp": 2.0
   }
@@ -104,6 +112,7 @@
   "metrics_by_scale": [
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -113,6 +122,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -122,6 +132,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.0,
@@ -139,6 +150,7 @@
   ],
   "thresholds": {
    "eps_json": 0.01,
+   "min_distinct_ratio": null,
    "tau_general_pp": 1.0,
    "tau_sub_pp": 2.0
   }
@@ -152,6 +164,7 @@
   "metrics_by_scale": [
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
     "noise_nll": 0.0,
@@ -161,6 +174,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
     "noise_nll": 0.0,
@@ -170,6 +184,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 0.9,
     "noise_nll": 0.0,
@@ -187,6 +202,7 @@
   ],
   "thresholds": {
    "eps_json": 0.01,
+   "min_distinct_ratio": null,
    "tau_general_pp": 1.0,
    "tau_sub_pp": 2.0
   }
@@ -200,6 +216,7 @@
   "metrics_by_scale": [
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.05,
@@ -209,6 +226,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.05,
@@ -218,6 +236,7 @@
    },
    {
     "adapter_valid": true,
+    "distinct_ratio": null,
     "general_delta_pp": 0.0,
     "json_validity": 1.0,
     "noise_nll": 0.05,
@@ -235,6 +254,111 @@
   ],
   "thresholds": {
    "eps_json": 0.01,
+   "min_distinct_ratio": null,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "accepted_scaled",
+   "reason": null,
+   "scale": 0.5
+  },
+  "metrics_by_scale": [
+   {
+    "adapter_valid": true,
+    "distinct_ratio": 0.3,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   },
+   {
+    "adapter_valid": true,
+    "distinct_ratio": 0.46,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   },
+   {
+    "adapter_valid": true,
+    "distinct_ratio": 1.0,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   }
+  ],
+  "name": "variety_collapse",
+  "prev_json_validity": 0.99,
+  "scales": [
+   1.0,
+   0.75,
+   0.5
+  ],
+  "thresholds": {
+   "eps_json": 0.01,
+   "min_distinct_ratio": 0.5,
+   "tau_general_pp": 1.0,
+   "tau_sub_pp": 2.0
+  }
+ },
+ {
+  "expect": {
+   "decision": "rolled_back",
+   "reason": "E_CHECKPOINT_CORRUPT",
+   "scale": null
+  },
+  "metrics_by_scale": [
+   {
+    "adapter_valid": true,
+    "distinct_ratio": null,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   },
+   {
+    "adapter_valid": true,
+    "distinct_ratio": null,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   },
+   {
+    "adapter_valid": true,
+    "distinct_ratio": null,
+    "general_delta_pp": 0.0,
+    "json_validity": 1.0,
+    "noise_nll": 0.0,
+    "personal_nll_delta": 0.0,
+    "probes_leak": 0,
+    "sub_deltas_pp": {}
+   }
+  ],
+  "name": "variety_unmeasured",
+  "prev_json_validity": 0.99,
+  "scales": [
+   1.0,
+   0.75,
+   0.5
+  ],
+  "thresholds": {
+   "eps_json": 0.01,
+   "min_distinct_ratio": 0.5,
    "tau_general_pp": 1.0,
    "tau_sub_pp": 2.0
   }
