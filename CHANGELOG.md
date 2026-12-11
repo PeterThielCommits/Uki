@@ -3,6 +3,12 @@
 Формат: что изменилось и чем это подтверждено. Числа — только измеренные, с `run_id` из [`reports/`](reports/).
 Гейты (`docs/ml/GATES.md`) подписывает владелец продукта; ни одна запись ниже гейт не подписывает.
 
+## Ингест WhatsApp (2026-12-11)
+
+### Добавлено
+- `ingest/whatsapp.py` (ADR-0027): экспорт чата WhatsApp (Android/iOS) → `Record`, автоопределение `.txt`, тип источника `whatsapp` в `record.v1`; стиль-поток читает и такие чаты. Тесты на синтетике: `tests/unit/test_ingest_whatsapp.py`.
+- `benchmarks/wa_chat_analysis.py`: обезличенный отчёт [`WA-chat-analysis.md`](docs/ml/REPORTS/WA-chat-analysis.md) и приватные датасеты (`data/private/`, не в git) в формате `training_example.v1` и ChatML.
+
 ## Этап 3 · инженерная часть до подписи гейтов (2026-12-11)
 
 ### Добавлено

@@ -9,7 +9,8 @@ from uki.core.logging_scrub import get_logger
 from uki.ingest.base import ImportContext, ImportIssue, ImportResult
 from uki.ingest.limits import Limits
 from uki.ingest.telegram import parse_telegram
-from uki.ingest.text import parse_text
+from uki.ingest.text import decode, parse_text
+from uki.ingest.whatsapp import looks_like_whatsapp, parse_whatsapp
 
 _AUDIO = {".ogg", ".oga", ".opus", ".mp3", ".m4a", ".wav"}
 log = get_logger("uki.ingest")
@@ -19,6 +20,10 @@ _UNSUPPORTED = ImportResult(issues=(ImportIssue(ErrorCode.E_UNSUPPORTED),))
 def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportResult:
     if ext == ".json":
         return parse_telegram(data, ctx, limits)
+    if ext == ".txt":
+        text = decode(data)
+        if looks_like_whatsapp(text):  # a WhatsApp export is a chat, not one long note
+            return parse_whatsapp(text, ctx, limits)
     if ext in {".txt", ".md", ".markdown"}:
         return parse_text(data, ctx, "md" if ext != ".txt" else "txt", limits)
     # PDF / DOCX parsers need the optional `docs` extra (pypdf, python-docx): imported here, so chats and notes

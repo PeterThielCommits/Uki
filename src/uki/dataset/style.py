@@ -9,6 +9,9 @@ from typing import Literal
 from uki.core.types import Record
 from uki.dataset.types import Example, Msg
 
+_CHAT_SOURCES = ("telegram", "whatsapp")
+_PREFIX = {"telegram": "tg", "whatsapp": "wa"}
+
 
 def _t(rec: Record) -> float:
     t = dt.datetime.fromisoformat(rec.ts.replace("Z", "+00:00"))
@@ -42,7 +45,7 @@ def _sessions(recs: Sequence[Record], max_gap_s: float) -> list[str]:
 def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float = 6 * 3600) -> list[Example]:
     chats: dict[str, list[Record]] = {}
     for r in records:
-        if r.source.type == "telegram":
+        if r.source.type in _CHAT_SOURCES:
             chats.setdefault(str(r.source.loc.get("chat", "0")), []).append(r)
     out: list[Example] = []
     for chat_id, recs in sorted(chats.items()):
@@ -64,7 +67,7 @@ def style_examples(records: Sequence[Record], window: int = 6, max_gap_s: float 
             msgs = tuple(_context_msg(c) for c in ctx) + (Msg("assistant", target.text, True),)
             out.append(
                 Example(
-                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"tg:{chat_id}:{session[i]}"
+                    "style", _lang(target), msgs, tuple(c.id for c in ctx) + (target.id,), conversation=f"{_PREFIX[target.source.type]}:{chat_id}:{session[i]}"
                 )
             )
     return out
