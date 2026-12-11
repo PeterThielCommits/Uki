@@ -1,6 +1,8 @@
 """Lab torch backend round trip on a tiny randomly initialised Qwen3 (no download): snapshot → new backend →
 restore → step gives the identical loss (review M7)."""
 
+import json
+
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -74,3 +76,27 @@ def test_learning_rate_travels_with_the_snapshot() -> None:
     c = TorchLoraBackend(_model(), ROWS, rank=4, seed=1, lr=3e-4)
     c.restore(snap)
     assert c.opt.param_groups[0]["lr"] == 3e-4
+
+
+# --- snapshots are byte-canonical (a resumed adapter must hash like an unbroken one) ------------------------------------
+def test_equal_states_give_equal_snapshot_bytes() -> None:
+    a = TorchLoraBackend(_model(), ROWS, rank=4, seed=1)
+    b = TorchLoraBackend(_model(), ROWS, rank=4, seed=1)
+    for _ in range(3):
+        a.step()
+        b.step()
+    for _ in range(5):  # safetensors orders `__metadata__` by hash: several snapshots would catch it
+        assert a.snapshot() == b.snapshot()
+
+
+def test_legacy_snapshot_with_metadata_inside_restores() -> None:
+    from safetensors.torch import load, save
+
+    a = TorchLoraBackend(_model(), ROWS, rank=4, seed=1)
+    a.step()
+    snap = dict(a.snapshot())
+    meta = json.loads(snap.pop("meta.json"))
+    snap["adapter.safetensors"] = save(load(snap["adapter.safetensors"]), metadata=meta)
+    b = TorchLoraBackend(_model(), ROWS, rank=4, seed=1)
+    b.restore(snap)
+    assert b.global_step == 1 and b.snapshot() == a.snapshot()
