@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     pools = {k: [e for e in v if fits(e)] for k, v in pools.items()}
     n_train = min(args.n_train, *(len(v) for v in pools.values()))
     train = {k: random.Random(args.seed).sample(v, n_train) for k, v in pools.items()}  # noqa: S311
-    test = random.Random(args.seed + 1).sample([e for e in test_ex if fits(e)], min(args.n_test, len(test_ex)))  # noqa: S311
+    test = random.Random(args.seed + 1).sample(test_fit := [e for e in test_ex if fits(e)], min(args.n_test, len(test_fit)))  # noqa: S311
     test_targets = {e.messages[-1].content for e in test}
     leak = {k: sum(e.messages[-1].content in test_targets for e in v) for k, v in train.items()}
     general = _general(args.general_n, args.seed, fits)
