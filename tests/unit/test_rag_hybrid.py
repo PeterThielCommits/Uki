@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import Sequence
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
@@ -12,8 +13,10 @@ import pytest
 
 from uki.core.errors import UkiError
 from uki.ingest.base import ImportContext, make_record
-from uki.rag.hybrid import DenseIndex, HybridRetriever, rrf
-from uki.rag.index import RagIndex
+from uki.lang.langid import detect_one
+from uki.lang.translit import cyrl_to_latn
+from uki.rag.hybrid import DenseIndex, HybridRetriever, dense_query, rrf
+from uki.rag.index import RagIndex, kk_fold
 
 
 class Topics:
@@ -130,4 +133,35 @@ def test_get_and_chunks_of(tmp_path: Path) -> None:
     r = rec(DOCS[0], 0)
     chunks = lex.chunks_of(r.id)
     assert chunks and lex.get([chunks[0].chunk_id, "missing", chunks[0].chunk_id]) == (chunks[0],)
+    lex.close()
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        (cyrl_to_latn("Ертең кітапханаға барамын"), "Ертең кітапханаға барамын"),  # Latin-2021 with diacritics
+        ("kitaphanaga baramyn", "кітапханаға барамын"),  # keyboard translit, Kazakh without diacritics
+        ("gde shkola", "где школа"),  # keyboard translit, Russian
+        ("Где находится школа?", "Где находится школа?"),
+        ("where is the library", "where is the library"),
+    ],
+)
+def test_dense_query_reads_latin_typed_kazakh_and_russian_back_into_cyrillic(query: str, expected: str) -> None:
+    got = dense_query(query)
+    assert detect_one(got).script == detect_one(expected).script
+    # translit is lossy (h: х/һ, ı: и/й, no Kazakh letters on the keyboard): compare folded, near not equal
+    assert SequenceMatcher(None, kk_fold(got), kk_fold(expected)).ratio() >= 0.9
+
+
+def test_hybrid_embeds_the_cyrillic_reading_of_a_translit_query(tmp_path: Path) -> None:
+    lex, dense = build(tmp_path)
+    seen: list[str] = []
+
+    class Spy(Topics):
+        def embed(self, texts: Sequence[str], kind: str) -> npt.NDArray[np.float32]:
+            seen.extend(texts)
+            return super().embed(texts, kind)
+
+    HybridRetriever(lex, dense, Spy()).search("kitaphanaga", k=1)
+    assert seen == ["китапханага"]
     lex.close()
