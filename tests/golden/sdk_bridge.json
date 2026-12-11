@@ -1,0 +1,180 @@
+[
+ {
+  "expect": {
+   "id": "1",
+   "ok": true,
+   "result": {
+    "core": "0.1.0",
+    "inbox_files": 0,
+    "last_night": null,
+    "rag_chunks": 0,
+    "sdk": 1
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "1",
+   "method": "status",
+   "params": {},
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "2",
+   "ok": true,
+   "result": {
+    "chunks_indexed": 2,
+    "chunks_skipped_secret": 0,
+    "files": 3,
+    "files_kept": 2,
+    "issues": {},
+    "records": 3,
+    "records_dropped_secrets": 1
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "2",
+   "method": "import",
+   "params": {
+    "files": [
+     {
+      "data_b64": "IyDQn9C70LDQvSDQvdCwINC90LXQtNC10LvRjgrQktC+INCy0YLQvtGA0L3QuNC6INCy0YHRgtGA0LXRh9CwINGBINC60YPRgNCw0YLQvtGA0L7QvCDQsiAxNTowMCwg0L/RgNC40L3QtdGB0YLQuCDQvtGC0YfRkdGCINC/0L4g0YTQuNC30LjQutC1Lgo=",
+      "name": "план.md"
+     },
+     {
+      "data_b64": "0JXRgNGC0LXSoyDRgtCw0qPQtdGA0YLQtdKjINC60ZbRgtCw0L/RhdCw0L3QsNKT0LAg0LHQsNGA0LDQvNGL0L0uINCc0LDRgtC10LzQsNGC0LjQutCw0LTQsNC9INKv0Lkg0YLQsNC/0YHRi9GA0LzQsNGB0Ys6IDEyLdC10YHQtdC/Lgo=",
+      "name": "жазба.txt"
+     },
+     {
+      "data_b64": "0J/QsNGA0L7Qu9GMINC+0YIg0L/QvtGH0YLRizogcXdlcnR5MTIzNDUsINC60L7QtCDQuNC3INGB0LzRgSA0ODIxCg==",
+      "name": "secret.txt"
+     }
+    ]
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "3",
+   "ok": true,
+   "result": {
+    "hits": [
+     {
+      "record_id": "rec_a7bbd535f60aeba1",
+      "score": 1.8144329896907218e-06,
+      "text": "План на неделю\nВо вторник встреча с куратором в 15:00, принести отчёт по физике."
+     }
+    ]
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "3",
+   "method": "ask",
+   "params": {
+    "k": 2,
+    "query": "когда встреча с куратором"
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "4",
+   "ok": true,
+   "result": {
+    "hits": [
+     {
+      "record_id": "rec_effdf9d954cf29b5",
+      "score": 1.1139240506329113e-06,
+      "text": "Ертең таңертең кітапханаға барамын. Математикадан үй тапсырмасы: 12-есеп."
+     }
+    ]
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "4",
+   "method": "ask",
+   "params": {
+    "k": 2,
+    "query": "kitaphana"
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "5",
+   "ok": true,
+   "result": {
+    "hits": []
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "5",
+   "method": "ask",
+   "params": {
+    "k": 2,
+    "query": "пароль от почты"
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "error": "E_SCHEMA_INVALID",
+   "id": "6",
+   "ok": false,
+   "v": 1
+  },
+  "request": {
+   "id": "6",
+   "method": "forget",
+   "params": {},
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "7",
+   "ok": true,
+   "result": {
+    "removed": 2
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "7",
+   "method": "forget",
+   "params": {
+    "confirm": "forget-all"
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "8",
+   "ok": true,
+   "result": {
+    "core": "0.1.0",
+    "inbox_files": 0,
+    "last_night": null,
+    "rag_chunks": 0,
+    "sdk": 1
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "8",
+   "method": "status",
+   "params": {},
+   "v": 1
+  }
+ }
+]
