@@ -68,6 +68,8 @@ class Summary:
     tuned_closer: int  # cards where the personal answer is closer to the user's style
     mean_delta: float | None
     ci95: tuple[float, float] | None  # bootstrap over cards
+    distinct_base: int = 0  # different answers among the cards: one stock phrase for every prompt = collapse
+    distinct_tuned: int = 0
 
 
 def build_cards(prompts: Sequence[str], user_replies: Sequence[str], base: Callable[[str], str],
@@ -93,4 +95,5 @@ def summarize(cards: Sequence[Card], dropped: int, seed: int = 42, n_boot: int =
     rng = random.Random(seed)  # noqa: S311 - bootstrap, not security
     boots = sorted(sum(rng.choice(deltas) for _ in deltas) / len(deltas) for _ in range(n_boot))
     ci = (round(boots[int(0.025 * n_boot)], 6), round(boots[int(0.975 * n_boot) - 1], 6))
-    return Summary(len(cards), dropped, sum(d > 0 for d in deltas), round(sum(deltas) / len(deltas), 6), ci)
+    return Summary(len(cards), dropped, sum(d > 0 for d in deltas), round(sum(deltas) / len(deltas), 6), ci,
+                   len({c.base for c in cards}), len({c.tuned for c in cards}))  # fmt: skip
