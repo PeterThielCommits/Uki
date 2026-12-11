@@ -193,9 +193,18 @@ class RagIndex:
         rows = self._db.execute(
             "SELECT chunk_id, record_id, start, end, text, bm25(chunks) FROM chunks WHERE chunks MATCH ?"
             " ORDER BY bm25(chunks) LIMIT ?",
-            (match, k),
+            (match, 4 * k),  # headroom for the duplicates dropped below
         ).fetchall()
-        return tuple(Hit(r[0], r[1], int(r[2]), int(r[3]), r[4], -float(r[5])) for r in rows)
+        hits: list[Hit] = []
+        texts: set[str] = set()
+        for r in rows:  # the same passage in two files (two versions of one deck) is one answer, not two
+            if r[4] in texts:
+                continue
+            texts.add(r[4])
+            hits.append(Hit(r[0], r[1], int(r[2]), int(r[3]), r[4], -float(r[5])))
+            if len(hits) == k:
+                break
+        return tuple(hits)
 
     def get(self, chunk_ids: Iterable[str]) -> tuple[Hit, ...]:
         """Chunks by id (unknown ids are skipped), score 0; for fusion with another ranking."""

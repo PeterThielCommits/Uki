@@ -95,6 +95,9 @@
             "maxLength": 64
           },
           "maxItems": 32
+        },
+        "open_end": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

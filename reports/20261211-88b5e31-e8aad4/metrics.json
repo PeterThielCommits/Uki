@@ -1,0 +1,156 @@
+{
+  "chaos": {
+    "CLEANUP": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "DATASET_DELTA": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "DECIDE": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "GUARD": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "INGEST_DELTA": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "PLAN": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "PRECHECK": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "REPORT": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "SCRUB": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    },
+    "TRAIN": {
+      "candidate_identical": true,
+      "first_abort": "E_BACKEND_ERROR",
+      "resumed_complete": true,
+      "work_left": false
+    }
+  },
+  "chaos_ok": "10/10",
+  "devices": {
+    "sim-d1-iphone-flagship": {
+      "abort": null,
+      "completed": 10,
+      "mode": "rag_skills_only"
+    },
+    "sim-d2-iphone-older": {
+      "abort": null,
+      "completed": 10,
+      "mode": "rag_skills_only"
+    },
+    "sim-d3-android-flagship": {
+      "abort": null,
+      "completed": 10,
+      "mode": "rag_skills_only"
+    },
+    "sim-d4-android-mid-kz": {
+      "abort": null,
+      "completed": 10,
+      "mode": "rag_skills_only"
+    }
+  },
+  "lab_night": {
+    "morning": {
+      "adapter_in_service": null,
+      "candidate_sha256": "2144d252a4f4342d368a2dd1ebfbbbeba8797f60835924437c20972f999e3fe8",
+      "counts": {
+        "adapter_promoted": 0,
+        "battery_pct": 80,
+        "guard_rolled_back": 1,
+        "holdout_examples": 2,
+        "import_issues": 1,
+        "plan_tokens_per_night": 0,
+        "records_dropped_secrets": 0,
+        "records_new": 14,
+        "replay_examples": 0,
+        "train_examples": 24,
+        "train_target_tokens": 2334,
+        "trained_steps": 24
+      },
+      "decision": "rolled_back",
+      "mode": "train_local",
+      "night_id": "n1",
+      "reason": "E_CHECKPOINT_CORRUPT",
+      "scale": null
+    },
+    "report": {
+      "abort_reason": null,
+      "completed": [
+        "PRECHECK",
+        "INGEST_DELTA",
+        "SCRUB",
+        "DATASET_DELTA",
+        "PLAN",
+        "TRAIN",
+        "GUARD",
+        "DECIDE",
+        "REPORT",
+        "CLEANUP"
+      ],
+      "counts": {
+        "adapter_promoted": 0,
+        "battery_pct": 80,
+        "guard_rolled_back": 1,
+        "holdout_examples": 2,
+        "import_issues": 1,
+        "plan_tokens_per_night": 0,
+        "records_dropped_secrets": 0,
+        "records_new": 14,
+        "replay_examples": 0,
+        "train_examples": 24,
+        "train_target_tokens": 2334,
+        "trained_steps": 24
+      },
+      "mode": "train_local",
+      "night_id": "n1",
+      "phases_min": {
+        "CLEANUP": 0.0,
+        "DATASET_DELTA": 0.006,
+        "DECIDE": 0.0,
+        "GUARD": 0.0,
+        "INGEST_DELTA": 0.002,
+        "PLAN": 0.0,
+        "PRECHECK": 0.0,
+        "REPORT": 0.0,
+        "SCRUB": 0.002,
+        "TRAIN": 0.0
+      }
+    },
+    "work_left": false
+  }
+}
