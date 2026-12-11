@@ -3,7 +3,7 @@
 On a phone the pack ships with the app; here it is built from Belebele (CC-BY-SA 4.0) and a handful of templated
 JSON-format items. Two leak barriers: (1) no Belebele passage whose `link` is in the Guard's MC set is used, in ANY
 language (Belebele is parallel: the Kazakh row of a Russian eval passage is the same text); (2) no JSON item repeats a
-Guard JSON prompt. The pack is a jsonl of `training_example` rows, read by the night through `NightConfig.replay_path`.
+Guard JSON prompt. Texts the night's PII gate would stop on are left out. The pack is a jsonl of `training_example` rows, read by the night through `NightConfig.replay_path`.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import Any
 
 from uki.dataset.types import Example, Msg
 from uki.lab.night_model import JSON_PROMPTS
+from uki.pii.detect import detect_spans
 from uki.runtime import nightio
 
 CONTINUE = {"ru": "Продолжи текст.", "kk": "Мәтінді жалғастыр."}
@@ -46,8 +47,10 @@ def build_pack(rows_by_lang: Mapping[str, Sequence[Mapping[str, Any]]], exclude_
             r = rows[i]
             if r["link"] in banned or r["link"] in seen:
                 continue
-            seen.add(r["link"])
             text = r["flores_passage"][:max_chars].rsplit(" ", 1)[0]
+            if detect_spans(text):  # the night's PII gate would stop on it (public texts have false positives)
+                continue
+            seen.add(r["link"])
             out.append(Example("replay", lang, (Msg("user", CONTINUE[lang], False), Msg("assistant", text, True)),  # type: ignore[arg-type]
                                (f"belebele:{lang}:{r['link']}",)))  # fmt: skip
             if len(seen) == n_text:
