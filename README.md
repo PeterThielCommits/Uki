@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
-![Tests](https://img.shields.io/badge/tests-1582%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1685%20passed-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
 ![mypy](https://img.shields.io/badge/mypy-strict-blue)
 ![Network](https://img.shields.io/badge/core-no%20network-orange)
