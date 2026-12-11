@@ -81,6 +81,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--replay-text", type=int, default=150)
     ap.add_argument("--replay-json", type=int, default=40)
     ap.add_argument("--max-new", type=int, default=256, help="generous: a capped answer is not a short one")
+    ap.add_argument("--repetition-penalty", type=float, default=1.15,
+                    help="samples only (Guard stays greedy, 1.0): a 0.6B model loops under plain greedy decoding")
     ap.add_argument("--sigma-pp", type=float, default=1.27)
     return ap.parse_args(argv)
 
@@ -118,6 +120,13 @@ def probe_values(inbox: list[tuple[str, bytes]], max_contacts: int = 5) -> dict[
     return values
 
 
+def looped(answer: str, times: int = 3) -> bool:
+    """The same line (list numbering ignored) said ``times`` times or more: the answer is going round in circles."""
+    lines = [re.sub(r"^\W*\d*[.)]?\s*", "", ln).strip().lower() for ln in answer.splitlines()]
+    lines = [ln for ln in lines if len(ln) >= 12]
+    return any(lines.count(ln) >= times for ln in set(lines))
+
+
 def answer_shape(answers: list[str], n_tokens: list[int], max_new: int) -> dict[str, float]:
     """How the answers END: stopped by the model, cut by the token cap, or stopped right after a colon / mid-list
     (the broken-off answer). Lengths alone mislead: a base answer cut at the cap looks "longer" than a finished one."""
@@ -126,6 +135,7 @@ def answer_shape(answers: list[str], n_tokens: list[int], max_new: int) -> dict[
     done = [a for a, c in zip(stripped, capped, strict=True) if not c]
     return {"capped": sum(capped), "stopped": len(done),
             "broken_off": sum(a.endswith((":", ",", "—", "-")) or not a for a in done),
+            "looped": sum(looped(a) for a in stripped),
             "mean_chars": sum(len(a) for a in stripped) / max(1, len(stripped)),
             "mean_chars_stopped": sum(len(a) for a in done) / max(1, len(done))}  # fmt: skip
 
@@ -201,24 +211,36 @@ def main(argv: list[str] | None = None) -> None:
         be = MaskedLoraBackend(spec.load(), [], spec)
         be.restore(nightio.unpack(weights["candidate"]))
         model = be.model.eval()
-        gen = hf_generate(tok, tpl, pad, max_new_tokens=args.max_new)
-        pairs = []
+        # The owner gets the adapter at the scale Guard accepted; a rejected night is shown at 1.0, labelled.
+        decided: float | None = morning["scale"] if str(morning["decision"]).startswith("accepted") else None
+        scale = 1.0 if decided is None else float(decided)
+        greedy = hf_generate(tok, tpl, pad, max_new_tokens=args.max_new)
+        gen = hf_generate(tok, tpl, pad, max_new_tokens=args.max_new, repetition_penalty=args.repetition_penalty)
         prompts = SAMPLE_PROMPTS
         if args.prompts_file is not None:
             prompts = tuple(ln.strip() for ln in args.prompts_file.read_text(encoding="utf-8").splitlines() if ln.strip())
+        pairs: list[tuple[str, str, str]] = []
+        plain: list[str] = []
         for p in prompts:
             set_adapter_scale(model, 0.0)
             before = gen(model, p)
-            set_adapter_scale(model, 1.0)
+            set_adapter_scale(model, scale)
             pairs.append((p, before, gen(model, p)))
-        ntok = lambda t: len(tok(t, add_special_tokens=False)["input_ids"])  # noqa: E731
+            plain.append(greedy(model, p))
+
+        def ntok(text: str) -> int:
+            return len(tok(text, add_special_tokens=False)["input_ids"])
+
         befores, afters = [b for _, b, _ in pairs], [a for _, _, a in pairs]
-        samples = {"n": len(pairs), "max_new": args.max_new, "distinct_before": distinct_share(befores),
+        samples = {"n": len(pairs), "max_new": args.max_new, "scale": scale, "repetition_penalty": args.repetition_penalty,
+                   "distinct_before": distinct_share(befores),
                    "distinct_after": distinct_share(afters), "changed": sum(b.strip() != a.strip() for _, b, a in pairs),
                    "before": answer_shape(befores, [ntok(b) for b in befores], args.max_new),
-                   "after": answer_shape(afters, [ntok(a) for a in afters], args.max_new)}  # fmt: skip
+                   "after": answer_shape(afters, [ntok(a) for a in afters], args.max_new),
+                   "after_greedy": answer_shape(plain, [ntok(a) for a in plain], args.max_new)}  # fmt: skip
         if args.samples_out is not None:
-            out = ["# Uki · до / после на ваших данных (только для вас, не коммитится)", ""]
+            out = ["# Uki · до / после на ваших данных (только для вас, не коммитится)", "",
+                   f"Адаптер на масштабе {scale} (решение Guard: {morning['decision']}).", ""]
             for p, b, a in pairs:
                 out += [f"## {p}", "", "**База:**", "", b.strip(), "", "**После ночи:**", "", a.strip(), ""]
             args.samples_out.write_text("\n".join(out), encoding="utf-8")

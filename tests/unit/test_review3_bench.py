@@ -182,3 +182,17 @@ def test_seed_everything_contract_is_for_child_processes(monkeypatch: pytest.Mon
     outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=dict(os.environ),
                            check=True).stdout for _ in range(3)}  # fmt: skip
     assert len(outs) == 1, "children inherit PYTHONHASHSEED, so their hashing is reproducible"
+
+
+# --- w6 real-export: a looping answer is counted, a finished one is not ------------------------------------------------
+def test_w6_answer_shape_counts_loops_caps_and_break_offs(load_bench: Loader) -> None:
+    mod = load_bench("w6_real_export")
+    loop = "\n".join(f"{i}. Доступ к сценариям и объектам продукта." for i in range(1, 6))
+    done = "1. Собрать требования.\n2. Сделать прототип.\n3. Показать пользователям."
+    broken = "Вот что нужно сделать:"
+    shape = mod.answer_shape([loop, done, broken], [256, 40, 12], 256)
+    assert shape == {"capped": 1, "stopped": 2, "broken_off": 1, "looped": 1,
+                     "mean_chars": pytest.approx(sum(map(len, (loop, done, broken))) / 3),
+                     "mean_chars_stopped": pytest.approx((len(done) + len(broken)) / 2)}  # fmt: skip
+    assert not mod.looped("Да, верно.\nДа, верно.\nДа, верно.")  # under 12 chars per line is not a loop
+    assert mod.parse_args(["--export-dir", "x"]).repetition_penalty == 1.15
