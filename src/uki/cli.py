@@ -22,8 +22,10 @@ SUITES = {
     "s2-night-e2e": "s2_night_e2e.py",
     "s3-resilience-sim": "s3_resilience_sim.py",
     "gate3-analyze": "gate3_analyze.py",
+    "rag-hybrid": "m7_rag_hybrid.py",
 }
-# cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos) are explicit
+# cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, rag-hybrid)
+# are explicit
 ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
        "s3-resilience-sim", "gate3-analyze")
 SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room"})  # deterministic scripts without --seed
