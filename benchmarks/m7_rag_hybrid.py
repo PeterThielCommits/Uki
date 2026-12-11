@@ -1,7 +1,7 @@
 """M7b · [LAB] hybrid RAG (BM25 + multilingual-e5-small, RRF) vs BM25 alone on the M7 Belebele corpus.
 
 Same corpus, queries and scoring as M7 (`m7_rag_eval.py`): 976 RU+KZ passages, 900 questions per language plus the
-keyboard / Latin / translit variants. Arms: bm25 (production M7), dense (embedder only), hybrid (RRF of both, depth 50).
+keyboard / Latin / translit variants, the same 60-token chunks. Arms: bm25 (production M7), dense (embedder only), hybrid (RRF of both, depth 50).
 CPU of the lab container, NOT a phone: latency here says nothing about devices.
 Usage: python benchmarks/m7_rag_hybrid.py --seed 42
 """
@@ -20,7 +20,7 @@ from m7_rag_eval import _belebele, _score  # same corpus and scoring as M7
 from uki.core.seeds import seed_everything
 from uki.lab.embedders import E5_SMALL, HFEmbedder
 from uki.lab.runio import write_run
-from uki.rag.hybrid import DenseIndex, HybridRetriever
+from uki.rag.hybrid import DenseIndex, HybridRetriever, dense_query
 from uki.rag.index import Hit, QueryConfig, RagIndex
 
 
@@ -29,13 +29,14 @@ class DenseOnly:
         self.lex, self.dense, self.emb = lex, dense, emb
 
     def search(self, query: str, k: int = 5, cfg: QueryConfig = QueryConfig()) -> tuple[Hit, ...]:  # noqa: B008, ARG002
-        return self.lex.get(self.dense.search(self.emb.embed([query], "query")[0], k))
+        return self.lex.get(self.dense.search(self.emb.embed([dense_query(query)], "query")[0], k))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--depth", type=int, default=50)
+    ap.add_argument("--max-tokens", type=int, default=60, help="chunk size, the same default as M7")
     args = ap.parse_args()
     seed_everything(args.seed)
     recs, queries = _belebele()
@@ -43,7 +44,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         lex = RagIndex(os.path.join(tmp, "rag.sqlite"))
         for r in recs:
-            lex.add_record(r)
+            lex.add_record(r, max_tokens=args.max_tokens)
         chunks = [c for r in recs for c in lex.chunks_of(r.id)]
         t0 = time.perf_counter()
         vecs = emb.embed([c.text for c in chunks], "passage")
@@ -66,7 +67,8 @@ def main() -> None:
         "|---|" + "---|" * (len(types) + 1), *rows, "",
         f"Passage embedding {embed_s:.1f} s on lab CPU; vectors {meta['vectors_bytes'] / 1e6:.1f} MB float32.",
     ])  # fmt: skip
-    cfg = {"suite": "m7_rag_hybrid", "seed": args.seed, "depth": args.depth, "embedder": list(E5_SMALL)}
+    cfg = {"suite": "m7_rag_hybrid", "seed": args.seed, "depth": args.depth, "max_tokens": args.max_tokens,
+           "embedder": list(E5_SMALL)}  # fmt: skip
     print(write_run(cfg, {"meta": meta, "results": {k: v[0] for k, v in results.items()},
                           "latency": {k: v[1] for k, v in results.items()}}, md))  # fmt: skip
 
