@@ -1,2 +1,2 @@
 # Synthetic hex string used as a PII-scrubber test input (not a real secret)
-c20f1c285f7e719ecb88de61f959fa56f330bf5e:tests/unit/test_pii_security.py:generic-api-key:88
+ac34543ac5ce5952109d0201f7d01cd153ddb3ee:tests/unit/test_pii_security.py:generic-api-key:88
