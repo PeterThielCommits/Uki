@@ -169,3 +169,22 @@ def test_forget_is_not_destroyed_by_a_symlink_planted_in_root(tmp_path: Path) ->
     (root / "adapters").symlink_to(outside, target_is_directory=True)
     forget(_cfg(root))
     assert (outside / "precious.txt").read_text() == "keep" and not (root / "adapters").exists()
+
+
+def test_whatsapp_export_imports_with_owner_names_and_keeps_contacts_out_of_rag(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from uki.synth.whatsapp import render
+
+    wa = render(WORLD.telegram, P, "android_ru")
+    cfg = replace(_cfg(tmp_path), owner_names=(P.owner_name,))
+    rep = import_files(cfg, (("WhatsApp Chat with Работа.txt", wa.text.encode()),))
+    assert rep.files_kept == 1 and rep.records == len(wa.expected) and rep.issues == {}
+    blob = (tmp_path / "rag.sqlite").read_bytes().decode("utf-8", "ignore")
+    for c in P.contacts:
+        assert c.name not in blob
+    # stored under a content hash: the night re-sniffs it as WhatsApp from the bytes alone
+    (stored,) = cfg.inbox.iterdir()
+    assert stored.suffix == ".txt" and "WhatsApp" not in stored.name
+    no_owner = import_files(_cfg(tmp_path / "b"), (("chat.txt", wa.text.encode()),))
+    assert no_owner.records == len(wa.expected) and no_owner.issues == {"E_OWNER_UNKNOWN": 1}
