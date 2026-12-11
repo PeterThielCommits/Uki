@@ -38,12 +38,24 @@ def _ts(msg: Mapping[str, Any]) -> str:
 
 
 def _chats(data: Any) -> Iterable[Mapping[str, Any]]:
+    """A single-chat export, or every chat of a full export: `chats.list` and `left_chats.list` (groups the owner
+    has left still hold the owner's own messages)."""
     if isinstance(data, Mapping) and isinstance(data.get("messages"), list):
         yield data
-    chats = data.get("chats") if isinstance(data, Mapping) else None
-    lst = chats.get("list") if isinstance(chats, Mapping) else None
-    if isinstance(lst, list):
-        yield from (c for c in lst if isinstance(c, Mapping) and isinstance(c.get("messages"), list))
+    for key in ("chats", "left_chats"):
+        chats = data.get(key) if isinstance(data, Mapping) else None
+        lst = chats.get("list") if isinstance(chats, Mapping) else None
+        if isinstance(lst, list):
+            yield from (c for c in lst if isinstance(c, Mapping) and isinstance(c.get("messages"), list))
+
+
+def _bare_id(ident: str) -> str:
+    """Telegram writes a person as `user<digits>`; an owner configured by the bare numeric id is the same person."""
+    return ident[4:] if ident.startswith("user") and ident[4:].isdigit() else ident
+
+
+def is_owner(from_id: str, owner_id: str | None) -> bool:
+    return bool(owner_id) and bool(from_id) and _bare_id(from_id) == _bare_id(str(owner_id).strip())
 
 
 def _parse_chat(
@@ -68,7 +80,7 @@ def _parse_chat(
                 meta["reply_to"] = ids_by_msg[str(reply)]
             rec = make_record(
                 source_type="telegram", ctx=ctx, loc={"chat": chat_id, "message": msg.get("id", i)}, text=text,
-                ts=_ts(msg), role="user" if from_id == ctx.owner_id else "other", author_id=from_id or None, meta=meta,
+                ts=_ts(msg), role="user" if is_owner(from_id, ctx.owner_id) else "other", author_id=from_id or None, meta=meta,
             )  # fmt: skip
         except (UkiError, TypeError, ValueError, OverflowError):
             issues.append(ImportIssue(ErrorCode.E_PARSE_FAILED, start_index + i))

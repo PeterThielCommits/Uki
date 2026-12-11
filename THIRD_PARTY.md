@@ -9,14 +9,19 @@
 | runtime (ships to device) | pypdf | 7.3.1 | BSD-3-Clause | green |
 | runtime (ships to device) | python-docx | 1.2.0 | MIT; MIT License | green |
 | runtime (ships to device) | pyyaml | 6.0.4 | MIT; MIT License | green |
-| lab only | datasets | - | NOT INSTALLED | yellow |
-| lab only | huggingface-hub | 2.6.0 | Apache Software License; Apache-2.0 | green |
+| lab only | datasets | 5.2.0 | Apache 2.0; Apache Software License | green |
+| lab only | huggingface-hub | 2.7.0 | Apache Software License; Apache-2.0 | green |
+| lab only | matplotlib | 3.11.2 | License agreement for matplotlib versions 1.3.0 and later ====================== | green |
+| lab only | nbconvert | 7.18.0 | BSD 3-Clause License - Copyright (c) 2001-2015, IPython Development Team - Copyr | green |
+| lab only | nbformat | 5.11.1 | BSD 3-Clause License - Copyright (c) 2001-2015, IPython Development Team - Copyr | green |
+| lab only | pandas | 3.1.2 | BSD-3-Clause | green |
 | lab only | peft | 0.22.0 | Apache; Apache Software License | green |
 | lab only | safetensors | 0.8.0 | Apache Software License | green |
 | lab only | scipy | 1.18.1 | BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. All | green |
+| lab only | seaborn | 0.13.2 | BSD License | green |
 | lab only | tokenizers | 0.23.3 | Apache Software License | green |
-| lab only | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause | green |
-| lab only | transformers | 5.27.0 | Apache 2.0 License | green |
+| lab only | torch | 2.15.0 | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause  | green |
+| lab only | transformers | 5.27.1 | Apache 2.0 License | green |
 | weights (candidate) | Qwen/Qwen3-0.6B@c1899de | - | apache-2.0 | green |
 | weights (candidate) | Qwen/Qwen3-1.7B@70d244c | - | apache-2.0 | green |
 | weights (candidate) | Qwen/Qwen3-4B@1cfa9a7 | - | apache-2.0 | green |
@@ -30,3 +35,5 @@
 | weights (candidate) | ibm-granite/granite-4.2-3b@4e9c275 | - | apache-2.0 | green |
 | weights (candidate) | mistralai/Ministral-3-3B-Instruct-2512@d07744a | - | apache-2.0 | green |
 | dataset (eval-only, not redistributed, not trained on) | facebook/belebele | - | CC-BY-SA-4.0 | yellow |
+| dataset (lab training after audit (ADR-0027), not redistributed) | OpenAssistant/oasst2 | - | Apache-2.0 | yellow |
+| dataset (audited only, not trained on (ADR-0027)) | Den4ikAI/russian_dialogues | - | MIT (card) | yellow |
