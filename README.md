@@ -151,7 +151,7 @@ PYTHONHASHSEED=42 .venv/bin/uki bench --suite s2-night-e2e --seed 42   # ноч�
 ```mermaid
 flowchart TB
     subgraph IN["📥 Импорт"]
-        ingest["ingest<br/>Telegram · TXT/MD · PDF · DOCX"]
+        ingest["ingest<br/>Telegram · WhatsApp · TXT/MD · PDF · DOCX"]
         lang["lang<br/>langid · нормализация · транслит kk"]
     end
     subgraph PRIV["🔒 Приватность"]
@@ -184,7 +184,7 @@ flowchart TB
 | Пакет `src/uki/` | Модуль ТЗ | Что делает |
 |---|---|---|
 | `core/` | — | Неизменяемые `Record`, типизированные ошибки, сиды, `run_id`, логгер, вычищающий текст пользователя, JSON-схемы |
-| `ingest/` | M2 | Парсеры экспорта Telegram, TXT/MD, PDF, DOCX → единый `Record`; лимиты для недоверенных файлов |
+| `ingest/` | M2 | Парсеры экспорта Telegram и WhatsApp, TXT/MD, PDF, DOCX → единый `Record`; лимиты для недоверенных файлов |
 | `lang/` | M2 | Определение языка по сегментам, нормализация, казахская латиница 2021 ↔ кириллица, неформальный транслит |
 | `pii/` | M3 | Пароли, карты (Луна), ИИН, IBAN, телефоны, OTP/PIN/CVV, номера словами, гомоглифы; замена на суррогаты |
 | `dataset/` | M4 | Пары для стиля (реплики пользователя = цель), знания по документам, дедупликация, hold-out по беседам |
