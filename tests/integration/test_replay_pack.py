@@ -33,3 +33,13 @@ def test_eval_links_are_excluded_in_every_language_and_rows_are_valid(tmp_path: 
 def test_pack_is_deterministic_and_bounded_by_available_rows() -> None:
     assert build_pack(ROWS, set(), 5, 4, seed=3) == build_pack(ROWS, set(), 5, 4, seed=3)
     assert len([e for e in build_pack(ROWS, {f"l{i}" for i in range(28)}, 10, 0, seed=3)]) == 4
+
+
+def test_texts_the_night_pii_gate_would_stop_are_left_out() -> None:
+    """C72: the pack goes through the same gate as the night's data, so a public text never aborts the night."""
+    rows = {"ru": [{"link": "l0", "flores_passage": "Пишите на ivan.petrov@example.com или звоните +7 701 123 45 67."},
+                   *({"link": f"l{i}", "flores_passage": f"обычный текст номер {i} " * 10} for i in range(1, 6))]}  # fmt: skip
+    pack = build_pack(rows, set(), n_text=6, n_json=4, seed=1)
+    links = {e.source_ref[0].split(":")[2] for e in pack if e.source_ref[0].startswith("belebele")}
+    assert links == {f"l{i}" for i in range(1, 6)}
+    nightio.pii_gate(m.content for e in pack for m in e.messages)  # does not raise
