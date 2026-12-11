@@ -8,7 +8,7 @@
   "properties": {
     "v": {"const": 1},
     "id": {"type": "string", "maxLength": 64},
-    "method": {"enum": ["import", "ask", "status", "forget"]},
+    "method": {"enum": ["import", "ask", "status", "forget", "undo"]},
     "params": {"type": "object"}
   },
   "allOf": [
@@ -44,6 +44,13 @@
       "then": {"properties": {"params": {
         "type": "object", "additionalProperties": false, "required": ["confirm"],
         "properties": {"confirm": {"const": "forget-all"}}
+      }}}
+    },
+    {
+      "if": {"properties": {"method": {"const": "undo"}}},
+      "then": {"properties": {"params": {
+        "type": "object", "additionalProperties": false, "required": ["confirm"],
+        "properties": {"confirm": {"const": "undo-last-night"}}
       }}}
     }
   ]

@@ -36,6 +36,7 @@ sequenceDiagram
 | `ask` | `query` 1–1024 символа, `k` 1–20 (по умолчанию 5) | `hits`: `[{record_id, text, score}]` |
 | `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null` |
 | `forget` | `{"confirm": "forget-all"}` — без подтверждения не выполняется | `removed` |
+| `undo` | `{"confirm": "undo-last-night"}` — кнопка «отменить прошлую ночь» | `adapter_in_service` (`null` — базовая модель) |
 
 Ответ всегда содержит `v` = 1 и `id` из запроса. Успех: `ok: true` и `result`; ошибка: `ok: false` и `error` — один из
 закрытых кодов `E_*` (`uki.core.errors.ErrorCode`). Текста ошибки нет намеренно: показывайте пользователю свою
@@ -63,6 +64,8 @@ sequenceDiagram
 - Сырой файл лежит в `inbox/` под именем-хэшем только до первой полной ночи; файл, целиком состоящий из секретов, не
   сохраняется.
 - `forget` удаляет только файлы SDK и не следует по символическим ссылкам.
+- `undo` снимает с обслуживания последний принятый адаптер; его файлы живут до следующего продвижения, поэтому
+  случайную отмену можно вернуть. Для `undo` приложение передаёт в `DeviceConfig` ключ хранилища адаптеров и `BaseSpec`.
 
 ## Порт на iOS/Android
 

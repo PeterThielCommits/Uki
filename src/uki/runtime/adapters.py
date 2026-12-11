@@ -201,6 +201,15 @@ class AdapterStore:
         self._prune({i for i, _ in hist} | set(pending))
         return candidate_id
 
+    def undo(self) -> str | None:
+        """The user's "undo last night": drop the newest accepted adapter from service and return the one now in
+        service (None = base model). Its files stay until the next promotion prunes them, so an undo by mistake is
+        recoverable by re-accepting the same id. Undo on an empty history is a no-op."""
+        hist = self._history()
+        if hist:
+            self._write_history(hist[:-1])
+        return self.current()
+
     def _prune(self, keep: set[str]) -> None:
         for d in self.root.iterdir():
             if not d.is_dir() or d.is_symlink():
