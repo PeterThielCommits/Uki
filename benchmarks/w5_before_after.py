@@ -112,7 +112,9 @@ def main() -> None:
     md = "\n".join([
         f"[LAB] before/after on {args.model}, persona p{args.persona:02d} (synthetic), {args.steps} steps, CPU.", "",
         f"Cards {summ.cards} (dropped for secrets {summ.dropped_pii}); personal answer closer to the owner's style in "
-        f"{summ.tuned_closer}/{summ.cards}; mean Δ style cosine {summ.mean_delta} [bootstrap 95% CI {summ.ci95}].", "",
+        f"{summ.tuned_closer}/{summ.cards}; mean Δ style cosine {summ.mean_delta} [bootstrap 95% CI {summ.ci95}].",
+        f"Distinct answers among {summ.cards} cards: base {summ.distinct_base}, Uki {summ.distinct_tuned} "
+        "(few distinct answers = the adapter repeats a stock phrase; the style score alone would hide it).", "",
         "Examples (largest Δ; synthetic persona, PII-masked):", "",
         *[f"- prompt: {c.prompt!r}\n  - base: {c.base!r} (style {c.style_base:.3f})\n  - Uki: {c.tuned!r} "
           f"(style {c.style_tuned:.3f})" for c in show],
