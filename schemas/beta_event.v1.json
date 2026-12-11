@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "beta_event.v1",
+  "title": "Beta analytics event: counts only, no text, no clock time, no device id (Gate 3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tester", "day", "event"],
+  "properties": {
+    "tester": {"type": "string", "pattern": "^t_[0-9a-f]{16}(?![\\s\\S])"},
+    "day": {"type": "integer", "minimum": 0, "maximum": 365},
+    "event": {"enum": ["install", "open", "import", "ask", "night_completed", "before_after_view", "forget"]}
+  }
+}
