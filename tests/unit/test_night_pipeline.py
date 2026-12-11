@@ -63,7 +63,7 @@ def _cfg(root: Path, persona, **kw) -> NightConfig:
 def _deps(items, **kw) -> NightDeps:
     base = NightDeps(inbox=lambda: items, power=lambda: OK, planner=lambda _tokens: TRAIN_LOCAL,
                      backend=lambda _train: RefBackend(RefConfig(seed=7)), backend_name="ref",
-                     evaluate=lambda _w, _s: PASS, clock=Clock())  # fmt: skip
+                     evaluate=lambda _w, _s, _h: PASS, clock=Clock())  # fmt: skip
     return replace(base, **kw)
 
 
@@ -178,7 +178,7 @@ def test_finished_night_is_final(tmp_path: Path, persona_inbox) -> None:
 def test_guard_rejection_keeps_previous_adapter(tmp_path: Path, persona_inbox, metrics: GuardMetrics,
                                                 reason: str) -> None:  # fmt: skip
     p, inbox = persona_inbox
-    rep = run_night(_cfg(tmp_path, p), _deps(inbox, evaluate=lambda _w, _s: metrics), "n1")
+    rep = run_night(_cfg(tmp_path, p), _deps(inbox, evaluate=lambda _w, _s, _h: metrics), "n1")
     assert rep["completed"] == list(PHASES) and rep["abort_reason"] is None
     assert rep["counts"]["adapter_promoted"] == 0 and rep["counts"]["guard_rolled_back"] == 1
     assert AdapterStore(tmp_path / "adapters", KEY, BASE, LORA).current() is None
@@ -190,7 +190,7 @@ def test_guard_rejection_keeps_previous_adapter(tmp_path: Path, persona_inbox, m
 def test_guard_soft_failure_accepts_scaled(tmp_path: Path, persona_inbox) -> None:
     p, inbox = persona_inbox
 
-    def by_scale(_w: bytes, s: float) -> GuardMetrics:
+    def by_scale(_w: bytes, s: float, _h: Path) -> GuardMetrics:
         return PASS if s < 1.0 else replace(PASS, general_delta_pp=-5.0)
 
     rep = run_night(_cfg(tmp_path, p), _deps(inbox, evaluate=by_scale), "n1")
@@ -318,3 +318,15 @@ def test_example_roundtrip_and_pack_are_deterministic() -> None:
     assert back == e and back.conversation == "c1"
     assert nightio.pack({"b": b"2", "a": b"1"}) == nightio.pack({"a": b"1", "b": b"2"})
     assert nightio.read_ledger(Path("/nonexistent/ledger.json")) == frozenset()
+
+
+def test_unpack_inverts_pack_and_rejects_damage() -> None:
+    from uki.runtime import nightio
+
+    files = {"adapter.safetensors": b"\x00\x01" * 10, "opt_state.safetensors": b"xyz"}
+    blob = nightio.pack(files)
+    assert nightio.unpack(blob) == files
+    for bad in (blob[:-1], blob + b"\x00", b"\x00\x00\x00\x05ab"):
+        with pytest.raises(UkiError) as e:
+            nightio.unpack(bad)
+        assert e.value.code is ErrorCode.E_CHECKPOINT_CORRUPT
