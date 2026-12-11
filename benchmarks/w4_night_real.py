@@ -113,8 +113,9 @@ def main(argv: list[str] | None = None) -> None:
                          planner=lambda tokens: NightPlan("train_local", "qwen3-0.6b", args.max_len, tokens),
                          backend=night_backend(spec), backend_name="peft-lora-cpu", evaluate=evaluate, clock=time.time)  # fmt: skip
         rep = run_night(cfg, deps, "w4-n1")
-        morning = json.loads((root / "morning.json").read_text())
-        promoted = sorted(p.name for p in (root / "adapters").iterdir() if p.is_dir())
+        mpath, adir = root / "morning.json", root / "adapters"  # absent when the night stopped before REPORT
+        morning = json.loads(mpath.read_text()) if mpath.exists() else {"decision": None, "scale": None, "reason": None}
+        promoted = sorted(p.name for p in adir.iterdir() if p.is_dir()) if adir.exists() else []
     metrics = {"model": args.model, "report": rep, "morning": morning, "guard_by_scale": seen, "base": base,
                "tau_general_pp": th.tau_general_pp, "tau_sub_pp": th.tau_sub_pp, "adapters_on_disk": promoted,
                "wall_s": round(time.time() - t0)}  # fmt: skip
