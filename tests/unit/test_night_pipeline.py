@@ -330,3 +330,20 @@ def test_unpack_inverts_pack_and_rejects_damage() -> None:
         with pytest.raises(UkiError) as e:
             nightio.unpack(bad)
         assert e.value.code is ErrorCode.E_CHECKPOINT_CORRUPT
+
+
+# --- WhatsApp inbox: the whole night runs on a WhatsApp export under a content-hash name ------------------------------
+def test_full_night_on_a_whatsapp_export(tmp_path: Path) -> None:
+    from uki.synth.whatsapp import render
+
+    p = make_personas(24, 42)[4]
+    w = build_world(p, seed=42, n_messages=700)
+    wa = render(w.telegram, p, "ios_ru")
+    inbox = (("3f2a9c0d1b7e6a54.txt", wa.text.encode()),)
+    rep = run_night(_cfg(tmp_path, p, owner_names=(p.owner_name,)), _deps(inbox), "wa1")
+    assert rep["completed"] == list(PHASES) and rep["abort_reason"] is None
+    c = rep["counts"]
+    assert c["records_new"] == len(wa.expected) and c["train_examples"] > 0 and c["holdout_examples"] > 0
+    blob = _all_bytes(tmp_path)
+    for contact in p.contacts:
+        assert contact.name.encode() not in blob and contact.phone.encode() not in blob
