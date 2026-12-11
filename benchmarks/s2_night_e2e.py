@@ -55,7 +55,7 @@ def _cfg(root: Path, persona: Any, args: argparse.Namespace) -> NightConfig:
 def _deps(inbox: Any, planner: Any, on_phase: Any = lambda _n: None) -> NightDeps:
     return NightDeps(inbox=lambda: inbox, power=lambda: OK, planner=planner,
                      backend=lambda _train: RefBackend(RefConfig(seed=7)), backend_name="ref",
-                     evaluate=lambda _w, _s: GuardMetrics(0.0), clock=time.time, on_phase=on_phase)  # fmt: skip
+                     evaluate=lambda _w, _s, _h: GuardMetrics(0.0), clock=time.time, on_phase=on_phase)  # fmt: skip
 
 
 def _night(root: Path, cfg_args: argparse.Namespace, persona: Any, deps: NightDeps) -> dict[str, Any]:

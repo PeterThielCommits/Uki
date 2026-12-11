@@ -77,7 +77,7 @@ class NightDeps:
     planner: Callable[[int], NightPlan]  # train target tokens -> plan
     backend: Callable[[Path], TrainBackend]  # path of train.jsonl -> fresh backend
     backend_name: str
-    evaluate: Callable[[bytes, float], GuardMetrics]  # (candidate weights, adapter scale) -> metrics
+    evaluate: Callable[[bytes, float, Path], GuardMetrics]  # (candidate weights, scale, night's holdout.jsonl)
     clock: Callable[[], float]
     policy: PowerPolicy = PowerPolicy()
     on_phase: Callable[[str], None] = lambda _name: None  # test / telemetry hook, called before every phase
@@ -206,7 +206,8 @@ class _Night:
             raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT)
         state, files = latest
         weights = io.pack(files)
-        d = decide(lambda s: self.deps.evaluate(weights, s), self.cfg.prev_json_validity, self.cfg.thresholds)
+        hold = self.work / "holdout.jsonl"
+        d = decide(lambda s: self.deps.evaluate(weights, s, hold), self.cfg.prev_json_validity, self.cfg.thresholds)
         atomic_write(self.work / "candidate.bin", weights)
         io.write_json(self.work / "decision.json", {"decision": d.decision, "scale": d.scale,
                                                     "reason": d.reason.value if d.reason else None,
