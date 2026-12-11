@@ -1,0 +1,182 @@
+{
+  "cool_room/baseline": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 30.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 3600.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "cool_room/policy": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 30.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 3600.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "flaky_charger/baseline": {
+    "completed": {
+      "ci95": 0.366,
+      "mean": 15.07
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 31.847,
+      "mean": 2610.26
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "flaky_charger/policy": {
+    "completed": {
+      "ci95": 0.345,
+      "mean": 17.41
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 31.271,
+      "mean": 2226.465
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "hot_room_under_pillow/baseline": {
+    "completed": {
+      "ci95": 0.356,
+      "mean": 13.465
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 18.25,
+      "mean": 2907.48
+    },
+    "thermal_aborts": {
+      "ci95": 0.356,
+      "mean": 16.535
+    }
+  },
+  "hot_room_under_pillow/policy": {
+    "completed": {
+      "ci95": 0.146,
+      "mean": 24.97
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 11.234,
+      "mean": 3376.325
+    },
+    "thermal_aborts": {
+      "ci95": 0.106,
+      "mean": 4.805
+    }
+  },
+  "short_os_window/baseline": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 2700.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "short_os_window/policy": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 26.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 2700.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "weak_charger/baseline": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 30.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 30.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 3600.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "weak_charger/policy": {
+    "completed": {
+      "ci95": 0.0,
+      "mean": 30.0
+    },
+    "flat_mornings": {
+      "ci95": 0.0,
+      "mean": 0.0
+    },
+    "steps": {
+      "ci95": 0.0,
+      "mean": 2550.0
+    },
+    "thermal_aborts": {
+      "ci95": 0.0,
+      "mean": 0.0
+    }
+  }
+}
