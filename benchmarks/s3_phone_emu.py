@@ -110,19 +110,23 @@ def loop_part(lab: dict[str, float], slowdowns: list[float], seeds: int, nights:
 
 def render(mem: dict[str, Any], lab: dict[str, float], lab_run: str, slowdowns: list[float], loop: dict[str, Any],
            nights: int, seeds: int) -> str:  # fmt: skip
-    md = ["[EMULATED] a night on a 4 GB phone-class device. Measured: peak memory of a real model under a kernel-enforced "
-          f"budget and the lab minutes of run {lab_run}. Assumed: the device slowdown (swept), heating, charger, battery. "
+    md = ["[EMULATED] a night on a 4 GB phone-class device. Measured: peak memory of a real model run in a kernel-capped cgroup "
+          f"and the lab minutes of run {lab_run}. Assumed: the device slowdown (swept), heating, charger, battery. "
           "No phone was timed; this is not evidence for Gate 2.", ""]
     if mem["status"] == "MEASURED":
         md += [f"## Memory, Qwen3-0.6B, seq {mem['seq']}, kernel cap {mem['cap_gb']} GB (peak RSS, GB)", "",
-               "| config | status | after load | peak | " + " | ".join(f"budget {b}" for b in BUDGETS) + " |",
-               "|---|---|---|---|" + "---|" * len(BUDGETS)]  # fmt: skip
+               "| config | status | after load | peak RSS | charged to cap | " + " | ".join(f"budget {b}" for b in BUDGETS) + " |",
+               "|---|---|---|---|---|" + "---|" * len(BUDGETS)]  # fmt: skip
         for r in mem["rows"]:
             fits = mem["fit"][r["name"]]
             peak = f"≥ {r['peak_gb']}" if r["status"] == "killed_at_cap" else r.get("peak_gb", "—")
-            md.append(f"| {r['name']} | {r['status']} | {r.get('after_load_gb', '—')} | {peak} | "
+            charged = r.get("cgroup_peak_gb")
+            md.append(f"| {r['name']} | {r['status']} | {r.get('after_load_gb', '—')} | {peak} | {'—' if charged is None else charged} | "
                       + " | ".join(fits[str(b)] for b in BUDGETS) + " |")  # fmt: skip
-        md += ["", "Formula of `devices/ladder.py` (q4 weights swapped for the measured precision) against the measurement, batch 1:", ""]
+        md += ["", "Peak RSS counts everything the process touched, including weights mapped from the warm file cache; the cap charges only "
+                   "memory newly allocated inside the cgroup, so a row can show a peak above the cap and still survive. The fit uses peak RSS "
+                   "(the conservative reading); a `killed_at_cap` row needed more than the cap even by the kernel's count.",
+               "", "Formula of `devices/ladder.py` (q4 weights swapped for the measured precision) against the measurement, batch 1:", ""]
         md += [f"- {k}: predicted {v['predicted_gb']} GB, measured {v['measured_gb']} GB (×{v['measured_over_predicted']})"
                for k, v in mem["formula_vs_measured"].items()] or ["- no batch-1 training probe measured"]
     else:
