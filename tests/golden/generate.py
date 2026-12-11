@@ -7,8 +7,10 @@ tests/unit/test_golden.py fails if the reference drifts from the committed vecto
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -23,6 +25,7 @@ from uki.eval.guard import SCALES, Decision, GuardMetrics, GuardThresholds, deci
 from uki.eval.parity import parity
 from uki.runtime.power import PowerPolicy, PowerSnapshot
 from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe
+from uki.sdk import Bridge, DeviceConfig
 
 OUT = Path(__file__).resolve().parent
 HMAC_KEY_HEX = "00" * 16 + "ff" * 16  # test key, never used outside goldens
@@ -264,6 +267,32 @@ def soak_chain() -> dict[str, Any]:
                        "outcome_line": outcome_line(outcome), "integrity": night["integrity"]}}  # fmt: skip
 
 
+SDK_NOTES = (
+    ("план.md", "# План на неделю\nВо вторник встреча с куратором в 15:00, принести отчёт по физике.\n"),
+    ("жазба.txt", "Ертең таңертең кітапханаға барамын. Математикадан үй тапсырмасы: 12-есеп.\n"),
+    ("secret.txt", "Пароль от почты: qwerty12345, код из смс 4821\n"),
+)
+SDK_SALT = b"golden-sdk-salt-0123"
+
+
+def sdk_bridge() -> list[dict[str, Any]]:
+    """Request/response pairs a device port of the SDK bridge must reproduce (fresh device root each run)."""
+    files = [{"name": n, "data_b64": base64.b64encode(t.encode()).decode()} for n, t in SDK_NOTES]
+    reqs = [
+        {"v": 1, "id": "1", "method": "status", "params": {}},
+        {"v": 1, "id": "2", "method": "import", "params": {"files": files}},
+        {"v": 1, "id": "3", "method": "ask", "params": {"query": "когда встреча с куратором", "k": 2}},
+        {"v": 1, "id": "4", "method": "ask", "params": {"query": "kitaphana", "k": 2}},
+        {"v": 1, "id": "5", "method": "ask", "params": {"query": "пароль от почты", "k": 2}},
+        {"v": 1, "id": "6", "method": "forget", "params": {}},
+        {"v": 1, "id": "7", "method": "forget", "params": {"confirm": "forget-all"}},
+        {"v": 1, "id": "8", "method": "status", "params": {}},
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        br = Bridge(DeviceConfig(Path(td), None, SDK_SALT))
+        return [{"request": r, "expect": json.loads(br.handle(json.dumps(r, ensure_ascii=False)))} for r in reqs]
+
+
 def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
@@ -275,7 +304,8 @@ def build() -> dict[str, Any]:
             "governor_ios_carry.json": governor(IOS, IOS_CARRY_TRACE, IOS_CARRY_BUDGET_S),
             "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
-            "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto()}  # fmt: skip
+            "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto(),
+            "sdk_bridge.json": sdk_bridge()}  # fmt: skip
 
 
 def main() -> None:
