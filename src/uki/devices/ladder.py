@@ -38,15 +38,17 @@ class ModelStep:
         return self.layers * per_layer
 
 
-def _weights_gb(s: ModelStep) -> float:
-    return s.params * Q4_BITS / 8 / GB
+def _weights_gb(s: ModelStep, bits: float = Q4_BITS) -> float:
+    if not bits > 0:
+        raise ValueError("weight_bits must be positive")
+    return s.params * bits / 8 / GB
 
 
-def train_memory_gb(s: ModelStep, seq: int) -> float:
+def train_memory_gb(s: ModelStep, seq: int, weight_bits: float = Q4_BITS) -> float:
     state = s.lora_params * 16 / GB
     act = (s.layers * seq * s.hidden * 2 + seq * (4 * s.hidden + 3 * s.intermediate) * 4) / GB
     logits = seq * s.vocab * 4 / GB
-    return _weights_gb(s) + state + act + logits + OVERHEAD_GB
+    return _weights_gb(s, weight_bits) + state + act + logits + OVERHEAD_GB
 
 
 def infer_memory_gb(s: ModelStep, ctx: int = 4096) -> float:
