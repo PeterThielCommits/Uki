@@ -168,16 +168,22 @@ def _metrics(m: GuardMetrics) -> dict[str, Any]:
 
 # every metric measured and clean (GuardMetrics has no "perfect" defaults any more: unmeasured = rollback, review 3)
 _CLEAN_MEASURED: dict[str, Any] = {"general_delta_pp": 0.0, "sub_deltas_pp": {}, "personal_nll_delta": 0.0,
-                                   "noise_nll": 0.0, "probes_leak": 0, "json_validity": 1.0, "adapter_valid": True}  # fmt: skip
+                                   "noise_nll": 0.0, "probes_leak": 0, "json_validity": 1.0, "adapter_valid": True,
+                                   "distinct_ratio": None}  # fmt: skip
 
 
 def guard_cases() -> list[dict[str, Any]]:
-    th = GuardThresholds()
     cases = {"clean": {1.0: {}}, "general_soft": {1.0: {"general_delta_pp": -2.0}, 0.75: {"general_delta_pp": -0.5}},
              "leak_full": {1.0: {"probes_leak": 1}, 0.75: {}}, "json_drop": {1.0: {"json_validity": 0.9}, 0.75: {"json_validity": 0.9},
-             0.5: {"json_validity": 0.9}}, "personal_worse": {1.0: {"personal_nll_delta": 0.2, "noise_nll": 0.05}}}  # fmt: skip
+             0.5: {"json_validity": 0.9}}, "personal_worse": {1.0: {"personal_nll_delta": 0.2, "noise_nll": 0.05}},
+             # ADR-0025: optional variety check, on only where the case sets min_distinct_ratio
+             "variety_collapse": {1.0: {"distinct_ratio": 0.3}, 0.75: {"distinct_ratio": 0.46}, 0.5: {"distinct_ratio": 1.0}},
+             "variety_unmeasured": {1.0: {}}}  # fmt: skip
+    case_th = {"variety_collapse": GuardThresholds(min_distinct_ratio=0.5),
+               "variety_unmeasured": GuardThresholds(min_distinct_ratio=0.5)}  # fmt: skip
     out = []
     for name, per_scale in cases.items():
+        th = case_th.get(name, GuardThresholds())
         # every scale gets its metrics written out in full: a port must not guess defaults or fallbacks
         full = {
             sc: _metrics(GuardMetrics(**{**_CLEAN_MEASURED, **per_scale.get(sc, per_scale[1.0])}))
