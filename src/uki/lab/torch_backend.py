@@ -1,8 +1,8 @@
 """Lab TrainBackend over PyTorch + PEFT LoRA (CPU). Implements uki.runtime.chunk.TrainBackend.
 
 Determinism: the batch and the dropout RNG of step t are pure functions of (seed, t), so the backend needs no
-data cursor or RNG state beyond `global_step`; snapshot = LoRA weights + AdamW state + lr (safetensors only, no
-pickle). All seeding happens inside `torch.random.fork_rng`, so the caller's global RNG is never touched.
+data cursor or RNG state beyond `global_step`; snapshot = LoRA weights + AdamW state (safetensors, no pickle) + step,
+tokens and lr in a sorted `meta.json`, so equal states give equal bytes in any process. All seeding happens inside `torch.random.fork_rng`, so the caller's global RNG is never touched.
 """
 
 from __future__ import annotations
@@ -76,11 +76,14 @@ class TorchLoraBackend:
                 steps[str(i)] = float(s["step"])
         meta = {"step": str(self._step), "tokens": str(self._tokens), "opt_steps": json.dumps(steps),
                 "lr": repr(float(self.opt.param_groups[0]["lr"]))}  # constant lr today; a schedule must resume too
-        return {"adapter.safetensors": st_save(adapter, metadata=meta), "opt_state.safetensors": st_save(opt_t or {"_": torch.zeros(1)})}
+        # metadata lives in its own sorted JSON: safetensors writes `__metadata__` keys in hash order, so the same state
+        # would give different bytes in different processes and a resumed adapter would not hash like an unbroken one
+        return {"adapter.safetensors": st_save(adapter), "opt_state.safetensors": st_save(opt_t or {"_": torch.zeros(1)}),
+                "meta.json": json.dumps(meta, sort_keys=True).encode("utf-8")}
 
     def restore(self, files: Mapping[str, bytes]) -> None:
         adapter = st_load(files["adapter.safetensors"])
-        meta = _metadata(files["adapter.safetensors"])
+        meta = json.loads(files["meta.json"]) if "meta.json" in files else _metadata(files["adapter.safetensors"])
         opt_t = st_load(files["opt_state.safetensors"])
         names = list(self.params)
         if set(adapter) != set(names):
