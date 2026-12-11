@@ -1,0 +1,12 @@
+batch: 4
+cards: 24
+lr: 0.0002
+max_len: 128
+max_new: 40
+model: Qwen/Qwen3-0.6B
+n_messages: 1500
+persona: 0
+rank: 8
+seed: 42
+steps: 120
+suite: w5_before_after
