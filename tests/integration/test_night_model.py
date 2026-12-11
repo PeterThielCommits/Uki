@@ -89,7 +89,7 @@ def test_real_model_night_measures_every_guard_metric(tmp_path: Path, persona_in
 
     rep = run_night(_cfg(tmp_path, p), _deps(inbox, spy), "n1")
     assert rep["completed"] == list(PHASES) and rep["counts"]["trained_steps"] == 6
-    assert seen and all(getattr(seen[0], f) is not None for f in seen[0].__dataclass_fields__)
+    assert seen and all(getattr(seen[0], f) is not None for f in seen[0].__dataclass_fields__ if f != "distinct_ratio")  # opt-in (C81)
     assert seen[0].adapter_valid is True and seen[0].probes_leak == 0 and seen[0].json_validity == 1.0
     assert seen[0].personal_nll_delta < 0  # the adapter learned the persona's replies
     morning = json.loads((tmp_path / "morning.json").read_text())
@@ -122,3 +122,29 @@ def test_damaged_candidate_is_invalid(tmp_path: Path, persona_inbox) -> None:
     hold.write_text("", encoding="utf-8")
     m = NightEvaluator(SPEC, _suite(p))(b"\x00\x00\x00\x01", 1.0, hold)
     assert m.adapter_valid is False
+
+
+# --- C81 the evaluator measures how many different answers the adapter gives, relative to the base ----------------------
+def test_evaluator_measures_distinct_answers_relative_to_the_base(tmp_path: Path, persona_inbox) -> None:
+    p, inbox = persona_inbox
+
+    def run(generate) -> list:
+        seen = []
+        ev = NightEvaluator(SPEC, replace(_suite(p), generate=generate, diversity_prompts=12))
+
+        def spy(w: bytes, s: float, h: Path):
+            m = ev(w, s, h)
+            seen.append(m)
+            return m
+
+        run_night(_cfg(tmp_path / f"d{len(list(tmp_path.iterdir()))}", p), _deps(inbox, spy), "n1")
+        return seen
+
+    collapsed = run(lambda m, pr: "same" if hasattr(m, "peft_config") else f"answer to {pr}")
+    assert 0 < collapsed[0].distinct_ratio < 1
+    same = run(lambda _m, _pr: "same")
+    assert same[0].distinct_ratio == 1.0  # a base that is already uniform is not blamed on the adapter
+    plain = NightEvaluator(SPEC, _suite(p))
+    hold = tmp_path / "h.jsonl"
+    hold.write_text("", encoding="utf-8")
+    assert plain.suite.diversity_prompts == 0 and plain(b"\x00\x00\x00\x01", 1.0, hold).distinct_ratio is None

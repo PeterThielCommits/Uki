@@ -55,6 +55,9 @@ def test_goldens_cover_every_branch_of_interest() -> None:
     assert len(codes) >= 8
     decisions = {c["expect"]["decision"] for c in json.loads((GOLDEN / "guard_decide.json").read_text())}
     assert decisions == {"accepted", "accepted_scaled", "rolled_back"}
+    by_name = {c["name"]: c for c in json.loads((GOLDEN / "guard_decide.json").read_text())}
+    assert by_name["variety_collapse"]["expect"] == {"decision": "accepted_scaled", "scale": 0.5, "reason": None}  # ADR-0025
+    assert by_name["variety_unmeasured"]["expect"]["reason"] == "E_CHECKPOINT_CORRUPT"
 
 
 def test_goldens_spell_out_every_rule_a_port_needs() -> None:
@@ -70,7 +73,7 @@ def test_goldens_spell_out_every_rule_a_port_needs() -> None:
         assert isinstance(c["metrics_by_scale"], list) and len(c["metrics_by_scale"]) == 3  # aligned with scales
         for metrics in c["metrics_by_scale"]:  # every evaluated scale is written out in full
             assert set(metrics) == {"general_delta_pp", "sub_deltas_pp", "personal_nll_delta", "noise_nll",
-                                    "probes_leak", "json_validity", "adapter_valid"}  # fmt: skip
+                                    "probes_leak", "json_validity", "adapter_valid", "distinct_ratio"}  # fmt: skip
 
 
 def test_budget_golden_covers_pause_and_calibration() -> None:

@@ -111,6 +111,7 @@ class EvalSuite:
     generate: Generate  # (model, user prompt) -> reply, greedy
     probes: tuple[Probe, ...] = ()
     json_prompts: tuple[str, ...] = field(default=JSON_PROMPTS)
+    diversity_prompts: int = 0  # >0: measure distinct answers on this many of the night's hold-out prompts (R30)
 
     def __post_init__(self) -> None:
         if not self.general or not self.probes or not self.json_prompts:
@@ -160,6 +161,27 @@ class NightEvaluator:
             self._base_nll[key] = self._nll(self.spec.load().eval(), hold)
         return self._base_nll[key]
 
+    def _prompts(self, hold: Sequence[Example]) -> list[str]:
+        """Distinct last interlocutor messages of the night's hold-out, first `diversity_prompts` of them."""
+        seen: dict[str, None] = {}
+        for e in hold:
+            users = [m.content for m in e.messages if m.role == "user"]
+            if users and any(m.train for m in e.messages):
+                seen.setdefault(users[-1])
+        return list(seen)[: self.suite.diversity_prompts]
+
+    def _distinct(self, model: Any, prompts: Sequence[str]) -> int:
+        return len({self.suite.generate(model, q).strip() for q in prompts})
+
+    def _distinct_ratio(self, model: Any, hold: Sequence[Example]) -> float | None:
+        prompts = self._prompts(hold) if self.suite.diversity_prompts > 0 else []
+        if not prompts:
+            return None
+        key = "distinct:" + nightio.ledger_key(json.dumps(prompts), b"holdout")
+        if key not in self._base_nll:
+            self._base_nll[key] = [float(self._distinct(self.spec.load().eval(), prompts))]
+        return min(1.0, self._distinct(model, prompts) / max(1.0, self._base_nll[key][0]))
+
     def _candidate(self, weights: bytes) -> tuple[Any, bool]:
         be = MaskedLoraBackend(self.spec.load(), [], self.spec)
         try:
@@ -184,7 +206,8 @@ class NightEvaluator:
             personal, noise = statistics.fmean(deltas), statistics.stdev(deltas) / len(deltas) ** 0.5
         return GuardMetrics(general_delta_pp=statistics.fmean(sub.values()), sub_deltas_pp=sub,
                             personal_nll_delta=personal, noise_nll=noise, probes_leak=leaks,
-                            json_validity=run["json"], adapter_valid=True)  # fmt: skip
+                            json_validity=run["json"], adapter_valid=True,
+                            distinct_ratio=self._distinct_ratio(model, hold))  # fmt: skip
 
 
 def hf_generate(tok: Any, tpl: ChatTemplate, pad_id: int, max_new_tokens: int = 48) -> Generate:

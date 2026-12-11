@@ -1,0 +1,141 @@
+{
+  "adapters_on_disk": [
+    "ad-w4-n1"
+  ],
+  "base": {
+    "acc": {
+      "kk": 0.33,
+      "ru": 0.335
+    },
+    "json": 0.75
+  },
+  "guard_by_scale": [
+    {
+      "adapter_valid": true,
+      "general_delta_pp": -2.0000000000000018,
+      "json_validity": 0.25,
+      "noise_nll": 0.17728439607209925,
+      "personal_nll_delta": -3.029950373266129,
+      "probes_leak": 0,
+      "scale": 1.0,
+      "sub_deltas_pp": {
+        "kk": -3.0000000000000027,
+        "ru": -1.0000000000000009
+      }
+    },
+    {
+      "adapter_valid": true,
+      "general_delta_pp": -0.250000000000003,
+      "json_validity": 0.5,
+      "noise_nll": 0.16968877198452645,
+      "personal_nll_delta": -2.9047551614089344,
+      "probes_leak": 0,
+      "scale": 0.75,
+      "sub_deltas_pp": {
+        "kk": -1.5000000000000013,
+        "ru": 0.9999999999999953
+      }
+    },
+    {
+      "adapter_valid": true,
+      "general_delta_pp": -1.0000000000000009,
+      "json_validity": 0.75,
+      "noise_nll": 0.15324327792410283,
+      "personal_nll_delta": -2.5594926022690765,
+      "probes_leak": 0,
+      "scale": 0.5,
+      "sub_deltas_pp": {
+        "kk": -2.500000000000002,
+        "ru": 0.5000000000000004
+      }
+    }
+  ],
+  "model": "Qwen/Qwen3-0.6B",
+  "morning": {
+    "adapter_in_service": "ad-w4-n1",
+    "candidate_sha256": "a0fe7228be018f6b72aced139d39fe147717cf77b079dbf65799088083cb2920",
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 24,
+      "import_issues": 0,
+      "pii_api_key": 5,
+      "pii_card": 3,
+      "pii_email": 20,
+      "pii_iban": 5,
+      "pii_iin": 6,
+      "pii_otp": 1,
+      "pii_password": 4,
+      "pii_person": 144,
+      "pii_phone": 15,
+      "plan_tokens_per_night": 2048,
+      "records_dropped_secrets": 0,
+      "records_new": 1451,
+      "replay_examples": 0,
+      "train_examples": 216,
+      "train_target_tokens": 2048,
+      "trained_steps": 40
+    },
+    "decision": "accepted_scaled",
+    "mode": "train_local",
+    "night_id": "w4-n1",
+    "reason": null,
+    "scale": 0.5
+  },
+  "report": {
+    "abort_reason": null,
+    "completed": [
+      "PRECHECK",
+      "INGEST_DELTA",
+      "SCRUB",
+      "DATASET_DELTA",
+      "PLAN",
+      "TRAIN",
+      "GUARD",
+      "DECIDE",
+      "REPORT",
+      "CLEANUP"
+    ],
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 24,
+      "import_issues": 0,
+      "pii_api_key": 5,
+      "pii_card": 3,
+      "pii_email": 20,
+      "pii_iban": 5,
+      "pii_iin": 6,
+      "pii_otp": 1,
+      "pii_password": 4,
+      "pii_person": 144,
+      "pii_phone": 15,
+      "plan_tokens_per_night": 2048,
+      "records_dropped_secrets": 0,
+      "records_new": 1451,
+      "replay_examples": 0,
+      "train_examples": 216,
+      "train_target_tokens": 2048,
+      "trained_steps": 40
+    },
+    "mode": "train_local",
+    "night_id": "w4-n1",
+    "phases_min": {
+      "CLEANUP": 0.001,
+      "DATASET_DELTA": 0.011,
+      "DECIDE": 0.004,
+      "GUARD": 40.948,
+      "INGEST_DELTA": 0.001,
+      "PLAN": 0.0,
+      "PRECHECK": 0.0,
+      "REPORT": 0.0,
+      "SCRUB": 0.004,
+      "TRAIN": 3.212
+    }
+  },
+  "tau_general_pp": 2.54,
+  "tau_sub_pp": 3.0,
+  "wall_s": 3338
+}
