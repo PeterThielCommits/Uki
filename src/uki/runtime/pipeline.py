@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import random
 import re
 import shutil
 from collections import Counter
@@ -25,6 +26,8 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write
 from uki.core.runid import config_hash
 from uki.dataset.build import BuildConfig, build_dataset
+from uki.dataset.manifest import manifest_hash
+from uki.dataset.types import Example
 from uki.devices.ladder import QWEN3_LADDER, ModelStep
 from uki.devices.plan import NightPlan, NightWindow, solve
 from uki.devices.profile import DeviceProfile
@@ -58,6 +61,8 @@ class NightConfig:
     budget: NightBudget = NightBudget()
     thresholds: GuardThresholds = GuardThresholds()
     prev_json_validity: float = 1.0
+    replay_path: Path | None = None  # general examples shipped with the app (jsonl of training_example rows)
+    replay_share: float = 0.0  # share of replay in the night's train set; 0 = off (ADR-0023)
 
     def __post_init__(self) -> None:
         if len(self.salt) < 16 or len(self.adapter_key) < 32:
@@ -68,6 +73,10 @@ class NightConfig:
             raise ValueError("checkpoint_every_s must be finite and positive")
         if not math.isfinite(self.prev_json_validity):
             raise ValueError("prev_json_validity must be finite")
+        if not (math.isfinite(self.replay_share) and 0 <= self.replay_share < 0.9):
+            raise ValueError("replay_share must be in [0, 0.9)")
+        if self.replay_share > 0 and self.replay_path is None:
+            raise ValueError("replay_share > 0 needs a replay_path")
 
 
 @dataclass(frozen=True)
@@ -110,9 +119,25 @@ class _Night:
     def _hashes(self) -> dict[str, str]:
         manifest = io.read_json(self.work / "manifest.json")
         cfg = {"steps": self.cfg.train_steps, "seed": self.cfg.seed, "backend": self.deps.backend_name,
-               "lora": asdict(self.cfg.lora)}  # fmt: skip
+               "lora": asdict(self.cfg.lora), "replay_share": self.cfg.replay_share}  # fmt: skip
+        data = str(manifest["train_sha256"]) + (f"+replay:{manifest['replay_sha256']}" if manifest.get("replay_sha256") else "")
         return {"base": f"{self.cfg.base.model_id}@{self.cfg.base.revision_sha}", "tokenizer": self.cfg.base.tokenizer_hash,
-                "dataset_manifest": str(manifest["train_sha256"]), "config": config_hash(cfg)}  # fmt: skip
+                "dataset_manifest": data, "config": config_hash(cfg)}  # fmt: skip
+
+    def _replay(self, n_train: int) -> list[Example]:
+        """Replay examples for tonight: share/(1-share) of the personal train set, sampled per night (seed, night id),
+        so successive nights cover the pack while a resumed night draws the same sample."""
+        if self.cfg.replay_share == 0 or self.cfg.replay_path is None:
+            return []
+        try:
+            pack = [replace(io.example_from(r), kind="replay") for r in io.read_jsonl(self.cfg.replay_path)]
+        except OSError:
+            raise UkiError(ErrorCode.E_DATASET_INVALID) from None
+        if not pack:
+            raise UkiError(ErrorCode.E_DATASET_INVALID, {"replay": 0})
+        k = min(len(pack), round(self.cfg.replay_share * n_train / (1 - self.cfg.replay_share)))
+        pick = random.Random(f"{self.cfg.seed}/replay/{self.night_id}").sample(range(len(pack)), k)  # noqa: S311
+        return [pack[i] for i in sorted(pick)]
 
     def _store(self) -> AdapterStore:
         return AdapterStore(self.cfg.root / "adapters", self.cfg.adapter_key, self.cfg.base, self.cfg.lora)
@@ -164,11 +189,15 @@ class _Night:
         cfg = BuildConfig(seed=self.cfg.seed, min_tokens=self.cfg.min_tokens, other_names=self.cfg.other_names,
                           salt=self.cfg.salt)  # fmt: skip
         res = build_dataset(records, cfg)
-        io.pii_gate(m.content for e in (*res.train, *res.holdout) for m in e.messages)
-        io.write_jsonl(self.work / "train.jsonl", (io.example_row(e) for e in res.train))
+        replay = self._replay(len(res.train))
+        io.pii_gate(m.content for e in (*res.train, *replay, *res.holdout) for m in e.messages)  # the pack too
+        io.write_jsonl(self.work / "train.jsonl", (io.example_row(e) for e in (*res.train, *replay)))
         io.write_jsonl(self.work / "holdout.jsonl", (io.example_row(e) for e in res.holdout))
-        io.write_json(self.work / "manifest.json", res.manifest)
+        manifest = {**res.manifest, "replay_examples": len(replay),
+                    "replay_sha256": manifest_hash(replay) if replay else None}  # fmt: skip
+        io.write_json(self.work / "manifest.json", manifest)
         return PhaseOutcome(True, {"train_examples": len(res.train), "holdout_examples": len(res.holdout),
+                                   "replay_examples": len(replay),
                                    "train_target_tokens": res.manifest["train_target_tokens"]})  # fmt: skip
 
     def plan(self, _ctx: NightContext) -> PhaseOutcome:
