@@ -30,6 +30,12 @@ from uki.lab.runio import write_run
 ROOT = Path(__file__).resolve().parents[1]
 GB = 1e9
 SEQ = 128
+LOOP_TABLES = (
+    ("completed", "nights completed"),
+    ("thermal_aborts", "stopped at the critical temperature"),
+    ("window_aborts", "cut off by the OS window"),
+    ("flat_mornings", "mornings below the battery floor"),
+)
 BUDGETS = (1.5, 2.0, 2.5, 3.0)  # GB an app may hold on a 4 GB phone: [ASSUMPTION], swept, never a single claim
 MEM_CONFIGS = (("infer/bf16", "infer", "bf16", 1), ("infer/fp32", "infer", "fp32", 1),
                ("train/bf16/b1", "train", "bf16", 1), ("train/bf16/b4", "train", "bf16", 4),
@@ -138,14 +144,16 @@ def render(mem: dict[str, Any], lab: dict[str, float], lab_run: str, slowdowns: 
     for scales in (1, 3):
         busy = lab["train_min"] + lab["guard_per_scale_min"] * scales
         md.append(f"| {scales} | {busy:.1f} | ×{max_slowdown(busy, 360, 0.5):.1f} | ×{max_slowdown(busy, 360, 1.0):.1f} |")
-    md += ["", f"## Closed loop, {nights} nights × {seeds} seeds, Guard with 3 scales, completed nights (baseline → policy)", "",
-           "| scenario | " + " | ".join(f"slowdown ×{s:g}" for s in slowdowns) + " |", "|---|" + "---|" * len(slowdowns)]  # fmt: skip
-    for sc_name, _ in SCENARIOS:
-        cells = []
-        for s in slowdowns:
-            b, p = (loop[f"{sc_name}/x{s:g}/g3/{a}"]["completed"]["mean"] for a in ("baseline", "policy"))
-            cells.append(f"{b:.1f} → {p:.1f}")
-        md.append(f"| {sc_name} | " + " | ".join(cells) + " |")
+    for scales in (3, 1):
+        for metric, title in LOOP_TABLES:
+            md += ["", f"## Closed loop, {nights} nights × {seeds} seeds, Guard with {scales} scale(s): {title} (baseline → policy)", "",
+                   "| scenario | " + " | ".join(f"slowdown ×{s:g}" for s in slowdowns) + " |", "|---|" + "---|" * len(slowdowns)]  # fmt: skip
+            for sc_name, _ in SCENARIOS:
+                cells = []
+                for s in slowdowns:
+                    b, p = (loop[f"{sc_name}/x{s:g}/g{scales}/{a}"][metric]["mean"] for a in ("baseline", "policy"))
+                    cells.append(f"{b:.1f} → {p:.1f}")
+                md.append(f"| {sc_name} | " + " | ".join(cells) + " |")
     return "\n".join(md)
 
 
