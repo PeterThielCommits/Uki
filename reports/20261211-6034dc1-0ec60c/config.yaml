@@ -1,0 +1,22 @@
+batch: 2
+export_sha256:
+- 9d0b3e2b9bf8c79b39fb09dc9daef2d9a8b00e4523742e69a525e34fc30db32e
+- 4dada1e6dbf7e69fc9a3976bd527c76ce41edea683b6f1443a4541d4ecbccb06
+- 67cc6d72b13eb5fc800d7cf4ec0f93ccf450cd0fa4257279e6bdd45eea56ca71
+lr: 0.0002
+max_len: 384
+max_new: 256
+max_target_chars: 900
+mc_n: 40
+min_tokens: 1000
+model: Qwen/Qwen3-0.6B
+probe_n: 4
+rank: 8
+repetition_penalty: 1.15
+replay_json: 40
+replay_share: 0.2
+replay_text: 150
+seed: 42
+sigma_pp: 1.27
+steps: 40
+suite: w6_real_export
