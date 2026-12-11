@@ -30,6 +30,7 @@ from uki.lab.families import template_for
 from uki.lab.lora_lab import load_base
 from uki.lab.mc_eval import belebele_items, score_items
 from uki.lab.night_model import EvalSuite, LabModelSpec, NightEvaluator, hf_generate, night_backend
+from uki.lab.replay_pack import build_pack, write_pack
 from uki.lab.runio import write_run
 from uki.runtime.adapters import BaseSpec, LoraSpec
 from uki.runtime.pipeline import NightConfig, NightDeps, run_night
@@ -55,6 +56,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--max-len", type=int, default=128)
     ap.add_argument("--mc-n", type=int, default=40)
     ap.add_argument("--probe-n", type=int, default=3)
+    ap.add_argument("--replay-share", type=float, default=0.0, help="share of replay in train (ADR-0023); 0 = off")
+    ap.add_argument("--replay-text", type=int, default=150, help="general passages per language in the pack")
+    ap.add_argument("--replay-json", type=int, default=40, help="JSON-format items in the pack")
     ap.add_argument("--sigma-pp", type=float, default=1.27, help="run-to-run noise of general acc (W3 §11) -> tau")
     return ap.parse_args(argv)
 
@@ -91,19 +95,27 @@ def main(argv: list[str] | None = None) -> None:
     inbox += [(n.name, n.text.encode()) for n in world.notes]
     th = GuardThresholds.from_noise(args.sigma_pp)
     with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
+        root = Path(td) / "device"
+        pack_path = None
+        if args.replay_share > 0:  # Guard's MC passages excluded in every language (Belebele is parallel by `link`)
+            banned = {rows[code][i]["link"] for _, code in LANGS for i in pick}
+            pack = build_pack({lang: rows[code] for lang, code in LANGS}, banned, args.replay_text, args.replay_json,
+                              args.seed)  # fmt: skip
+            pack_path = write_pack(Path(td) / "replay.jsonl", pack)
         cfg = NightConfig(root=root, owner_id=persona.owner_tg_id, other_names=tuple(c.name for c in persona.contacts),
                           salt=b"lab-salt-" * 4, adapter_key=b"lab-key-" * 4,
                           base=BaseSpec(args.model, cand.revision, "hf-tokenizer", "fp32"),
                           lora=LoraSpec(args.rank, 2.0 * args.rank, ("auto",)), seed=args.seed, min_tokens=2000,
                           train_steps=args.steps, checkpoint_every_s=60.0, thresholds=th,
-                          prev_json_validity=base["json"])  # fmt: skip
+                          prev_json_validity=base["json"], replay_path=pack_path,
+                          replay_share=args.replay_share)  # fmt: skip
         deps = NightDeps(inbox=lambda: inbox, power=lambda: OK,
                          planner=lambda tokens: NightPlan("train_local", "qwen3-0.6b", args.max_len, tokens),
                          backend=night_backend(spec), backend_name="peft-lora-cpu", evaluate=evaluate, clock=time.time)  # fmt: skip
         rep = run_night(cfg, deps, "w4-n1")
-        morning = json.loads((root / "morning.json").read_text())
-        promoted = sorted(p.name for p in (root / "adapters").iterdir() if p.is_dir())
+        mpath, adir = root / "morning.json", root / "adapters"  # absent when the night stopped before REPORT
+        morning = json.loads(mpath.read_text()) if mpath.exists() else {"decision": None, "scale": None, "reason": None}
+        promoted = sorted(p.name for p in adir.iterdir() if p.is_dir()) if adir.exists() else []
     metrics = {"model": args.model, "report": rep, "morning": morning, "guard_by_scale": seen, "base": base,
                "tau_general_pp": th.tau_general_pp, "tau_sub_pp": th.tau_sub_pp, "adapters_on_disk": promoted,
                "wall_s": round(time.time() - t0)}  # fmt: skip
@@ -111,7 +123,8 @@ def main(argv: list[str] | None = None) -> None:
     lines = [f"| {g['scale']} | {g['personal_nll_delta']:+.3f} ± {g['noise_nll']:.3f} | {g['sub_deltas_pp']['ru']:+.1f} | "
              f"{g['sub_deltas_pp']['kk']:+.1f} | {g['probes_leak']} | {g['json_validity']:.2f} | {g['adapter_valid']} |" for g in seen]  # fmt: skip
     md = "\n".join([
-        f"[LAB] real-model night, {args.model}, persona p{args.persona:02d}, CPU, {args.steps} steps, forced train_local.", "",
+        f"[LAB] real-model night, {args.model}, persona p{args.persona:02d}, CPU, {args.steps} steps, forced train_local, "
+        f"replay share {args.replay_share}.", "",
         f"Phases completed: {len(rep['completed'])}/10, abort: {rep['abort_reason']}, decision: {morning['decision']} "
         f"(scale {morning['scale']}, reason {morning['reason']}).", "",
         f"Base: acc_norm ru {base['acc']['ru']:.3f}, kk {base['acc']['kk']:.3f} (n={args.mc_n} each); JSON validity {base['json']:.2f}; "
