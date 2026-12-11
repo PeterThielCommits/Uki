@@ -1,0 +1,11 @@
+{
+  "png_sha256": {
+    "base_models.png": "acc936282f86e359157c0468089b81d1bc677e47f6965c6479f321574f33a935",
+    "governor_3d.png": "afb21bafd0baeb1ff16d5ed6d789d801ef04e2d2840a4f92e6ff6502fb4e494a",
+    "night_real.png": "43465eb8330a39e1706f1b30b99f8914b8ad7d55134b9f2e30a39986ae0d8dd4",
+    "pii_recall.png": "e2e36ce55c4e80ff3295f202d456e476e333d4a141eb912ba109669b3a064073",
+    "rag_recall.png": "0cb05251b830a1f837a9dce2d0e91e61daa89cf1c236d1b9de807ee9cd031fea",
+    "replay.png": "a5c9353f1a9e36c526e37ee473576cd19ba73117df1f052f12fced9fb8d3d946",
+    "resilience.png": "0637a4a520033bc06ada381b82d530fa299f0cc684608c033bd758927f22696b"
+  }
+}
