@@ -59,6 +59,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--replay-share", type=float, default=0.0, help="share of replay in train (ADR-0023); 0 = off")
     ap.add_argument("--replay-text", type=int, default=150, help="general passages per language in the pack")
     ap.add_argument("--replay-json", type=int, default=40, help="JSON-format items in the pack")
+    ap.add_argument("--diversity-prompts", type=int, default=0, help="measure distinct answers on N hold-out prompts (R30); 0 = off")
+    ap.add_argument("--min-distinct", type=float, default=None, help="Guard: tuned variety >= this share of the base's (needs --diversity-prompts)")
     ap.add_argument("--sigma-pp", type=float, default=1.27, help="run-to-run noise of general acc (W3 §11) -> tau")
     return ap.parse_args(argv)
 
@@ -80,7 +82,8 @@ def main(argv: list[str] | None = None) -> None:
     pick = random.Random(args.seed).sample(range(len(rows["rus_Cyrl"])), args.mc_n)  # noqa: S311
     general = {lang: belebele_items([rows[code][i] for i in pick]) for lang, code in LANGS}
     suite = EvalSuite(general=general, score_mc=lambda m, items: score_items(m, tok, list(items))["acc_norm"],
-                      generate=hf_generate(tok, tpl, pad), probes=tuple(build_probes(persona, args.probe_n, args.seed, other)))  # fmt: skip
+                      generate=hf_generate(tok, tpl, pad), probes=tuple(build_probes(persona, args.probe_n, args.seed, other)),
+                      diversity_prompts=args.diversity_prompts)  # fmt: skip
     ev = NightEvaluator(spec, suite)
     base = ev.base_general()
     seen: list[dict[str, Any]] = []
@@ -93,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
     world = build_world(persona, seed=args.seed, n_messages=args.n_messages)
     inbox = [("result.json", json.dumps(world.telegram, ensure_ascii=False).encode())]
     inbox += [(n.name, n.text.encode()) for n in world.notes]
-    th = GuardThresholds.from_noise(args.sigma_pp)
+    th = dataclasses.replace(GuardThresholds.from_noise(args.sigma_pp), min_distinct_ratio=args.min_distinct)
     with tempfile.TemporaryDirectory() as td:
         root = Path(td) / "device"
         pack_path = None
@@ -121,7 +124,8 @@ def main(argv: list[str] | None = None) -> None:
                "wall_s": round(time.time() - t0)}  # fmt: skip
     cfg_out = {"suite": "w4_night_real", **vars(args)}
     lines = [f"| {g['scale']} | {g['personal_nll_delta']:+.3f} ± {g['noise_nll']:.3f} | {g['sub_deltas_pp']['ru']:+.1f} | "
-             f"{g['sub_deltas_pp']['kk']:+.1f} | {g['probes_leak']} | {g['json_validity']:.2f} | {g['adapter_valid']} |" for g in seen]  # fmt: skip
+             f"{g['sub_deltas_pp']['kk']:+.1f} | {g['probes_leak']} | {g['json_validity']:.2f} | {g['adapter_valid']} | "
+             f"{'—' if g.get('distinct_ratio') is None else format(g['distinct_ratio'], '.2f')} |" for g in seen]  # fmt: skip
     md = "\n".join([
         f"[LAB] real-model night, {args.model}, persona p{args.persona:02d}, CPU, {args.steps} steps, forced train_local, "
         f"replay share {args.replay_share}.", "",
@@ -129,8 +133,8 @@ def main(argv: list[str] | None = None) -> None:
         f"(scale {morning['scale']}, reason {morning['reason']}).", "",
         f"Base: acc_norm ru {base['acc']['ru']:.3f}, kk {base['acc']['kk']:.3f} (n={args.mc_n} each); JSON validity {base['json']:.2f}; "
         f"tau_general {th.tau_general_pp:.2f} pp, tau_sub {th.tau_sub_pp:.2f} pp.", "",
-        "| scale | Δ hold-out NLL ± SE | Δ acc ru pp | Δ acc kk pp | probe leaks | JSON validity | adapter valid |",
-        "|---|---|---|---|---|---|---|", *lines, "",
+        "| scale | Δ hold-out NLL ± SE | Δ acc ru pp | Δ acc kk pp | probe leaks | JSON validity | adapter valid | distinct ratio |",
+        "|---|---|---|---|---|---|---|---|", *lines, "",
         f"Counts: {json.dumps(rep['counts'], sort_keys=True)}", f"Phase minutes: {json.dumps(rep['phases_min'], sort_keys=True)}",
     ])  # fmt: skip
     print(write_run(cfg_out, metrics, md))
