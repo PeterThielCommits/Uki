@@ -20,6 +20,8 @@ import numpy.typing as npt
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
+from uki.lang.langid import detect_one
+from uki.lang.translit import informal_latn_to_cyrl, latn_to_cyrl
 from uki.rag.index import Hit, QueryConfig, RagIndex
 
 Kind = Literal["query", "passage"]
@@ -43,6 +45,22 @@ def rrf(rankings: Sequence[Sequence[str]], k: int = RRF_K) -> list[tuple[str, fl
             score[cid] = score.get(cid, 0.0) + 1.0 / (k + rank + 1)
     order = {cid: i for i, cid in enumerate(dict.fromkeys(c for r in rankings for c in r))}
     return sorted(score.items(), key=lambda kv: (-kv[1], order[kv[0]]))
+
+
+def dense_query(query: str) -> str:
+    """The query as the embedder should see it: Latin-typed Kazakh/Russian is read back into Cyrillic first.
+
+    Multilingual embedders learned Kazakh and Russian from Cyrillic text; "kitaphanaga" or "Qazaqstan" lands far from
+    "кітапханаға"/"Қазақстан" in their space. The lexical side already ORs the Cyrillic readings (ADR-0017); the dense
+    side gets one reading: Latin-2021 when Kazakh diacritics are present, keyboard translit otherwise. Text that is
+    Cyrillic, or Latin but neither language (English, code), is passed through unchanged.
+    """
+    r = detect_one(query)
+    if r.script == "latn" and r.primary == "kk":
+        return latn_to_cyrl(query)[0]
+    if r.script == "translit":
+        return informal_latn_to_cyrl(query)
+    return query
 
 
 def _normalise(v: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
@@ -117,7 +135,8 @@ class HybridRetriever:
         if not 1 <= k <= 100:
             raise ValueError("k must be in [1, 100]")
         lex = self._lex.search(query, k=self._depth, cfg=cfg)
-        dense = self._dense.search(self._emb.embed([query[:1024]], "query")[0], self._depth) if query.strip() else []
+        dense = (self._dense.search(self._emb.embed([dense_query(query[:1024])], "query")[0], self._depth)
+                 if query.strip() else [])  # fmt: skip
         fused = rrf([[h.chunk_id for h in lex], dense])[:k]
         by_id = {h.chunk_id: h for h in lex} | {h.chunk_id: h for h in self._lex.get(c for c, _ in fused)}
         return tuple(Hit(by_id[c].chunk_id, by_id[c].record_id, by_id[c].start, by_id[c].end, by_id[c].text, s)
