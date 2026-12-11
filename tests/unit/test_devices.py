@@ -50,7 +50,7 @@ def test_simulated_profile_cannot_carry_measurements() -> None:
 
 def test_shipped_sim_profiles_load_and_are_unmeasured() -> None:
     files = sorted(CONFIGS.glob("sim-*.yaml"))
-    assert len(files) == 4  # D1–D4 slots of 9.1
+    assert len(files) == 5  # D1–D4 slots of 9.1 plus D5, the 4 GB emulator profile (ADR-0026)
     for f in files:
         p = load_profile(f)
         assert p.source == "simulated"
@@ -263,3 +263,13 @@ def test_profile_numbers_are_strict_and_finite(patch) -> None:
                 raw[section][k] = v
     with pytest.raises(UkiError):
         parse_profile(raw)
+
+
+def test_train_memory_formula_takes_the_weight_precision() -> None:
+    """The M1 formula assumes q4 weights; the phone emulator checks it against fp32/bf16 runs by swapping that term."""
+    s = QWEN3_LADDER[-1]
+    q4 = train_memory_gb(s, 128)
+    assert train_memory_gb(s, 128, weight_bits=4.5) == q4
+    assert train_memory_gb(s, 128, weight_bits=32) - q4 == pytest.approx(s.params * (32 - 4.5) / 8 / 1e9)
+    with pytest.raises(ValueError):
+        train_memory_gb(s, 128, weight_bits=0)

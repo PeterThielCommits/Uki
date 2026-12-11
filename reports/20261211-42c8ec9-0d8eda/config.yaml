@@ -1,0 +1,16 @@
+batch: 4
+lr: 0.0002
+max_len: 128
+mc_n: 200
+model: Qwen/Qwen3-0.6B
+n_messages: 1500
+persona: 0
+probe_n: 3
+rank: 8
+replay_json: 40
+replay_share: 0.2
+replay_text: 150
+seed: 42
+sigma_pp: 1.27
+steps: 40
+suite: w4_night_real

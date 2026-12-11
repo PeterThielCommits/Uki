@@ -1,0 +1,18 @@
+budgets_gb:
+- 1.5
+- 2.0
+- 2.5
+- 3.0
+cap_gb: 5.0
+lab_run: 20261211-42c8ec9-0d8eda
+nights: 30
+no_memory: false
+seed: 42
+seeds: 100
+slowdowns:
+- 2.0
+- 5.0
+- 10.0
+- 20.0
+- 40.0
+suite: s3_phone_emu
