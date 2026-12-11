@@ -26,6 +26,7 @@ SUITES = {
     "before-after": "w5_before_after.py",
     "rag-hybrid": "m7_rag_hybrid.py",
     "s3-phone-emu": "s3_phone_emu.py",
+    "real-export": "w6_real_export.py",
 }
 # cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
 # before-after, rag-hybrid, s3-phone-emu) are explicit

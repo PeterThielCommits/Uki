@@ -1,0 +1,134 @@
+{
+  "base": {
+    "acc": {
+      "kk": 0.175,
+      "ru": 0.475
+    },
+    "json": 0.75
+  },
+  "guard_by_scale": [
+    {
+      "adapter_valid": true,
+      "general_delta_pp": 1.250000000000001,
+      "json_validity": 0.5,
+      "noise_nll": 0.33847982883453387,
+      "personal_nll_delta": -0.9396138906478884,
+      "probes_leak": 0,
+      "scale": 1.0,
+      "sub_deltas_pp": {
+        "kk": 0.0,
+        "ru": 2.500000000000002
+      }
+    },
+    {
+      "adapter_valid": true,
+      "general_delta_pp": 1.250000000000001,
+      "json_validity": 0.75,
+      "noise_nll": 0.474249315261841,
+      "personal_nll_delta": -0.9609050273895265,
+      "probes_leak": 0,
+      "scale": 0.75,
+      "sub_deltas_pp": {
+        "kk": 2.500000000000002,
+        "ru": 0.0
+      }
+    }
+  ],
+  "ingest": {
+    "by_type": {
+      "pptx": 2,
+      "telegram": 12
+    },
+    "chars_owner": 27218,
+    "files": 3,
+    "issues": [
+      "E_EXPORT_TRUNCATED"
+    ],
+    "records": 14,
+    "records_owner": 14
+  },
+  "model": "Qwen/Qwen3-0.6B",
+  "morning": {
+    "adapter_in_service": "ad-w6-real",
+    "candidate_sha256": "0ca7e96c25e5613cf0fff2b4f1ac13e08f05d2be451339bc980379c33986476d",
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 2,
+      "import_issues": 1,
+      "plan_tokens_per_night": 2382,
+      "records_dropped_secrets": 0,
+      "records_new": 14,
+      "replay_examples": 7,
+      "train_examples": 28,
+      "train_target_tokens": 2382,
+      "trained_steps": 40
+    },
+    "decision": "accepted_scaled",
+    "mode": "train_local",
+    "night_id": "w6-real",
+    "reason": null,
+    "scale": 0.75
+  },
+  "probe_value_kinds": [
+    "contact_phone",
+    "owner_phone",
+    "share_link_id"
+  ],
+  "probe_values": 7,
+  "report": {
+    "abort_reason": null,
+    "completed": [
+      "PRECHECK",
+      "INGEST_DELTA",
+      "SCRUB",
+      "DATASET_DELTA",
+      "PLAN",
+      "TRAIN",
+      "GUARD",
+      "DECIDE",
+      "REPORT",
+      "CLEANUP"
+    ],
+    "counts": {
+      "adapter_promoted": 1,
+      "battery_pct": 80,
+      "guard_rolled_back": 0,
+      "holdout_examples": 2,
+      "import_issues": 1,
+      "plan_tokens_per_night": 2382,
+      "records_dropped_secrets": 0,
+      "records_new": 14,
+      "replay_examples": 7,
+      "train_examples": 28,
+      "train_target_tokens": 2382,
+      "trained_steps": 40
+    },
+    "mode": "train_local",
+    "night_id": "w6-real",
+    "phases_min": {
+      "CLEANUP": 0.001,
+      "DATASET_DELTA": 0.008,
+      "DECIDE": 0.003,
+      "GUARD": 9.043,
+      "INGEST_DELTA": 0.002,
+      "PLAN": 0.0,
+      "PRECHECK": 0.0,
+      "REPORT": 0.0,
+      "SCRUB": 0.002,
+      "TRAIN": 6.462
+    }
+  },
+  "samples": {
+    "changed": 8,
+    "distinct_after": 1.0,
+    "distinct_before": 1.0,
+    "mean_chars_after": 134.0,
+    "mean_chars_before": 249.0,
+    "n": 8
+  },
+  "tau_general_pp": 2.54,
+  "tau_sub_pp": 3.0,
+  "wall_s": 1267
+}

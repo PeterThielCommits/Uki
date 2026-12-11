@@ -29,17 +29,34 @@ def grounded_score(answer: str, source: str) -> float:
     return sum(w in src for w in words) / len(words)
 
 
+_MIN_DEF_WORDS = 4  # "Пилот — запуск в клубах" is a tagline, not a definition to learn an answer from
+
+
+def _heading_lines(rec: Record) -> set[int]:
+    """Start offsets of lines that are headings (slide and section titles): "MVP 01 · X — Y" is a title."""
+    return {b.start for b in rec.structure if b.kind == "heading"}
+
+
 def extract_knowledge(records: Sequence[Record]) -> list[Example]:
+    """Definitions only from body text: a title or a two-word tagline trained as an answer teaches the model to
+    answer every question in one short line (seen on a real pitch deck)."""
     out: list[Example] = []
     for rec in records:
-        if rec.source.type not in ("md", "txt", "docx", "pdf", "note"):
+        if rec.source.type not in ("md", "txt", "docx", "pptx", "pdf", "note"):
             continue
         lang: Literal["ru", "kk"] = "kk" if rec.lang.primary == "kk" else "ru"
-        for n, line in enumerate(ln for ln in rec.text.split("\n") if ln.strip()):
+        headings, pos, lines = _heading_lines(rec), 0, []
+        for raw in rec.text.split("\n"):
+            if raw.strip() and pos not in headings:
+                lines.append(raw)
+            pos += len(raw) + 1
+        for n, line in enumerate(lines):
             m = _DEF.match(line.strip())
             if not m:
                 continue
             term, definition = m.group(1).strip(), m.group(2).strip().rstrip(".")
+            if len(re.findall(r"\w+", definition)) < _MIN_DEF_WORDS:
+                continue
             answer = f"{term} — {definition}."
             q = _Q[lang][n % 3].format(t=term)
             score = grounded_score(answer, rec.text)

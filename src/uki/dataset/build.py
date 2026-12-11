@@ -35,6 +35,7 @@ class BuildConfig:
     names_policy: str = "surrogate"
     near_dup_threshold: float = 0.85
     min_grounded: float = 0.8
+    max_target_chars: int | None = 1200  # long messages -> continuation pieces (style.py); None = keep whole
     salt: bytes | None = None  # None => derived from seed: lab/tests only; devices pass a Keychain-held salt
 
 
@@ -70,6 +71,16 @@ def _scrub_example(
     return Example(e.kind, e.lang, tuple(new), e.source_ref, e.quality, e.conversation), results
 
 
+def _fit(e: Example) -> Example:
+    """Drop the oldest context turns until the example fits `_MAX_CHARS`: a long earlier message must not cost the
+    reply that follows it. The trained turn and everything after the first trained turn are never touched."""
+    msgs = list(e.messages)
+    while len(msgs) > 1 and not msgs[0].train and sum(len(m.content) for m in msgs) > _MAX_CHARS:
+        msgs.pop(0)
+    return e if len(msgs) == len(e.messages) else Example(e.kind, e.lang, tuple(msgs), e.source_ref, e.quality,
+                                                            e.conversation)  # fmt: skip
+
+
 def _scrubbed_candidates(
     cands: list[Example], cfg: BuildConfig, funnel: Counter[str]
 ) -> tuple[list[Example], list[ScrubResult]]:
@@ -78,7 +89,7 @@ def _scrubbed_candidates(
     ctx_other = ScrubContext("other", known_other_names=cfg.other_names, names_policy=cfg.names_policy, salt=salt)  # type: ignore[arg-type]
     kept: list[Example] = []
     all_results: list[ScrubResult] = []
-    for e in cands:
+    for e in map(_fit, cands):
         total_len = sum(len(m.content) for m in e.messages)
         target_len = sum(len(m.content) for m in e.messages if m.train)
         if target_len < _MIN_CHARS or total_len > _MAX_CHARS:
@@ -136,7 +147,7 @@ def _output_gate(uniq: list[Example]) -> None:
 
 def build_dataset(records: list[Record], cfg: BuildConfig) -> BuildResult:
     funnel: Counter[str] = Counter(input_records=len(records))
-    cands = [*style_examples(records, cfg.window, cfg.max_gap_s), *extract_knowledge(records)]
+    cands = [*style_examples(records, cfg.window, cfg.max_gap_s, cfg.max_target_chars), *extract_knowledge(records)]
     funnel["candidates"] = len(cands)
     funnel["candidates_style"] = sum(e.kind == "style" for e in cands)
     funnel["candidates_knowledge"] = sum(e.kind == "knowledge" for e in cands)
