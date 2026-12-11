@@ -65,3 +65,11 @@ def test_empty_summary() -> None:
 
 def test_card_delta() -> None:
     assert Card("p", "b", "t", 0.25, 0.5).style_delta == 0.25
+
+
+def test_a_collapsed_adapter_is_visible_in_the_summary() -> None:
+    """The same stock phrase for every prompt scores well on style but is not an answer: distinct counts expose it."""
+    prompts = [f"вопрос {i}" for i in range(6)]
+    cards, dropped = build_cards(prompts, USER, lambda p: f"ответ на {p}", lambda _p: "ок, щас скину))")
+    s = summarize(cards, dropped, n_boot=50)
+    assert (s.distinct_base, s.distinct_tuned) == (6, 1)
