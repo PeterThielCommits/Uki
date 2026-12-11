@@ -9,7 +9,8 @@ from uki.core.logging_scrub import get_logger
 from uki.ingest.base import ImportContext, ImportIssue, ImportResult
 from uki.ingest.limits import Limits
 from uki.ingest.telegram import parse_telegram
-from uki.ingest.text import parse_text
+from uki.ingest.text import decode, parse_text
+from uki.ingest.whatsapp import looks_like_whatsapp, parse_whatsapp_text, parse_whatsapp_zip
 
 _AUDIO = {".ogg", ".oga", ".opus", ".mp3", ".m4a", ".wav"}
 log = get_logger("uki.ingest")
@@ -19,8 +20,16 @@ _UNSUPPORTED = ImportResult(issues=(ImportIssue(ErrorCode.E_UNSUPPORTED),))
 def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportResult:
     if ext == ".json":
         return parse_telegram(data, ctx, limits)
-    if ext in {".txt", ".md", ".markdown"}:
-        return parse_text(data, ctx, "md" if ext != ".txt" else "txt", limits)
+    if ext == ".txt":
+        # a WhatsApp export is a .txt too, and the device stores imports under a content hash: sniff, never trust names
+        text = decode(data)
+        if looks_like_whatsapp(text):
+            return parse_whatsapp_text(text, ctx, limits)[0]
+        return parse_text(data, ctx, "txt", limits)
+    if ext in {".md", ".markdown"}:
+        return parse_text(data, ctx, "md", limits)
+    if ext == ".zip":
+        return parse_whatsapp_zip(data, ctx, limits)
     # PDF / DOCX parsers need the optional `docs` extra (pypdf, python-docx): imported here, so chats and notes
     # still import without it, and such a file is unsupported rather than a crash of the whole ingest package.
     if ext == ".pdf":
