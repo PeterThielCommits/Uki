@@ -1,4 +1,4 @@
-"""Phone emulator (closed loop of a night on an assumed phone): pure model, evals S3-mvp.md C83–C85.
+"""Phone emulator (closed loop of a night on an assumed phone): pure model, evals S3-mvp.md C84.
 
 Every parameter is an [ASSUMPTION] until Gate 2 devices are measured; these tests pin the arithmetic, not the phone."""
 

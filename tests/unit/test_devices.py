@@ -50,7 +50,7 @@ def test_simulated_profile_cannot_carry_measurements() -> None:
 
 def test_shipped_sim_profiles_load_and_are_unmeasured() -> None:
     files = sorted(CONFIGS.glob("sim-*.yaml"))
-    assert len(files) == 4  # D1–D4 slots of 9.1
+    assert len(files) == 5  # D1–D4 slots of 9.1 plus D5, the 4 GB emulator profile (ADR-0026)
     for f in files:
         p = load_profile(f)
         assert p.source == "simulated"
