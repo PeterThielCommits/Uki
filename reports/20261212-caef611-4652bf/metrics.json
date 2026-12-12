@@ -1,0 +1,90 @@
+{
+  "authors": 51,
+  "export_sha256": "2039b4497b0a3e2be013383b0217c73903d9ebaa24654d9d49babd823c848c33",
+  "i_typed": {
+    "as_i": 8,
+    "as_y": 73,
+    "share_y": 0.9012
+  },
+  "issues": [
+    "E_OWNER_UNKNOWN"
+  ],
+  "len_median": 16,
+  "len_p90": 54,
+  "messages": 10353,
+  "pii_secret_class": 31,
+  "pii_spans": {
+    "address": 14,
+    "api_key": 14,
+    "card": 3,
+    "password": 14,
+    "phone": 52
+  },
+  "primary": {
+    "kk": 7114,
+    "other": 642,
+    "ru": 2597
+  },
+  "samples": {
+    "frozen_seed1.tsv": {
+      "detected_by_label": {
+        "k": {
+          "ru": 52
+        },
+        "o": {
+          "ru": 6
+        },
+        "r": {
+          "ru": 2
+        }
+      },
+      "file_sha256": "c63545af371aad90b83c02ae42126932f97f70c2a8c7deec98819f227922f98b",
+      "kk_recall": 0.0,
+      "kk_recall_ci95": [
+        0.0,
+        0.06879459041288215
+      ],
+      "labels": {
+        "k": 52,
+        "o": 6,
+        "r": 2
+      },
+      "missing": 0,
+      "n": 60,
+      "ru_kept": "2/2"
+    },
+    "frozen_seed2.tsv": {
+      "detected_by_label": {
+        "k": {
+          "ru": 82
+        },
+        "o": {
+          "ru": 10
+        },
+        "r": {
+          "ru": 8
+        }
+      },
+      "file_sha256": "46ca5ead6cbbd1bfc4108e682241427d16dea3b550ab71358884de281d605905",
+      "kk_recall": 0.0,
+      "kk_recall_ci95": [
+        0.0,
+        0.044752194740079396
+      ],
+      "labels": {
+        "k": 82,
+        "o": 10,
+        "r": 8
+      },
+      "missing": 0,
+      "n": 100,
+      "ru_kept": "8/8"
+    }
+  },
+  "script": {
+    "cyrl": 9662,
+    "latn": 645,
+    "translit": 46
+  },
+  "with_kk_letters": 0.6555
+}
