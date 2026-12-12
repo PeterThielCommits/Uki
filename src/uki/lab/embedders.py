@@ -1,7 +1,9 @@
 """[LAB] Hugging Face sentence embedder for the hybrid RAG eval (implements `uki.rag.hybrid.Embedder`).
 
-multilingual-e5-small (MIT, 118M parameters, XLM-R vocabulary with Kazakh): mean pooling over the last hidden state,
-"query: " / "passage: " prefixes as its model card requires. Revision pinned; weights stay in the local HF cache.
+Default multilingual-e5-base (ADR-0031; MIT, 278M parameters, dim 768), multilingual-e5-small kept for comparison
+(ADR-0024; MIT, 118M, dim 384). Both use the XLM-R vocabulary, which covers Kazakh: mean pooling over the last
+hidden state, "query: " / "passage: " prefixes as their model cards require. Revisions pinned in
+`uki.lab.candidates.EMBEDDERS`; weights stay in the local HF cache.
 """
 
 from __future__ import annotations
@@ -14,13 +16,18 @@ import numpy.typing as npt
 import torch
 from transformers import AutoModel, AutoTokenizer
 
+from uki.lab.candidates import DEFAULT_EMBEDDER, EMBEDDERS
 from uki.lab.data import CACHE
 
-E5_SMALL = ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3")
+E5_SMALL = EMBEDDERS["e5-small"]
+E5_BASE = EMBEDDERS["e5-base"]
+DEFAULT = EMBEDDERS[DEFAULT_EMBEDDER]
+
+__all__ = ["DEFAULT", "DEFAULT_EMBEDDER", "E5_BASE", "E5_SMALL", "EMBEDDERS", "CachedQueries", "HFEmbedder"]
 
 
 class HFEmbedder:
-    def __init__(self, model_id: str = E5_SMALL[0], revision: str = E5_SMALL[1], batch: int = 32,
+    def __init__(self, model_id: str = DEFAULT[0], revision: str = DEFAULT[1], batch: int = 32,
                  max_len: int = 256) -> None:  # fmt: skip
         self.tok: Any = AutoTokenizer.from_pretrained(model_id, revision=revision, cache_dir=CACHE)
         self.model: Any = AutoModel.from_pretrained(model_id, revision=revision, cache_dir=CACHE).eval()
@@ -38,3 +45,20 @@ class HFEmbedder:
                 mask = enc["attention_mask"].unsqueeze(-1).to(hidden.dtype)
                 out.append(((hidden * mask).sum(1) / mask.sum(1).clamp(min=1)).float().numpy())
         return np.concatenate(out).astype(np.float32) if out else np.zeros((0, self.dim), np.float32)
+
+
+class CachedQueries:
+    """Wraps an embedder so that a query embedded by the dense arm is reused by the hybrid arm (bench speed only)."""
+
+    def __init__(self, inner: HFEmbedder) -> None:
+        self.inner, self.dim = inner, inner.dim
+        self._cache: dict[str, npt.NDArray[np.float32]] = {}
+
+    def embed(self, texts: Sequence[str], kind: str) -> npt.NDArray[np.float32]:
+        if kind != "query":
+            return self.inner.embed(texts, kind)
+        missing = [t for t in dict.fromkeys(texts) if t not in self._cache]
+        if missing:
+            for t, v in zip(missing, self.inner.embed(missing, "query"), strict=True):
+                self._cache[t] = v
+        return np.stack([self._cache[t] for t in texts]) if texts else np.zeros((0, self.dim), np.float32)
