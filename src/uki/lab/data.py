@@ -23,7 +23,7 @@ def belebele(lang: str) -> list[dict[str, Any]]:
 KAZRAG = (
     "Tim2190/kaz-rag-search-benchmark",
     "4d39ef3bae3f330efa56eea6b4ec70df835544bf",
-)  # CC-BY-SA-4.0, eval only (ADR-0030)
+)  # CC-BY-SA-4.0, eval only (ADR-0031)
 
 
 def kaz_rag() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, str]]:

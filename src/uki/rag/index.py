@@ -61,7 +61,7 @@ _STOP = frozenset(
         "осы",
     ]
 )
-# Kazakh question words and postpositions (ADR-0030): every question has one, so they match half the index and
+# Kazakh question words and postpositions (ADR-0031): every question has one, so they match half the index and
 # push the content words down. Checked after folding and transliteration, so "qai", "kai" and "кай" go as well.
 _KK_QUESTION = frozenset(
     ["қай", "қайсы", "қандай", "кім", "не", "неше", "нешінші", "қашан", "қалай", "қанша", "неге", "неліктен",
@@ -116,7 +116,7 @@ class QueryConfig:
     stem: bool = True
     fold: bool = True
     translit: bool = True
-    kk_morph: bool = True  # Kazakh queries: also the root after peeling suffixes (ADR-0030)
+    kk_morph: bool = True  # Kazakh queries: also the root after peeling suffixes (ADR-0031)
 
 
 def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # noqa: B008 - frozen, immutable

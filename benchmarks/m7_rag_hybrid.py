@@ -2,7 +2,7 @@
 
 Same corpus, queries and scoring as M7 (`m7_rag_eval.py`): 976 RU+KZ passages, 900 questions per language plus the
 keyboard / Latin / translit variants, the same 60-token chunks. Arms: bm25 (production M7 + the Kazakh query path of
-ADR-0030), and for every embedder asked for (`--embedders`, default both e5-small and e5-base, ADR-0031):
+ADR-0031), and for every embedder asked for (`--embedders`, default both e5-small and e5-base, ADR-0031):
 dense:<name> (embedder only) and hybrid:<name> (RRF of both, depth 50). With two embedders the run also reports the
 paired bootstrap of the per-query R@5 difference hybrid:e5-base − hybrid:e5-small for every query type
 (10 000 resamples, the run seed) — the criterion of `docs/ml/REPORTS/M8/PREREG.md` (H4, H5).
