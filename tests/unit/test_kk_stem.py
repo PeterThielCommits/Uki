@@ -52,10 +52,11 @@ def test_question_words_dropped_in_latin_form() -> None:
     assert m is not None and "qai" not in m and '"каи"' not in m
 
 
-def test_keyboard_kazakh_without_kk_letters_is_a_known_gap() -> None:
-    """langid reads it as Russian, so the Kazakh path stays off (documented limit, ADR-0031)."""
-    q = "Норвегия кай тубекте?"
-    assert build_match(q) == build_match(q, QueryConfig(kk_morph=False))
+def test_keyboard_kazakh_without_kk_letters_takes_the_kazakh_path() -> None:
+    """Closed gap of ADR-0031: langid now reads Russian-keyboard Kazakh as kk (ADR-0033), so roots are added."""
+    q = "Ертен мектепте сабак болады ма?"
+    m = build_match(q)
+    assert m is not None and m != build_match(q, QueryConfig(kk_morph=False)) and '"бол"*' in m
 
 
 def test_russian_query_unchanged() -> None:

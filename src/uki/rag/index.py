@@ -100,6 +100,7 @@ def kk_fold(text: str) -> str:
     return text.lower().translate(_KK_FOLD)
 
 
+_KK_LETTERS = frozenset("әғқңөұүһі")
 _KK_QUESTION_FOLDED = frozenset(
     f for w in _KK_QUESTION for f in (kk_fold(w), kk_fold(w).replace("й", "и"))
 )  # Latin "qai" reads back as "қаи"
@@ -134,6 +135,8 @@ def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # 
             variants.add(latn_to_cyrl(raw)[0])  # Kazakh Latin-2021
             if raw.isascii():
                 variants.add(informal_latn_to_cyrl(raw))  # keyboard translit: sh/ch/zh/kh/ya, Kazakh without diacritics
+        if kazakh and cfg.fold and not any(c in _KK_LETTERS for c in raw) and "ы" in raw:
+            variants.add(raw.replace("ы", "и"))  # і typed as ы on a Russian keyboard; the index folds і to и (ADR-0033)
         folded = {kk_fold(v) if cfg.fold else v for v in variants}
         if kazakh and folded & _KK_QUESTION_FOLDED:
             continue
