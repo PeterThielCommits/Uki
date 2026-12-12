@@ -246,3 +246,14 @@ def test_a_different_model_with_the_same_dimension_rebuilds_when_the_app_names_i
     forget(cfg)
     assert list(tmp_path.iterdir()) == []
 
+
+def test_hybrid_returns_k_hits_even_when_the_dense_index_lists_a_chunk_the_lexical_one_lost(tmp_path: Path) -> None:
+    from uki.rag.hybrid import HybridRetriever
+
+    emb = Topics()
+    import_files(_cfg(tmp_path, emb), NOTES)
+    dense = DenseIndex.load(tmp_path / "dense")
+    orphan = dense.add(["ghost"], ["rec_ghost"], emb.embed(["футбол матч футбол матч"], "passage"))
+    with RagIndex(str(tmp_path / "rag.sqlite")) as rag:
+        hits = HybridRetriever(rag, orphan, emb).search("футбол", k=3)
+    assert len(hits) == 3 and "ghost" not in {h.chunk_id for h in hits}
