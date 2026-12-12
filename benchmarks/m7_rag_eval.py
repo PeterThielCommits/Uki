@@ -12,6 +12,7 @@ Usage: python benchmarks/m7_rag_eval.py --seed 42
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import random
 import re
@@ -70,6 +71,11 @@ def _queries(recs, langs, rng: random.Random):
                 out.append(("kk_keyboard", kk_fold(q), rec.id))
                 out.append(("kk_latin", cyrl_to_latn(q), rec.id))
     return out
+
+
+def split_of(gold: str) -> str:
+    """Stable dev/test half of the Belebele queries, by gold passage: both questions of a passage share a half."""
+    return "dev" if hashlib.sha256(gold.encode()).digest()[0] % 2 == 0 else "test"
 
 
 def _belebele():

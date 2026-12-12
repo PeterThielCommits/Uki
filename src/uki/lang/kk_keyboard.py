@@ -42,9 +42,12 @@ _FOLD = str.maketrans("әғқңөұүһ", "агкноуух")
 # folded forms that are common Russian words (еді → "еды" food, бары → "бары" bars); checked against the Russian
 # Belebele vocabulary, where the remaining overlaps (де, ма, па, сен, али, бар) occur only inside names
 _RU_COLLISIONS = frozenset({"еды", "бары"})
-KEYBOARD_WORDS: frozenset[str] = frozenset(
-    form for w in _KAZAKH for form in (w.translate(_FOLD).replace("і", "ы"), w.translate(_FOLD).replace("і", "и"))
-) - _RU_COLLISIONS
+KEYBOARD_WORDS: frozenset[str] = (
+    frozenset(
+        form for w in _KAZAKH for form in (w.translate(_FOLD).replace("і", "ы"), w.translate(_FOLD).replace("і", "и"))
+    )
+    - _RU_COLLISIONS
+)
 # genitive (-ның/-дың/-тың with і typed as ы), locative-attributive, plural/polite person endings, 1st person
 _ENDINGS = re.compile(
     r"(?:нын|дын|тын|ндагы|дагы|тагы|ндеги|деги|ындар|ыныз|иниз|ызбен|избен|сындар|мыз|быз|пыз|мын|пын|бын|дык|тык)$"
@@ -59,3 +62,8 @@ def keyboard_hits(words: list[str]) -> int:
         if w in KEYBOARD_WORDS or (len(w) >= _MIN_ENDING_WORD and _ENDINGS.search(w)):
             hits += 1
     return hits
+
+
+def kazakh_words() -> tuple[str, ...]:
+    """The hand-written list of frequent Kazakh words in their correct spelling (seed vocabulary for ADR-0034)."""
+    return tuple(_KAZAKH)
