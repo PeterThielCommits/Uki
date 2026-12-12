@@ -81,10 +81,16 @@ def push(slug: str, cmds: list[str], label: str, gpu: bool, root: Path) -> None:
     print(f"pushed {slug} v{d['versionNumber']} ({len(raw) / 1e3:.0f} kB archive) {d['url']}")
 
 
-def status(slug: str) -> str:
-    r = requests.get(f"{API}/kernels/status", params={"userName": USER, "kernelSlug": slug}, timeout=60)
-    r.raise_for_status()
-    return str(r.json()["status"]).lower()
+def status(slug: str, tries: int = 6) -> str:
+    """Kernel status; a 429/5xx from the API is retried with a growing pause (polling too fast is the usual cause)."""
+    for i in range(tries):
+        r = requests.get(f"{API}/kernels/status", params={"userName": USER, "kernelSlug": slug}, timeout=60)
+        if r.status_code in (429, 500, 502, 503) and i < tries - 1:
+            time.sleep(20 * (i + 1))
+            continue
+        r.raise_for_status()
+        return str(r.json()["status"]).lower()
+    raise RuntimeError("unreachable")
 
 
 def wait(slug: str, every: int, limit: int) -> str:
