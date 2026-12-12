@@ -1,0 +1,10 @@
+depth: 50
+embedders:
+  e5-base:
+  - intfloat/multilingual-e5-base
+  - d128750597153bb5987e10b1c3493a34e5a4502a
+max_tokens: 60
+restore: true
+seed: 42
+split: dev
+suite: m7_rag_hybrid

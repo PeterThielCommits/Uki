@@ -9,7 +9,10 @@ hybrid_m7 (RRF, depth 50). Paired bootstrap of per-query nDCG@10 differences (10
 Metrics per category: recall@5 with a Wilson 95% interval, recall@1, MRR@10 and nDCG@10 (one relevant passage, so
 nDCG@10 = 1 / log2(rank + 1)). Search changes are tuned on Belebele only; this set is not used to tune (ADR-0031).
 CPU of the lab container, NOT a phone.
-Usage: python benchmarks/m8_kz_rag.py --seed 42 [--arms bm25_m7,bm25] [--embedder e5-small|e5-base]
+`--typing kk_keyboard_ru|kk_translit` types every question as a user without Kazakh letters would (і → ы, as the real
+class chat does; or keyboard translit, ADR-0033), and the arms dense+r / hybrid+r restore the dense query with a
+`KkRestorer` trained on the indexed Kazakh chunks (ADR-0034, `docs/ml/REPORTS/M9/PREREG.md`).
+Usage: python benchmarks/m8_kz_rag.py --seed 42 [--arms bm25_m7,bm25] [--embedder e5-small|e5-base] [--typing kk_keyboard_ru]
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ import time
 from typing import Any
 
 import numpy as np
+from m7_rag_eval import split_of
 
 from uki.core.seeds import seed_everything
 from uki.ingest.base import ImportContext, make_record
@@ -30,6 +34,7 @@ from uki.lab.candidates import DEFAULT_EMBEDDER, EMBEDDERS
 from uki.lab.data import KAZRAG, kaz_rag
 from uki.lab.runio import write_run
 from uki.lab.stats_basic import paired_bootstrap, wilson
+from uki.lab.tokenization import informal_translit, ru_keyboard_kk
 from uki.rag.index import Hit, QueryConfig, RagIndex
 
 
@@ -92,10 +97,14 @@ def main() -> None:
     ap.add_argument("--embedder", default=DEFAULT_EMBEDDER, choices=sorted(EMBEDDERS))
     ap.add_argument("--max-tokens", type=int, default=300)
     ap.add_argument("--depth", type=int, default=50)
+    ap.add_argument("--typing", choices=("kk", "kk_keyboard_ru", "kk_translit"), default="kk")
+    ap.add_argument("--split", choices=("all", "dev", "test"), default="all", help="question half by id (`split_of`)")
     args = ap.parse_args()
     seed_everything(args.seed)
     arms_wanted = args.arms.split(",")
     corpus, queries, qrels = kaz_rag()
+    typed = {"kk": lambda q: q, "kk_keyboard_ru": ru_keyboard_kk, "kk_translit": informal_translit}[args.typing]
+    queries = [q | {"text": typed(q["text"])} for q in queries if args.split in ("all", split_of(q["_id"]))]
     recs, rid_to_cid = _records(corpus)
     meta: dict[str, Any] = {"n_passages": len(corpus), "n_queries": len(queries)}
     results: dict[str, Any] = {}
@@ -106,10 +115,11 @@ def main() -> None:
             lex.add_record(r, max_tokens=args.max_tokens)
         meta |= {"n_chunks": lex.count(), "bm25_build_s": round(time.perf_counter() - t0, 2)}
         arms: dict[str, Any] = {"bm25": lex, "bm25_m7": WithConfig(lex, QueryConfig(kk_morph=False))}
-        if {"dense", "hybrid"} & set(arms_wanted):
+        if {"dense", "hybrid", "dense+r", "hybrid+r"} & set(arms_wanted):
             from m7_rag_hybrid import DenseOnly  # noqa: PLC0415 - torch only when a dense arm is asked for
 
             from uki.lab.embedders import CachedQueries, HFEmbedder  # noqa: PLC0415
+            from uki.lang.kk_restore import KK_LETTERS, KkRestorer  # noqa: PLC0415
             from uki.rag.hybrid import DenseIndex, HybridRetriever  # noqa: PLC0415
 
             model_id, rev = EMBEDDERS[args.embedder]
@@ -124,11 +134,18 @@ def main() -> None:
             hybrid = HybridRetriever(lex, dense, emb, depth=args.depth)
             arms |= {"dense": DenseOnly(lex, dense, emb), "hybrid": hybrid,
                      "hybrid_m7": WithConfig(hybrid, QueryConfig(kk_morph=False))}  # fmt: skip
+            if {"dense+r", "hybrid+r"} & set(arms_wanted):
+                t0 = time.perf_counter()
+                restorer = KkRestorer.from_texts(c.text for c in chunks if any(x in KK_LETTERS for x in c.text.lower()))
+                meta["restorer_train_s"] = round(time.perf_counter() - t0, 2)
+                arms |= {"dense+r": DenseOnly(lex, dense, emb, restorer),
+                         "hybrid+r": HybridRetriever(lex, dense, emb, depth=args.depth, restorer=restorer)}  # fmt: skip
         for name in arms_wanted:
             results[name] = _score(arms[name], queries, qrels, rid_to_cid)
         lex.close()
     pairs = {}
-    for new, old in (("bm25", "bm25_m7"), ("hybrid", "hybrid_m7"), ("hybrid", "bm25"), ("dense", "bm25")):
+    for new, old in (("bm25", "bm25_m7"), ("hybrid", "hybrid_m7"), ("hybrid", "bm25"), ("dense", "bm25"),
+                     ("hybrid+r", "hybrid"), ("dense+r", "dense"), ("hybrid+r", "bm25")):  # fmt: skip
         if new in results and old in results:
             pairs[f"{new} - {old}"] = paired_bootstrap(
                 results[new]["per_query_ndcg@10"], results[old]["per_query_ndcg@10"], args.seed
@@ -140,13 +157,14 @@ def main() -> None:
         rows.append(f"| {name} | " + " | ".join(cells) + f" | {res['latency']['p50_ms']} |")
     md = "\n".join([
         f"[LAB] Kaz-RAG ({KAZRAG[0]}@{KAZRAG[1][:7]}): {meta['n_passages']} passages, {meta['n_chunks']} chunks, "
-        f"{meta['n_queries']} native Kazakh questions. Cells: nDCG@10 / recall@5.", "",
+        f"{meta['n_queries']} native Kazakh questions, typed `{args.typing}`. Cells: nDCG@10 / recall@5.", "",
         "| arm | " + " | ".join(cats) + " | p50 ms (CPU) |", "|---|" + "---|" * (len(cats) + 1), *rows, "",
         "Paired bootstrap, nDCG@10 difference over all queries [95%]:", "",
         *[f"- {k}: {v['diff']:+.4f} [{v['ci95'][0]:+.4f}; {v['ci95'][1]:+.4f}]" for k, v in pairs.items()],
     ])  # fmt: skip
     cfg = {"suite": "m8_kz_rag", "seed": args.seed, "arms": arms_wanted, "max_tokens": args.max_tokens,
-           "depth": args.depth, "embedder": list(EMBEDDERS[args.embedder]), "dataset": list(KAZRAG)}  # fmt: skip
+           "depth": args.depth, "embedder": list(EMBEDDERS[args.embedder]), "dataset": list(KAZRAG),
+           "typing": args.typing, "split": args.split}  # fmt: skip
     print(write_run(cfg, {"meta": meta, "results": results, "paired": pairs}, md))
 
 

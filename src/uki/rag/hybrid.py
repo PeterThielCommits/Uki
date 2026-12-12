@@ -20,6 +20,7 @@ import numpy.typing as npt
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
+from uki.lang.kk_restore import KK_LETTERS, KkRestorer
 from uki.lang.langid import detect_one
 from uki.lang.translit import informal_latn_to_cyrl, latn_to_cyrl
 from uki.rag.index import Hit, QueryConfig, RagIndex
@@ -47,19 +48,29 @@ def rrf(rankings: Sequence[Sequence[str]], k: int = RRF_K) -> list[tuple[str, fl
     return sorted(score.items(), key=lambda kv: (-kv[1], order[kv[0]]))
 
 
-def dense_query(query: str) -> str:
+def dense_query(query: str, restorer: KkRestorer | None = None) -> str:
     """The query as the embedder should see it: Latin-typed Kazakh/Russian is read back into Cyrillic first.
 
     Multilingual embedders learned Kazakh and Russian from Cyrillic text; "kitaphanaga" or "Qazaqstan" lands far from
     "кітапханаға"/"Қазақстан" in their space. The lexical side already ORs the Cyrillic readings (ADR-0017); the dense
     side gets one reading: Latin-2021 when Kazakh diacritics are present, keyboard translit otherwise. Text that is
     Cyrillic, or Latin but neither language (English, code), is passed through unchanged.
+
+    With a `restorer` (ADR-0034), Kazakh that has no Kazakh letters — typed on a Russian keyboard, or keyboard translit
+    read back, which loses them too, or Latin-2021, which writes и and й alike — gets its letters back from the user's
+    own corpus before embedding. Keyboard text
+    is restored when langid says Kazakh or the restorer's own vocabulary does (`looks_kazakh`).
     """
     r = detect_one(query)
     if r.script == "latn" and r.primary == "kk":
-        return latn_to_cyrl(query)[0]
+        cyr = latn_to_cyrl(query)[0]  # Latin-2021 writes и and й alike as "i": the restorer tells them apart
+        return restorer.restore(cyr, translit=True) if restorer is not None else cyr
     if r.script == "translit":
-        return informal_latn_to_cyrl(query)
+        cyr = informal_latn_to_cyrl(query)
+        return restorer.restore(cyr, translit=True) if restorer is not None and r.primary == "kk" else cyr
+    no_kk_letters = not any(c in KK_LETTERS for c in query.lower())
+    if restorer is not None and no_kk_letters and (r.primary == "kk" or restorer.looks_kazakh(query)):
+        return restorer.restore(query)
     return query
 
 
@@ -130,16 +141,18 @@ class DenseIndex:
 class HybridRetriever:
     """BM25 top-`depth` and dense top-`depth`, fused by RRF; returns the same `Hit`s as `RagIndex.search`."""
 
-    def __init__(self, lexical: RagIndex, dense: DenseIndex, embedder: Embedder, depth: int = 50) -> None:
+    def __init__(self, lexical: RagIndex, dense: DenseIndex, embedder: Embedder, depth: int = 50,
+                 restorer: KkRestorer | None = None) -> None:  # fmt: skip
         if embedder.dim != dense.dim or not 1 <= depth <= 100:
             raise ValueError("embedder/index dim mismatch or depth outside [1, 100]")
         self._lex, self._dense, self._emb, self._depth = lexical, dense, embedder, depth
+        self._restorer = restorer
 
     def search(self, query: str, k: int = 5, cfg: QueryConfig = QueryConfig()) -> tuple[Hit, ...]:  # noqa: B008
         if not 1 <= k <= 100:
             raise ValueError("k must be in [1, 100]")
         lex = self._lex.search(query, k=self._depth, cfg=cfg)
-        dense = (self._dense.search(self._emb.embed([dense_query(query[:1024])], "query")[0], self._depth)
+        dense = (self._dense.search(self._emb.embed([dense_query(query[:1024], self._restorer)], "query")[0], self._depth)
                  if query.strip() else [])  # fmt: skip
         fused = rrf([[h.chunk_id for h in lex], dense])[:k]
         by_id = {h.chunk_id: h for h in lex} | {h.chunk_id: h for h in self._lex.get(c for c, _ in fused)}
