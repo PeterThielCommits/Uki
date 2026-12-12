@@ -94,7 +94,8 @@ def test_status_and_forget_remove_everything_the_sdk_wrote_and_nothing_else(tmp_
     assert st["rag_chunks"] > 0 and st["inbox_files"] == 1 and st["last_night"]["decision"] == "accepted"
     assert forget(cfg) >= 3
     assert sorted(p.name for p in tmp_path.iterdir()) == ["app_settings.plist"]
-    assert status(cfg) == {"rag_chunks": 0, "inbox_files": 0, "last_night": None, "decoding": DecodingConfig().as_dict()}
+    assert status(cfg) == {"rag_chunks": 0, "inbox_files": 0, "last_night": None, "decoding": DecodingConfig().as_dict(),
+                           "retrieval": "bm25", "dense_chunks": 0}  # fmt: skip
     assert ask(cfg, "встреча") == ()
 
 

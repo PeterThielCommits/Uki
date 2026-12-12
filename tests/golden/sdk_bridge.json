@@ -10,9 +10,11 @@
      "repetition_penalty": 1.15,
      "strategy": "greedy"
     },
+    "dense_chunks": 0,
     "inbox_files": 0,
     "last_night": null,
     "rag_chunks": 0,
+    "retrieval": "bm25",
     "sdk": 1
    },
    "v": 1
@@ -29,6 +31,7 @@
    "id": "2",
    "ok": true,
    "result": {
+    "chunks_embedded": 0,
     "chunks_indexed": 2,
     "chunks_skipped_secret": 0,
     "files": 3,
@@ -173,9 +176,11 @@
      "repetition_penalty": 1.15,
      "strategy": "greedy"
     },
+    "dense_chunks": 0,
     "inbox_files": 0,
     "last_night": null,
     "rag_chunks": 0,
+    "retrieval": "bm25",
     "sdk": 1
    },
    "v": 1
