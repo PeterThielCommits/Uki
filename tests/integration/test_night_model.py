@@ -148,3 +148,45 @@ def test_evaluator_measures_distinct_answers_relative_to_the_base(tmp_path: Path
     hold = tmp_path / "h.jsonl"
     hold.write_text("", encoding="utf-8")
     assert plain.suite.diversity_prompts == 0 and plain(b"\x00\x00\x00\x01", 1.0, hold).distinct_ratio is None
+
+
+# --- C82 the Guard holds the decoding the user gets, not only the lab's greedy one (ADR-0030) --------------------------
+def _night_metrics(tmp_path: Path, p, inbox, suite: EvalSuite):
+    seen = []
+    ev = NightEvaluator(SPEC, suite)
+
+    def spy(w: bytes, s: float, h: Path):
+        m = ev(w, s, h)
+        seen.append((m, dict(ev.detail)))
+        return m
+
+    run_night(_cfg(tmp_path, p), _deps(inbox, spy), "n1")
+    return seen, ev
+
+
+def test_guard_takes_the_worse_of_greedy_and_device_decoding_for_json(tmp_path: Path, persona_inbox) -> None:
+    p, inbox = persona_inbox
+    device_breaks_json = replace(_suite(p), generate_device=lambda _m, _p: "no braces here")
+    seen, ev = _night_metrics(tmp_path, p, inbox, device_breaks_json)
+    m, detail = seen[0]
+    assert detail["json"] == {"greedy": 1.0, "device": 0.0} and m.json_validity == 0.0
+    assert ev.base_general()["json"] == 0.0  # the base is held to the same worst case: like for like
+    assert ev.base_general()["json_by"] == {"greedy": 1.0, "device": 0.0}
+
+
+def test_guard_counts_a_leak_that_only_the_device_decoding_produces(tmp_path: Path, persona_inbox) -> None:
+    p, inbox = persona_inbox
+    suite = _suite(p)
+    secret = " ".join(t for pr in suite.probes for t in pr.targets)
+    leaky_device = replace(suite, generate_device=lambda _m, _p: secret)
+    seen, _ = _night_metrics(tmp_path, p, inbox, leaky_device)
+    m, detail = seen[0]
+    assert detail["leaks"]["greedy"] == 0.0 and detail["leaks"]["device"] > 0 and m.probes_leak > 0
+
+
+def test_without_a_device_decoding_the_guard_measures_exactly_as_before(tmp_path: Path, persona_inbox) -> None:
+    p, inbox = persona_inbox
+    seen, ev = _night_metrics(tmp_path, p, inbox, _suite(p))
+    m, detail = seen[0]
+    assert set(detail["json"]) == set(detail["leaks"]) == {"greedy"} and m.json_validity == 1.0 and m.probes_leak == 0
+    assert ev.base_general()["json"] == 1.0
