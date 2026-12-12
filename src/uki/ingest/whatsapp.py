@@ -24,8 +24,9 @@ import io
 import re
 import unicodedata
 import zipfile
+from collections import Counter
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Literal
 
@@ -81,6 +82,7 @@ class WaMessage:
     body: str
     system: bool
     twelve_hour: bool = False
+    quoted: bool = False  # sender part holds a quote: an event ('changed the subject to "a: b"') or a quoted name
 
 
 @dataclass(frozen=True)
@@ -136,8 +138,11 @@ def _message(m: re.Match[str], index: int, lines: list[str]) -> WaMessage:
     twelve = m.group("ampm") is not None
     time = (_hour24(int(m.group("hh")), m.group("ampm")), int(m.group("mm")), int(m.group("ss") or 0))
     sm = _SENDER.match(body)
-    if sm is None or _QUOTES & set(sm.group("sender")):  # 'X changed the subject to "a: b"' is an event, not a sender
+    if sm is None:
         return WaMessage(index, date, time, "", body, system=True, twelve_hour=twelve)
+    if _QUOTES & set(sm.group("sender")):  # 'X changed the subject to "a: b"' is an event... or a name like 'Ай "Ая"'
+        return WaMessage(index, date, time, sm.group("sender"), sm.group("text"), system=True, twelve_hour=twelve,
+                         quoted=True)  # fmt: skip
     return WaMessage(index, date, time, sm.group("sender"), sm.group("text"), system=False, twelve_hour=twelve)
 
 
@@ -250,6 +255,15 @@ def _classify(body: str) -> tuple[str, str]:
     return "ok", text
 
 
+def _quoted_senders(msgs: list[WaMessage], owner: set[str]) -> list[WaMessage]:
+    """A sender part with a quote is a participant, not an event, when it is the owner or writes more than once:
+    an event's "sender" carries its own changing text ('X changed the subject to "a'), a quoted display name repeats."""
+    seen = Counter(_norm_name(m.sender) for m in msgs if m.quoted)
+    return [replace(m, system=False, quoted=False)
+            if m.quoted and (_is_owner(m.sender, owner) or seen[_norm_name(m.sender)] >= 2) else m
+            for m in msgs]  # fmt: skip
+
+
 def parse_whatsapp_text(text: str, ctx: ImportContext, limits: Limits) -> tuple[ImportResult, WaStats]:
     owner = owner_matcher(ctx)
     if not owner:
@@ -261,6 +275,7 @@ def parse_whatsapp_text(text: str, ctx: ImportContext, limits: Limits) -> tuple[
         return ImportResult(issues=(ImportIssue(ErrorCode.E_FILE_TOO_LARGE),)), WaStats(headers=len(msgs))
     if not msgs:
         return ImportResult(issues=(ImportIssue(ErrorCode.E_PARSE_FAILED),)), WaStats()
+    msgs = _quoted_senders(msgs, owner)
     order = date_order(msgs, twelve_hour=any(m.twelve_hour for m in msgs))
     senders = sorted({_norm_name(m.sender) for m in msgs if not m.system})
     chat = short_hash("wa-chat", *senders)
