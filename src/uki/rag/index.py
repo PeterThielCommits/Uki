@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from uki.core.types import Record
@@ -245,6 +245,16 @@ class RagIndex:
             if r:
                 out.append(Hit(r[0], r[1], int(r[2]), int(r[3]), r[4], 0.0))
         return tuple(out)
+
+    def chunk_ids(self) -> tuple[tuple[str, str], ...]:
+        """Every indexed (chunk_id, record_id) in insertion order: what a dense index must cover, nothing more."""
+        rows = self._db.execute("SELECT chunk_id, record_id FROM chunk_ids ORDER BY rowid").fetchall()
+        return tuple((str(r[0]), str(r[1])) for r in rows)
+
+    def iter_texts(self) -> Iterator[str]:
+        """Chunk texts in insertion order, streamed (the restorer learns from them without loading a copy)."""
+        for (text,) in self._db.execute("SELECT text FROM chunks ORDER BY rowid"):
+            yield str(text)
 
     def chunks_of(self, record_id: str) -> tuple[Hit, ...]:
         """Indexed chunks of one record in text order (to embed them for the dense index)."""

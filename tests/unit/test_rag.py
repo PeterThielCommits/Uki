@@ -175,3 +175,15 @@ def test_query_caps_and_short_terms() -> None:
     assert build_match("и в на") is None  # one-letter terms match everything
     m = build_match("а" * 5_000_000)
     assert m is not None and len(m) < 200
+
+
+def test_chunk_ids_and_texts_follow_insertion_order_and_forget_deleted_records(rag) -> None:
+    idx = rag()
+    ru, kk = _rec(DOC_RU, "ru.md"), _rec(DOC_KK, "kk.md")
+    idx.add_record(ru)
+    idx.add_record(kk)
+    ids = idx.chunk_ids()
+    assert [r for _, r in ids] == [ru.id] * len(chunk_record(ru)) + [kk.id] * len(chunk_record(kk))
+    assert list(idx.iter_texts()) == [h.text for c, _ in ids for h in idx.get([c])]
+    idx.delete_record(ru.id)
+    assert {r for _, r in idx.chunk_ids()} == {kk.id} and all("Спрос" not in t for t in idx.iter_texts())
