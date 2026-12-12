@@ -12,6 +12,16 @@ _INFORMAL = str.maketrans({"ä": "a", "ğ": "g", "ñ": "n", "ö": "o", "ū": "u"
                            "Ñ": "N", "Ö": "O", "Ū": "U", "Ü": "U"})  # fmt: skip
 
 
+_RU_KEYBOARD = str.maketrans("әғқңөұүһіӘҒҚҢӨҰҮҺІ", "агкноуухыАГКНОУУХЫ")
+
+
+def ru_keyboard_kk(kk_cyrl: str) -> str:
+    """Kazakh typed on a Russian keyboard the way a real class chat does it (ADR-0033): Kazakh letters go to the
+    nearest Russian key, and і goes to ы — 90 % of і-words in that chat (73 of 81 tokens) use ы, not и. `kk_fold`
+    (і → и) is the other, rarer habit."""
+    return kk_cyrl.translate(_RU_KEYBOARD)
+
+
 def informal_translit(kk_cyrl: str) -> str:
     """Approximate informal 'Kazakh in Latin keyboard' text: 2021 Latin with diacritics stripped."""
     return cyrl_to_latn(kk_cyrl).replace("ş", "sh").replace("Ş", "Sh").translate(_INFORMAL)

@@ -7,6 +7,9 @@ romanisation) and en (real English passages, expected "other"). They catch a det
 by calling every Latin text Kazakh.
 --split test (default) samples exactly the sentences of the original benchmark; --split dev samples only from
 sentences outside the test sample, for tuning (the test split is never used to tune).
+Variants added 2026-12-12 before the detector change of ADR-0033: kk-keyboard (the kk text on a Russian keyboard,
+і → ы, `ru_keyboard_kk`), and short controls of three words each (ru-short, kk-keyboard-short): chat messages are
+short (median 16 characters in a real class chat), and a short Russian fragment must stay Russian.
 Usage: python benchmarks/m2_langid.py --seed 42 --n 300 [--split dev]
 """
 
@@ -19,13 +22,14 @@ import re
 from uki.eval.stats import wilson
 from uki.lab.data import belebele
 from uki.lab.runio import write_run
-from uki.lab.tokenization import informal_translit, ru_informal_translit
+from uki.lab.tokenization import informal_translit, ru_informal_translit, ru_keyboard_kk
 from uki.lang.langid import detect
 from uki.lang.translit import cyrl_to_latn
 
 _SENT = re.compile(r"(?<=[.!?…])\s+")
 EXPECT = {"ru": ("ru", "cyrl"), "kk-Cyrl": ("kk", "cyrl"), "kk-Latn2021": ("kk", "latn"), "kk-translit": ("kk", None), "mixed": ("mixed", None),
-          "ru-translit": ("ru", "translit"), "en": ("other", "latn")}  # fmt: skip
+          "ru-translit": ("ru", "translit"), "en": ("other", "latn"), "kk-keyboard": ("kk", "cyrl"),
+          "ru-short": ("ru", "cyrl"), "kk-keyboard-short": ("kk", "cyrl")}  # fmt: skip
 
 
 def _pool(lang: str) -> list[str]:
@@ -51,7 +55,9 @@ def main() -> None:
     en = sentences("eng_Latn", args.n, args.seed + 2, args.split)
     data = {"ru": ru, "kk-Cyrl": kk, "kk-Latn2021": [cyrl_to_latn(t) for t in kk], "kk-translit": [informal_translit(t) for t in kk],
             "mixed": [f"{a} {b}" for a, b in zip(kk, ru, strict=True)],
-            "ru-translit": [ru_informal_translit(t) for t in ru], "en": en}  # fmt: skip
+            "ru-translit": [ru_informal_translit(t) for t in ru], "en": en,
+            "kk-keyboard": [ru_keyboard_kk(t) for t in kk], "ru-short": [" ".join(t.split()[:3]) for t in ru],
+            "kk-keyboard-short": [" ".join(ru_keyboard_kk(t).split()[:3]) for t in kk]}  # fmt: skip
     metrics: dict[str, dict] = {}
     for name, texts in data.items():
         prim, script = EXPECT[name]

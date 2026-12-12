@@ -3,6 +3,9 @@
 Belebele query types kk_translit / ru_translit (added 2026-12-10, before the query-side change they measure): the
 same questions typed on a Latin keyboard without Kazakh letters, the way most chats are typed.
 
+Query type kk_keyboard_ru (added 2026-12-12, before the change of ADR-0033): the Kazakh question on a Russian
+keyboard as a real class chat types it (і → ы, `ru_keyboard_kk`); kk_keyboard keeps the rarer і → и habit.
+
 Usage: python benchmarks/m7_rag_eval.py --seed 42
 """
 
@@ -21,7 +24,7 @@ from uki.ingest.base import ImportContext, make_record
 from uki.lab.data import belebele
 from uki.lab.runio import write_run
 from uki.lab.stats_basic import wilson
-from uki.lab.tokenization import informal_translit, ru_informal_translit
+from uki.lab.tokenization import informal_translit, ru_informal_translit, ru_keyboard_kk
 from uki.lang.translit import cyrl_to_latn
 from uki.rag.index import QueryConfig, RagIndex, kk_fold
 from uki.synth.personas import make_personas
@@ -85,6 +88,7 @@ def _belebele():
                 queries.append(("kk_keyboard", kk_fold(q), gold))
                 queries.append(("kk_latin", cyrl_to_latn(q), gold))
                 queries.append(("kk_translit", informal_translit(q), gold))
+                queries.append(("kk_keyboard_ru", ru_keyboard_kk(q), gold))
             else:
                 queries.append(("ru_translit", ru_informal_translit(q), gold))
     return recs, queries

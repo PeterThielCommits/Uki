@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass
 
 from uki.core.types import Primary, Script
+from uki.lang.kk_keyboard import keyboard_hits
 from uki.lang.latin_cues import latin_scores
 from uki.lang.translit import KK_SPECIAL
 
@@ -71,6 +72,8 @@ _RU_CYR_WORDS = frozenset(
         "же",
     ]
 )
+
+
 @dataclass(frozen=True)
 class LangResult:
     primary: Primary
@@ -93,6 +96,7 @@ def _letters(text: str) -> tuple[int, int, int]:
 
 def _detect_cyrillic(words: list[str], kk_letters: int, cyr: int) -> tuple[Primary, bool]:
     kk_words = sum(w in _KK_CYR_WORDS for w in words)
+    kk_words += keyboard_hits([w for w in words if w not in _KK_CYR_WORDS])  # Kazakh on a Russian keyboard (ADR-0033)
     ru_hits = sum(w in _RU_CYR_WORDS for w in words)
     if kk_letters >= _KK_LETTERS_SURE and kk_letters / max(cyr, 1) >= 0.01:
         return "kk", True
