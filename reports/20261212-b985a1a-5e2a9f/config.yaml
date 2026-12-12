@@ -1,0 +1,18 @@
+corpus: belebele flores_passage (unique)
+ministral_fix_regex: true
+n_passages:
+  kk-Cyrl: 488
+  kk-Latn2021: 488
+  kk-translit: 488
+  mixed: 488
+  ru: 488
+seed: 42
+suite: base-select/tokenization
+tokenizers:
+  gemma4: google/gemma-4-E2B-it@4adf157
+  granite4: ibm-granite/granite-4.2-3b@4e9c275
+  ministral3: mistralai/Ministral-3-3B-Instruct-2512@d07744a
+  phi4: microsoft/Phi-4-mini-instruct@cfbefac
+  qwen3: Qwen/Qwen3-0.6B@c1899de
+  qwen3.5: Qwen/Qwen3.5-0.8B@2fc0636
+  smollm3: HuggingFaceTB/SmolLM3-3B@a07cc9a
