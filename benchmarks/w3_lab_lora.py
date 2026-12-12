@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     probe_res = None
     for k in range(args.seeds):
         seed_k = args.seed + k
-        recipe = LoraRecipe(seed=seed_k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
+        recipe = LoraRecipe.legacy(seed=seed_k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
         res = train_lora(fresh(), [*ds.train, *replay], enc, tpl, recipe, pad)
         style = _per_example(res.model, hold, enc, pad, args.max_len, tpl)
         gen = _per_example(res.model, general, enc, pad, args.max_len, tpl)

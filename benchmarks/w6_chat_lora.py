@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     runs: dict[str, list[dict[str, Any]]] = {k: [] for k in ARMS}
     for arm in ARMS:
         for k in range(args.seeds):
-            recipe = LoraRecipe(
+            recipe = LoraRecipe.legacy(
                 seed=args.seed + k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3
             )
             t1 = time.time()

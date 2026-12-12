@@ -26,10 +26,12 @@ from uki.train.masking import IGNORE, ChatTemplate, Encode, batch_pad, encode_ex
 
 @dataclass(frozen=True)
 class LoraRecipe:
-    rank: int = 16
-    alpha: int = 32
+    """K1 recipe (ADR-0037): all projections, rank 8, alpha 2*rank, lr 3e-4. `legacy()` is the pre-K1 rank 16 / lr 1e-4."""
+
+    rank: int = 8
+    alpha: int = 16
     dropout: float = 0.05
-    lr: float = 1e-4
+    lr: float = 3e-4
     epochs: int = 1
     micro_batch: int = 1
     grad_accum: int = 8
@@ -39,6 +41,11 @@ class LoraRecipe:
     seed: int = 42
     targets: tuple[str, ...] = ()  # empty: every decoder attention/MLP projection of this model (uki.lab.families)
     max_steps: int | None = None  # optimizer steps cap (token-budget experiments)
+
+    @classmethod
+    def legacy(cls, **kw: Any) -> LoraRecipe:
+        """The defaults before K1 (rank 16, alpha 32, lr 1e-4): keeps the W3/W6 reports reproducible."""
+        return cls(**{"rank": 16, "alpha": 32, "lr": 1e-4, **kw})
 
     def __post_init__(self) -> None:
         positive = {"rank": self.rank, "alpha": self.alpha, "micro_batch": self.micro_batch,

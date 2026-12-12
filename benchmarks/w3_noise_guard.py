@@ -87,7 +87,7 @@ class Lab:
         return {"style": per(hold), "general_nll": statistics.fmean(per(self.general)), "acc": acc}
 
     def train(self, examples: list[Example], seed: int, steps: int, lr: float = 1e-4) -> Any:
-        recipe = LoraRecipe(seed=seed, max_len=self.args.max_len, micro_batch=2, grad_accum=4, max_steps=steps, epochs=50, lr=lr)
+        recipe = LoraRecipe.legacy(seed=seed, max_len=self.args.max_len, micro_batch=2, grad_accum=4, max_steps=steps, epochs=50, lr=lr)
         return train_lora(self.fresh(), examples, self.enc, self.tpl, recipe, self.pad).model
 
     def generator(self, model: Any):
