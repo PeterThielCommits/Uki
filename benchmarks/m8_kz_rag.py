@@ -9,7 +9,7 @@ hybrid_m7 (RRF, depth 50). Paired bootstrap of per-query nDCG@10 differences (10
 Metrics per category: recall@5 with a Wilson 95% interval, recall@1, MRR@10 and nDCG@10 (one relevant passage, so
 nDCG@10 = 1 / log2(rank + 1)). Search changes are tuned on Belebele only; this set is not used to tune (ADR-0030).
 CPU of the lab container, NOT a phone.
-Usage: python benchmarks/m8_kz_rag.py --seed 42 [--arms bm25_m7,bm25] [--embedder e5-small]
+Usage: python benchmarks/m8_kz_rag.py --seed 42 [--arms bm25_m7,bm25] [--embedder e5-small|e5-base]
 """
 
 from __future__ import annotations
@@ -26,15 +26,11 @@ import numpy as np
 
 from uki.core.seeds import seed_everything
 from uki.ingest.base import ImportContext, make_record
+from uki.lab.candidates import DEFAULT_EMBEDDER, EMBEDDERS
 from uki.lab.data import KAZRAG, kaz_rag
 from uki.lab.runio import write_run
-from uki.lab.stats_basic import wilson
+from uki.lab.stats_basic import paired_bootstrap, wilson
 from uki.rag.index import Hit, QueryConfig, RagIndex
-
-EMBEDDERS = {
-    "e5-small": ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),  # MIT, 118M
-    "e5-base": ("intfloat/multilingual-e5-base", "d128750597153bb5987e10b1c3493a34e5a4502a"),  # MIT, 278M
-}
 
 
 def _records(corpus: list[dict[str, Any]]) -> tuple[list[Any], dict[str, str]]:
@@ -59,15 +55,6 @@ class WithConfig:
 
 def _ndcg(rank: int | None) -> float:
     return 1 / math.log2(rank + 2) if rank is not None else 0.0
-
-
-def paired_bootstrap(a: list[float], b: list[float], seed: int, n_boot: int = 10_000) -> dict[str, float]:
-    """Mean of a - b over queries with a percentile 95% interval (queries resampled with replacement)."""
-    d = np.asarray(a) - np.asarray(b)
-    rng = np.random.default_rng(seed)
-    means = d[rng.integers(0, len(d), size=(n_boot, len(d)))].mean(axis=1)
-    lo, hi = np.percentile(means, [2.5, 97.5])
-    return {"diff": round(float(d.mean()), 4), "ci95": [round(float(lo), 4), round(float(hi), 4)]}
 
 
 def _score(
@@ -102,7 +89,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--arms", default="bm25_m7,bm25,dense,hybrid_m7,hybrid")
-    ap.add_argument("--embedder", default="e5-small", choices=sorted(EMBEDDERS))
+    ap.add_argument("--embedder", default=DEFAULT_EMBEDDER, choices=sorted(EMBEDDERS))
     ap.add_argument("--max-tokens", type=int, default=300)
     ap.add_argument("--depth", type=int, default=50)
     args = ap.parse_args()
@@ -122,11 +109,11 @@ def main() -> None:
         if {"dense", "hybrid"} & set(arms_wanted):
             from m7_rag_hybrid import DenseOnly  # noqa: PLC0415 - torch only when a dense arm is asked for
 
-            from uki.lab.embedders import HFEmbedder  # noqa: PLC0415
+            from uki.lab.embedders import CachedQueries, HFEmbedder  # noqa: PLC0415
             from uki.rag.hybrid import DenseIndex, HybridRetriever  # noqa: PLC0415
 
             model_id, rev = EMBEDDERS[args.embedder]
-            emb = HFEmbedder(model_id, rev)
+            emb = CachedQueries(HFEmbedder(model_id, rev))
             chunks = [c for r in recs for c in lex.chunks_of(r.id)]
             t0 = time.perf_counter()
             vecs = emb.embed([c.text for c in chunks], "passage")
