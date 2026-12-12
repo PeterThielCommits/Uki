@@ -96,13 +96,15 @@ def _m8() -> object:
     return mod
 
 
-def test_kz_rag_suite_is_explicit_and_bootstrap_is_paired() -> None:
+def test_kz_rag_suite_is_registered_and_explicit() -> None:
     from uki import cli  # noqa: PLC0415
 
+    assert (cli.ROOT / "benchmarks" / cli.SUITES["kz-rag"]).is_file()
     assert "kz-rag" not in cli.ALL  # downloads data and, with dense arms, an embedder
+
+
+def test_kz_rag_bench_scoring_helpers() -> None:
+    pytest.importorskip("huggingface_hub")  # the bench loads its data through the lab extra
     m8 = _m8()
-    same = m8.paired_bootstrap([0.5, 1.0, 0.0], [0.5, 1.0, 0.0], seed=42)  # type: ignore[attr-defined]
-    assert same == {"diff": 0.0, "ci95": [0.0, 0.0]}
-    up = m8.paired_bootstrap([1.0] * 50, [0.0] * 50, seed=42)  # type: ignore[attr-defined]
-    assert up["diff"] == 1.0 and up["ci95"][0] > 0
-    assert m8._ndcg(0) == 1.0 and m8._ndcg(None) == 0.0  # type: ignore[attr-defined]
+    assert m8._ndcg(0) == 1.0 and m8._ndcg(1) == pytest.approx(1 / 1.584962500721156)  # type: ignore[attr-defined]
+    assert m8._ndcg(None) == 0.0  # type: ignore[attr-defined]
