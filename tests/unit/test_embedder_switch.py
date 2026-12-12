@@ -1,4 +1,4 @@
-"""Embedder registry, paired bootstrap and the bench query cache (ADR-0031)."""
+"""Embedder registry, paired bootstrap and the bench query cache (ADR-0032)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from uki.lab.candidates import DEFAULT_EMBEDDER, EMBEDDERS
 
 
 def test_registry_pins_full_revisions_and_default_is_known() -> None:
-    assert DEFAULT_EMBEDDER in EMBEDDERS
+    assert DEFAULT_EMBEDDER == "e5-base"  # ADR-0032
     for model_id, rev in EMBEDDERS.values():
         assert model_id.startswith("intfloat/multilingual-e5-") and len(rev) == 40 and int(rev, 16) >= 0
 
@@ -45,5 +45,9 @@ def test_cached_queries_embeds_each_query_once() -> None:
     emb.embed(["абв"], "passage")
     emb.embed(["абв"], "passage")
     assert first.tolist() == [[2.0, 1.0], [1.0, 1.0], [2.0, 1.0]] and again.tolist() == [[1.0, 1.0]]
-    assert inner.calls == [(("аб", "в"), "query"), (("абв",), "passage"), (("абв",), "passage")]  # passages never cached
+    assert inner.calls == [
+        (("аб", "в"), "query"),
+        (("абв",), "passage"),
+        (("абв",), "passage"),
+    ]  # passages never cached
     assert emb.embed([], "query").shape == (0, 2)

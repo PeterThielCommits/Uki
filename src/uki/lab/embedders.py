@@ -1,6 +1,6 @@
 """[LAB] Hugging Face sentence embedder for the hybrid RAG eval (implements `uki.rag.hybrid.Embedder`).
 
-Default multilingual-e5-base (ADR-0031; MIT, 278M parameters, dim 768), multilingual-e5-small kept for comparison
+Default multilingual-e5-base (ADR-0032; MIT, 278M parameters, dim 768), multilingual-e5-small kept for comparison
 (ADR-0024; MIT, 118M, dim 384). Both use the XLM-R vocabulary, which covers Kazakh: mean pooling over the last
 hidden state, "query: " / "passage: " prefixes as their model cards require. Revisions pinned in
 `uki.lab.candidates.EMBEDDERS`; weights stay in the local HF cache.
