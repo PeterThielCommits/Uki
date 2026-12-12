@@ -1,0 +1,650 @@
+{
+  "belebele": {
+    "ablations": {
+      "bare": {
+        "by_type": {
+          "kk": {
+            "mrr": 0.4155,
+            "n": 900,
+            "recall@1": 0.3567,
+            "recall@5": 0.5022,
+            "recall@5_ci95": [
+              0.4696,
+              0.5348
+            ]
+          },
+          "kk_keyboard": {
+            "mrr": 0.5695,
+            "n": 900,
+            "recall@1": 0.5,
+            "recall@5": 0.6789,
+            "recall@5_ci95": [
+              0.6477,
+              0.7086
+            ]
+          },
+          "kk_keyboard_ru": {
+            "mrr": 0.5305,
+            "n": 900,
+            "recall@1": 0.46,
+            "recall@5": 0.6411,
+            "recall@5_ci95": [
+              0.6092,
+              0.6718
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.0678,
+            "n": 900,
+            "recall@1": 0.0544,
+            "recall@5": 0.0844,
+            "recall@5_ci95": [
+              0.068,
+              0.1044
+            ]
+          },
+          "kk_translit": {
+            "mrr": 0.0678,
+            "n": 900,
+            "recall@1": 0.0544,
+            "recall@5": 0.0844,
+            "recall@5_ci95": [
+              0.068,
+              0.1044
+            ]
+          },
+          "ru": {
+            "mrr": 0.6571,
+            "n": 900,
+            "recall@1": 0.6022,
+            "recall@5": 0.7422,
+            "recall@5_ci95": [
+              0.7127,
+              0.7697
+            ]
+          },
+          "ru_translit": {
+            "mrr": 0.0483,
+            "n": 900,
+            "recall@1": 0.0289,
+            "recall@5": 0.0711,
+            "recall@5_ci95": [
+              0.0561,
+              0.0898
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.346,
+          "p95_ms": 0.82
+        }
+      },
+      "full": {
+        "by_type": {
+          "kk": {
+            "mrr": 0.7428,
+            "n": 900,
+            "recall@1": 0.6689,
+            "recall@5": 0.8522,
+            "recall@5_ci95": [
+              0.8275,
+              0.8739
+            ]
+          },
+          "kk_keyboard": {
+            "mrr": 0.7474,
+            "n": 900,
+            "recall@1": 0.6767,
+            "recall@5": 0.8556,
+            "recall@5_ci95": [
+              0.8311,
+              0.877
+            ]
+          },
+          "kk_keyboard_ru": {
+            "mrr": 0.7152,
+            "n": 900,
+            "recall@1": 0.6389,
+            "recall@5": 0.8322,
+            "recall@5_ci95": [
+              0.8064,
+              0.8552
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.7044,
+            "n": 900,
+            "recall@1": 0.6256,
+            "recall@5": 0.8178,
+            "recall@5_ci95": [
+              0.7912,
+              0.8416
+            ]
+          },
+          "kk_translit": {
+            "mrr": 0.6948,
+            "n": 900,
+            "recall@1": 0.6167,
+            "recall@5": 0.8089,
+            "recall@5_ci95": [
+              0.7819,
+              0.8332
+            ]
+          },
+          "ru": {
+            "mrr": 0.839,
+            "n": 900,
+            "recall@1": 0.7833,
+            "recall@5": 0.9211,
+            "recall@5_ci95": [
+              0.9017,
+              0.937
+            ]
+          },
+          "ru_translit": {
+            "mrr": 0.7989,
+            "n": 900,
+            "recall@1": 0.7367,
+            "recall@5": 0.8944,
+            "recall@5_ci95": [
+              0.8727,
+              0.9129
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 1.465,
+          "p95_ms": 3.062
+        }
+      },
+      "no_fold": {
+        "by_type": {
+          "kk": {
+            "mrr": 0.5642,
+            "n": 900,
+            "recall@1": 0.4911,
+            "recall@5": 0.6867,
+            "recall@5_ci95": [
+              0.6556,
+              0.7161
+            ]
+          },
+          "kk_keyboard": {
+            "mrr": 0.7476,
+            "n": 900,
+            "recall@1": 0.6767,
+            "recall@5": 0.8544,
+            "recall@5_ci95": [
+              0.8299,
+              0.876
+            ]
+          },
+          "kk_keyboard_ru": {
+            "mrr": 0.6708,
+            "n": 900,
+            "recall@1": 0.5889,
+            "recall@5": 0.7967,
+            "recall@5_ci95": [
+              0.7691,
+              0.8217
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.4989,
+            "n": 900,
+            "recall@1": 0.4122,
+            "recall@5": 0.6367,
+            "recall@5_ci95": [
+              0.6047,
+              0.6674
+            ]
+          },
+          "kk_translit": {
+            "mrr": 0.6286,
+            "n": 900,
+            "recall@1": 0.5456,
+            "recall@5": 0.7556,
+            "recall@5_ci95": [
+              0.7264,
+              0.7825
+            ]
+          },
+          "ru": {
+            "mrr": 0.834,
+            "n": 900,
+            "recall@1": 0.7778,
+            "recall@5": 0.9189,
+            "recall@5_ci95": [
+              0.8992,
+              0.935
+            ]
+          },
+          "ru_translit": {
+            "mrr": 0.7961,
+            "n": 900,
+            "recall@1": 0.7356,
+            "recall@5": 0.89,
+            "recall@5_ci95": [
+              0.8679,
+              0.9088
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 1.279,
+          "p95_ms": 3.029
+        }
+      },
+      "no_stem": {
+        "by_type": {
+          "kk": {
+            "mrr": 0.5677,
+            "n": 900,
+            "recall@1": 0.4967,
+            "recall@5": 0.6822,
+            "recall@5_ci95": [
+              0.6511,
+              0.7118
+            ]
+          },
+          "kk_keyboard": {
+            "mrr": 0.5683,
+            "n": 900,
+            "recall@1": 0.4978,
+            "recall@5": 0.68,
+            "recall@5_ci95": [
+              0.6488,
+              0.7097
+            ]
+          },
+          "kk_keyboard_ru": {
+            "mrr": 0.5544,
+            "n": 900,
+            "recall@1": 0.4822,
+            "recall@5": 0.6711,
+            "recall@5_ci95": [
+              0.6397,
+              0.701
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.5296,
+            "n": 900,
+            "recall@1": 0.4533,
+            "recall@5": 0.6511,
+            "recall@5_ci95": [
+              0.6194,
+              0.6815
+            ]
+          },
+          "kk_translit": {
+            "mrr": 0.5252,
+            "n": 900,
+            "recall@1": 0.45,
+            "recall@5": 0.6456,
+            "recall@5_ci95": [
+              0.6137,
+              0.6761
+            ]
+          },
+          "ru": {
+            "mrr": 0.6638,
+            "n": 900,
+            "recall@1": 0.61,
+            "recall@5": 0.7467,
+            "recall@5_ci95": [
+              0.7172,
+              0.774
+            ]
+          },
+          "ru_translit": {
+            "mrr": 0.6208,
+            "n": 900,
+            "recall@1": 0.5611,
+            "recall@5": 0.7144,
+            "recall@5_ci95": [
+              0.6841,
+              0.743
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.759,
+          "p95_ms": 1.825
+        }
+      },
+      "no_translit": {
+        "by_type": {
+          "kk": {
+            "mrr": 0.7422,
+            "n": 900,
+            "recall@1": 0.6689,
+            "recall@5": 0.85,
+            "recall@5_ci95": [
+              0.8252,
+              0.8718
+            ]
+          },
+          "kk_keyboard": {
+            "mrr": 0.7468,
+            "n": 900,
+            "recall@1": 0.6767,
+            "recall@5": 0.8533,
+            "recall@5_ci95": [
+              0.8287,
+              0.8749
+            ]
+          },
+          "kk_keyboard_ru": {
+            "mrr": 0.7146,
+            "n": 900,
+            "recall@1": 0.6389,
+            "recall@5": 0.83,
+            "recall@5_ci95": [
+              0.8041,
+              0.8531
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.0691,
+            "n": 900,
+            "recall@1": 0.0556,
+            "recall@5": 0.0867,
+            "recall@5_ci95": [
+              0.07,
+              0.1068
+            ]
+          },
+          "kk_translit": {
+            "mrr": 0.0689,
+            "n": 900,
+            "recall@1": 0.0556,
+            "recall@5": 0.0856,
+            "recall@5_ci95": [
+              0.069,
+              0.1056
+            ]
+          },
+          "ru": {
+            "mrr": 0.839,
+            "n": 900,
+            "recall@1": 0.7833,
+            "recall@5": 0.9211,
+            "recall@5_ci95": [
+              0.9017,
+              0.937
+            ]
+          },
+          "ru_translit": {
+            "mrr": 0.0474,
+            "n": 900,
+            "recall@1": 0.0278,
+            "recall@5": 0.0711,
+            "recall@5_ci95": [
+              0.0561,
+              0.0898
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.704,
+          "p95_ms": 2.085
+        }
+      }
+    },
+    "build_s": 2.817,
+    "index_bytes": 3457024,
+    "n_chunks": 1552,
+    "n_docs": 976,
+    "skipped_secret": 7
+  },
+  "synthetic_mechanics": {
+    "ablations": {
+      "bare": {
+        "by_type": {
+          "kk_keyboard": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.0,
+            "n": 6,
+            "recall@1": 0.0,
+            "recall@5": 0.0,
+            "recall@5_ci95": [
+              0.0,
+              0.3903
+            ]
+          },
+          "para": {
+            "mrr": 0.0,
+            "n": 16,
+            "recall@1": 0.0,
+            "recall@5": 0.0,
+            "recall@5_ci95": [
+              0.0,
+              0.1936
+            ]
+          },
+          "term": {
+            "mrr": 0.6875,
+            "n": 16,
+            "recall@1": 0.625,
+            "recall@5": 0.75,
+            "recall@5_ci95": [
+              0.505,
+              0.8982
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.048,
+          "p95_ms": 0.07
+        }
+      },
+      "full": {
+        "by_type": {
+          "kk_keyboard": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "kk_latin": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "para": {
+            "mrr": 1.0,
+            "n": 16,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "term": {
+            "mrr": 0.9375,
+            "n": 16,
+            "recall@1": 0.875,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.091,
+          "p95_ms": 0.189
+        }
+      },
+      "no_fold": {
+        "by_type": {
+          "kk_keyboard": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.3333,
+            "n": 6,
+            "recall@1": 0.3333,
+            "recall@5": 0.3333,
+            "recall@5_ci95": [
+              0.0968,
+              0.7
+            ]
+          },
+          "para": {
+            "mrr": 1.0,
+            "n": 16,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "term": {
+            "mrr": 0.75,
+            "n": 16,
+            "recall@1": 0.6875,
+            "recall@5": 0.8125,
+            "recall@5_ci95": [
+              0.5699,
+              0.9341
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.083,
+          "p95_ms": 0.165
+        }
+      },
+      "no_stem": {
+        "by_type": {
+          "kk_keyboard": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "kk_latin": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "para": {
+            "mrr": 0.0,
+            "n": 16,
+            "recall@1": 0.0,
+            "recall@5": 0.0,
+            "recall@5_ci95": [
+              0.0,
+              0.1936
+            ]
+          },
+          "term": {
+            "mrr": 0.9375,
+            "n": 16,
+            "recall@1": 0.875,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.059,
+          "p95_ms": 0.116
+        }
+      },
+      "no_translit": {
+        "by_type": {
+          "kk_keyboard": {
+            "mrr": 1.0,
+            "n": 6,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.6097,
+              1.0
+            ]
+          },
+          "kk_latin": {
+            "mrr": 0.0,
+            "n": 6,
+            "recall@1": 0.0,
+            "recall@5": 0.0,
+            "recall@5_ci95": [
+              0.0,
+              0.3903
+            ]
+          },
+          "para": {
+            "mrr": 1.0,
+            "n": 16,
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "term": {
+            "mrr": 0.9375,
+            "n": 16,
+            "recall@1": 0.875,
+            "recall@5": 1.0,
+            "recall@5_ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "latency": {
+          "p50_ms": 0.078,
+          "p95_ms": 0.141
+        }
+      }
+    },
+    "build_s": 0.01,
+    "index_bytes": 45056,
+    "n_chunks": 7,
+    "n_docs": 7,
+    "skipped_secret": 0
+  }
+}

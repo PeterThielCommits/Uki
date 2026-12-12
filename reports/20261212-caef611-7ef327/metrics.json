@@ -1,0 +1,113 @@
+{
+  "en": {
+    "n": 300,
+    "primary_acc": 0.9966666666666667,
+    "primary_ci95": [
+      0.9813628354450568,
+      0.9994113574238592
+    ],
+    "primary_confusions": {
+      "ru": 1
+    },
+    "script_acc": 0.9933333333333333
+  },
+  "kk-Cyrl": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  },
+  "kk-Latn2021": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 0.9966666666666667
+  },
+  "kk-keyboard": {
+    "n": 300,
+    "primary_acc": 0.4033333333333333,
+    "primary_ci95": [
+      0.34938121291407215,
+      0.45972985021882334
+    ],
+    "primary_confusions": {
+      "ru": 179
+    },
+    "script_acc": 1.0
+  },
+  "kk-keyboard-short": {
+    "n": 300,
+    "primary_acc": 0.1,
+    "primary_ci95": [
+      0.07094746564722294,
+      0.1391672783509656
+    ],
+    "primary_confusions": {
+      "other": 4,
+      "ru": 266
+    },
+    "script_acc": 0.9833333333333333
+  },
+  "kk-translit": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": null
+  },
+  "mixed": {
+    "n": 300,
+    "primary_acc": 0.9966666666666667,
+    "primary_ci95": [
+      0.9813628354450568,
+      0.9994113574238592
+    ],
+    "primary_confusions": {
+      "kk": 1
+    },
+    "script_acc": null
+  },
+  "ru": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  },
+  "ru-short": {
+    "n": 300,
+    "primary_acc": 0.9966666666666667,
+    "primary_ci95": [
+      0.9813628354450568,
+      0.9994113574238592
+    ],
+    "primary_confusions": {
+      "other": 1
+    },
+    "script_acc": 0.9966666666666667
+  },
+  "ru-translit": {
+    "n": 300,
+    "primary_acc": 1.0,
+    "primary_ci95": [
+      0.9873565700022643,
+      0.9999999999999999
+    ],
+    "primary_confusions": {},
+    "script_acc": 1.0
+  }
+}
