@@ -154,7 +154,8 @@ class HybridRetriever:
         lex = self._lex.search(query, k=self._depth, cfg=cfg)
         dense = (self._dense.search(self._emb.embed([dense_query(query[:1024], self._restorer)], "query")[0], self._depth)
                  if query.strip() else [])  # fmt: skip
-        fused = rrf([[h.chunk_id for h in lex], dense])[:k]
+        fused = rrf([[h.chunk_id for h in lex], dense])
         by_id = {h.chunk_id: h for h in lex} | {h.chunk_id: h for h in self._lex.get(c for c, _ in fused)}
+        found = [(c, s) for c, s in fused if c in by_id][:k]  # cut after dropping ids the lexical index no longer has
         return tuple(Hit(by_id[c].chunk_id, by_id[c].record_id, by_id[c].start, by_id[c].end, by_id[c].text, s)
-                     for c, s in fused if c in by_id)  # fmt: skip
+                     for c, s in found)  # fmt: skip
