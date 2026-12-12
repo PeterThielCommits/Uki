@@ -7,6 +7,14 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+# Generic questions for before/after samples: a channel post has no interlocutor turn to answer, and the owner's own
+# topics must never enter the repository (they come from a prompts file outside it).
+SAMPLE_PROMPTS = (
+    "Кратко объясни идею проекта команде.", "Как мы будем привлекать новых участников?", "Что делает каждый в команде?",
+    "Какие форматы встреч ты предлагаешь?", "Что включить в первую версию продукта?", "Напиши сообщение в чат команды о планах на завтра.",
+    "Почему ты так решил?", "Как проверить, что программа работает?",
+)  # fmt: skip
+
 
 def looped(answer: str, times: int = 3) -> bool:
     """The same line (list numbering ignored) said ``times`` times or more: the answer is going round in circles."""
