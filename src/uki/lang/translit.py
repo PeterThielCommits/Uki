@@ -35,8 +35,17 @@ def _match_case(src: str, out: str) -> str:
     return out[0].upper() + out[1:]
 
 
+def _caps_word(text: str, i: int) -> bool:
+    """An upper-case letter next to another upper-case letter: an all-caps word ("ЦЕНТР" -> "TSENTR", not "TsENTR")."""
+    return any(0 <= j < len(text) and text[j].isalpha() and text[j].isupper() for j in (i - 1, i + 1))
+
+
 def cyrl_to_latn(text: str) -> str:
-    return "".join(_match_case(ch, _C2L.get(ch.lower(), ch)) for ch in text)
+    out = []
+    for i, ch in enumerate(text):
+        lat = _match_case(ch, _C2L.get(ch.lower(), ch))
+        out.append(lat.upper() if ch.isupper() and _caps_word(text, i) else lat)
+    return "".join(out)
 
 
 def latn_to_cyrl(text: str) -> tuple[str, int]:
@@ -61,7 +70,7 @@ def latn_to_cyrl(text: str) -> tuple[str, int]:
 # query expansion only (RAG ORs it with the other readings); never used to rewrite a user's text.
 _INFORMAL_DIGRAPHS: tuple[tuple[str, str], ...] = (
     ("shch", "щ"), ("sch", "щ"), ("sh", "ш"), ("ch", "ч"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"),
-    ("ya", "я"), ("yu", "ю"), ("yo", "ё"),
+    ("ya", "я"), ("yu", "ю"), ("yo", "ё"), ("ye", "е"),  # Yelena, poyezd, krasnyye
 )  # fmt: skip
 _INFORMAL_SINGLE = {
     "a": "а", "b": "б", "c": "ц", "d": "д", "e": "е", "f": "ф", "g": "г", "h": "х", "i": "и", "j": "ж", "k": "к",
