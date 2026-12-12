@@ -44,6 +44,10 @@ def _route(ext: str, data: bytes, ctx: ImportContext, limits: Limits) -> ImportR
         except ImportError:
             return _UNSUPPORTED
         return parse_docx(data, ctx, limits)
+    if ext == ".pptx":  # standard library only: no optional extra needed
+        from uki.ingest.pptx import parse_pptx
+
+        return parse_pptx(data, ctx, limits)
     return _UNSUPPORTED  # audio: ASR is W2+ (ADR-0003)
 
 

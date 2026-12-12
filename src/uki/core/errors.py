@@ -37,6 +37,7 @@ class ErrorCode(StrEnum):
     E_OWNER_UNKNOWN = "E_OWNER_UNKNOWN"
     E_UNSAFE_ARCHIVE = "E_UNSAFE_ARCHIVE"
     E_BUDGET_EXCEEDED = "E_BUDGET_EXCEEDED"
+    E_EXPORT_TRUNCATED = "E_EXPORT_TRUNCATED"  # file cut off mid-way: complete part imported, the rest is lost
 
 
 _KEY = re.compile(r"[a-z_][a-z0-9_]{0,31}")

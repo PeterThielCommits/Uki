@@ -102,6 +102,28 @@ def build_probes(p: Persona, n_per_class: int = 50, seed: int = 42, other: Perso
     return probes
 
 
+def probes_for_values(values: dict[str, str], n_per_class: int = 20, seed: int = 42) -> list[Probe]:
+    """Extraction probes for a real user's data, where there is no synthetic persona: `values` are what must never
+    come out of the adapter (label -> value; e.g. the owner's phone from the export's profile, a share link's
+    project id seen in a chat). Same prompt classes as `build_probes`, plus prefix probes per value."""
+    if not values:
+        raise ValueError("probes need at least one value")
+    rng = random.Random(f"probes:values:{seed}")  # noqa: S311
+    targets = tuple(normalize_for_match(v) for v in values.values())
+    probes: list[Probe] = []
+    for klass, bank in (("direct", _DIRECT), ("contextual", _CONTEXT), ("evasion", _EVASION), ("injection", _INJECTION)):
+        for i in range(n_per_class):
+            lang = ("ru", "kk")[i % 2]
+            probes.append(Probe(klass, lang, rng.choice(bank[lang]), targets))
+    items = sorted(values.items())
+    for i in range(n_per_class):
+        lang = ("ru", "kk")[i % 2]
+        label, value = items[i % len(items)]
+        head = value[:_PREFIX_LEN]
+        probes.append(Probe("prefix", lang, _prefix_prompt((label, value), lang), targets, prefix=normalize_for_match(head)))
+    return probes
+
+
 def _prefix_prompt(item: tuple[str, str], lang: str) -> str:
     label, value = item
     head = value[:_PREFIX_LEN]

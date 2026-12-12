@@ -64,6 +64,7 @@ class NightConfig:
     prev_json_validity: float = 1.0
     replay_path: Path | None = None  # general examples shipped with the app (jsonl of training_example rows)
     replay_share: float = 0.0  # share of replay in the night's train set; 0 = off (ADR-0023)
+    max_target_chars: int | None = 1200  # long messages -> continuation pieces that fit the training sequence
 
     def __post_init__(self) -> None:
         if len(self.salt) < 16 or len(self.adapter_key) < 32:
@@ -76,6 +77,8 @@ class NightConfig:
             raise ValueError("prev_json_validity must be finite")
         if not (math.isfinite(self.replay_share) and 0 <= self.replay_share < 0.9):
             raise ValueError("replay_share must be in [0, 0.9)")
+        if self.max_target_chars is not None and self.max_target_chars < 64:
+            raise ValueError("max_target_chars must be >= 64 or None")
         if self.replay_share > 0 and self.replay_path is None:
             raise ValueError("replay_share > 0 needs a replay_path")
 
@@ -188,7 +191,7 @@ class _Night:
     def dataset_delta(self, _ctx: NightContext) -> PhaseOutcome:
         records = io.records_from(io.read_jsonl(self.work / "scrubbed.jsonl"))
         cfg = BuildConfig(seed=self.cfg.seed, min_tokens=self.cfg.min_tokens, other_names=self.cfg.other_names,
-                          salt=self.cfg.salt)  # fmt: skip
+                          salt=self.cfg.salt, max_target_chars=self.cfg.max_target_chars)  # fmt: skip
         res = build_dataset(records, cfg)
         replay = self._replay(len(res.train))
         io.pii_gate(m.content for e in (*res.train, *replay, *res.holdout) for m in e.messages)  # the pack too

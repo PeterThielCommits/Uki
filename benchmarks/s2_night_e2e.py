@@ -7,12 +7,16 @@
 3. Chaos: the lab night killed once in each phase and resumed; the candidate adapter must be byte-identical to
    the uninterrupted night and the work files must be gone.
 
-Nothing here is a device measurement. Usage: python benchmarks/s2_night_e2e.py --seed 42
+`--export-dir DIR` runs the same three checks on a real user's folder (Telegram result.json + documents) instead of
+the persona: the owner is read from the export, and the report holds counts and file hashes only.
+
+Nothing here is a device measurement. Usage: python benchmarks/s2_night_e2e.py --seed 42 [--export-dir DIR]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import tempfile
 import time
@@ -46,8 +50,15 @@ def _inbox(persona_idx: int, seed: int, n_messages: int) -> tuple[Any, tuple[tup
     return p, tuple([*items, *((n.name, n.text.encode()) for n in w.notes)])
 
 
+def _export_inbox(folder: Path) -> tuple[tuple[str, bytes], ...]:
+    keep = {".json", ".txt", ".md", ".pdf", ".docx", ".pptx"}
+    return tuple((p.name, p.read_bytes()) for p in sorted(folder.iterdir()) if p.is_file() and p.suffix.lower() in keep)
+
+
 def _cfg(root: Path, persona: Any, args: argparse.Namespace) -> NightConfig:
-    return NightConfig(root=root, owner_id=persona.owner_tg_id, other_names=tuple(c.name for c in persona.contacts),
+    owner = persona.owner_tg_id if persona is not None else None  # a real export names its owner itself
+    others = tuple(c.name for c in persona.contacts) if persona is not None else ()
+    return NightConfig(root=root, owner_id=owner, other_names=others,
                        salt=b"lab-salt-" * 4, adapter_key=b"lab-key-" * 4, base=BASE, lora=LORA, seed=args.seed,
                        min_tokens=args.min_tokens, train_steps=args.steps, checkpoint_every_s=5.0)  # fmt: skip
 
@@ -91,8 +102,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--n-messages", type=int, default=700)
     ap.add_argument("--steps", type=int, default=24)
     ap.add_argument("--min-tokens", type=int, default=200)
+    ap.add_argument("--export-dir", type=Path, default=None, help="a real user's folder instead of the persona")
     args = ap.parse_args(argv)
-    persona, inbox = _inbox(args.persona, args.seed, args.n_messages)
+    if args.export_dir is not None:
+        persona, inbox = None, _export_inbox(args.export_dir)
+    else:
+        persona, inbox = _inbox(args.persona, args.seed, args.n_messages)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         devices = {}
@@ -106,8 +121,11 @@ def main(argv: list[str] | None = None) -> None:
     metrics = {"devices": devices, "lab_night": lab, "chaos": chaos, "chaos_ok": f"{ok}/{len(PHASES)}"}
     cfg = {"suite": "s2-night-e2e", "seed": args.seed, "persona": args.persona, "n_messages": args.n_messages,
            "steps": args.steps, "min_tokens": args.min_tokens, "backend": "ref"}  # fmt: skip
+    if args.export_dir is not None:  # never the path or any content: hashes of the input files only
+        cfg = {**cfg, "persona": None, "n_messages": None, "export_sha256": [hashlib.sha256(d).hexdigest() for _, d in inbox]}
+    data = "synthetic persona" if args.export_dir is None else "REAL user export (counts only)"
     md = "\n".join([
-        "[LAB] end-to-end night, synthetic persona, numpy reference backend (not a language model).", "",
+        f"[LAB] end-to-end night, {data}, numpy reference backend (not a language model).", "",
         "| device profile | mode | phases completed | abort |", "|---|---|---|---|",
         *(f"| {k} | {v['mode']} | {v['completed']}/10 | {v['abort']} |" for k, v in devices.items()), "",
         f"Lab night (train_local forced): completed {len(lab['report']['completed'])}/10, decision "
