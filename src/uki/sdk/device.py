@@ -9,7 +9,8 @@ file is named by a hash of its content, since names like "Переписка с 
 With an `embedder` in `DeviceConfig` (ADR-0035), `ask` is the hybrid retriever of ADR-0024 with the Kazakh letter
 restorer of ADR-0034: BM25 and dense vectors fused by RRF, the dense query restored from the user's own Kazakh texts.
 The dense index is kept in step with the lexical one on every import, so an import that failed half-way, a device that
-indexed files before it had an embedder, or a changed embedder is caught up by the next import. Without an embedder
+indexed files before it had an embedder, a dense pair torn by a crash, or an embedder of another dimension (or another
+`embedder_id`) is caught up by the next import. Without an embedder
 `ask` is BM25 alone, as before.
 
 Everything returned is counts, closed codes or the user's own scrubbed text for the user's own screen; nothing here
@@ -26,6 +27,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePath
 from typing import Any
+
+import numpy as np
 
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
@@ -48,7 +51,7 @@ MAX_FILES_PER_IMPORT = 64
 EMBED_BATCH = 64  # chunks per embedder call: bounds peak memory on the phone, not the result
 # Everything the device writes under its root; `forget` removes exactly this list and nothing else.
 _OWNED = ("inbox", "rag.sqlite", "rag.sqlite-journal", "rag.sqlite-wal", "rag.sqlite-shm", "adapters", "work",
-          "ckpt", "ledger.json", "morning.json", "night_state.json", "dense.json", "dense.f32")  # fmt: skip
+          "ckpt", "ledger.json", "morning.json", "night_state.json", "dense.json", "dense.f32", "dense.model")  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,7 @@ class DeviceConfig:
     base: BaseSpec | None = None
     decoding: DecodingConfig = DecodingConfig()  # how the app's runtime decodes answers (ADR-0029)
     embedder: Embedder | None = field(default=None, repr=False, compare=False)  # on-device runtime; None = BM25 only
+    embedder_id: str | None = None  # model and revision of `embedder`; vectors of another id are rebuilt, not mixed
 
     def __post_init__(self) -> None:
         if len(self.salt) < 16:
@@ -147,18 +151,35 @@ _DENSE: dict[str, tuple[tuple[int, ...], DenseIndex]] = {}
 
 
 def _load_dense(cfg: DeviceConfig) -> DenseIndex | None:
-    """The stored dense index if it matches the configured embedder; None when there is none or it is stale.
-    Kept in memory per device root until either file changes, so a question does not re-read every vector."""
-    meta, vecs = cfg.dense_path.with_suffix(".json"), cfg.dense_path.with_suffix(".f32")
+    """The stored dense index if it matches the configured embedder; None when there is none or it is stale: another
+    dimension, another `embedder_id`, or a `.json` / `.f32` pair torn by a crash between its two writes.
+    Kept in memory per device root until a file changes, so a question does not re-read every vector."""
+    meta, vecs, model = (cfg.dense_path.with_suffix(s) for s in (".json", ".f32", ".model"))
     if cfg.embedder is None or not meta.exists() or not vecs.exists():
+        return None
+    if cfg.embedder_id is not None and (not model.exists() or model.read_text("utf-8") != cfg.embedder_id):
         return None
     m, v = meta.stat(), vecs.stat()
     stamp = (m.st_ino, m.st_mtime_ns, m.st_size, v.st_ino, v.st_mtime_ns, v.st_size)  # atomic_write: new inode
     cached = _DENSE.get(str(cfg.dense_path))
     if cached is None or cached[0] != stamp:
-        cached = (stamp, DenseIndex.load(cfg.dense_path))
+        try:
+            cached = (stamp, DenseIndex.load(cfg.dense_path))
+        except UkiError:  # torn or corrupt: treated as absent, so the next import rebuilds it
+            _DENSE.pop(str(cfg.dense_path), None)
+            return None
         _DENSE[str(cfg.dense_path)] = cached
     return cached[1] if cached[1].dim == cfg.embedder.dim else None
+
+
+def _save_dense(cfg: DeviceConfig, dense: DenseIndex) -> None:
+    """The model id is removed first and written last: a crash at any point leaves no id, or the old one, next to the
+    new vectors, so with an `embedder_id` they are rebuilt rather than trusted."""
+    model = cfg.dense_path.with_suffix(".model")
+    model.unlink(missing_ok=True)
+    dense.save(cfg.dense_path)
+    if cfg.embedder_id is not None:
+        atomic_write(model, cfg.embedder_id.encode())
 
 
 def _sync_dense(cfg: DeviceConfig, rag: RagIndex) -> int:
@@ -174,26 +195,29 @@ def _sync_dense(cfg: DeviceConfig, rag: RagIndex) -> int:
         dense, changed = dense.delete_record(rid), True
     have = set(dense.ids)
     missing = [(c, r) for c, r in lexical if c not in have]
+    parts = []
     for i in range(0, len(missing), EMBED_BATCH):
         batch = missing[i : i + EMBED_BATCH]
         hits = {h.chunk_id: h.text for h in rag.get(c for c, _ in batch)}
-        vecs = cfg.embedder.embed([hits[c] for c, _ in batch], "passage")
-        dense, changed = dense.add([c for c, _ in batch], [r for _, r in batch], vecs), True
-    if changed or not cfg.dense_path.with_suffix(".json").exists():
-        dense.save(cfg.dense_path)
+        parts.append(np.asarray(cfg.embedder.embed([hits[c] for c, _ in batch], "passage"), np.float32))
+    if parts:  # stacked once: adding batch by batch would copy the growing matrix for every batch
+        dense, changed = dense.add([c for c, _ in missing], [r for _, r in missing], np.vstack(parts)), True
+    if changed or _load_dense(cfg) is None:
+        _save_dense(cfg, dense)
     return len(missing)
 
 
-_RESTORERS: dict[str, tuple[int, KkRestorer]] = {}
+_RESTORERS: dict[str, tuple[tuple[int, ...], KkRestorer]] = {}
 
 
 def _restorer(cfg: DeviceConfig, rag: RagIndex) -> KkRestorer:
-    """The letter restorer learned from the user's own indexed texts, rebuilt only when the index has changed size
-    (one per device root; training is seconds on a large index, so it is not repeated on every question)."""
-    key, n = str(cfg.rag_path), rag.count()
+    """The letter restorer learned from the user's own indexed texts, rebuilt whenever the index file has been
+    written since (one per device root; training is seconds on a large index, so it is not repeated per question)."""
+    st = cfg.rag_path.stat()
+    key, stamp = str(cfg.rag_path), (st.st_ino, st.st_mtime_ns, st.st_size, rag.count())
     cached = _RESTORERS.get(key)
-    if cached is None or cached[0] != n:
-        cached = (n, KkRestorer.from_texts(rag.iter_texts()))
+    if cached is None or cached[0] != stamp:
+        cached = (stamp, KkRestorer.from_texts(rag.iter_texts()))
         _RESTORERS[key] = cached
     return cached[1]
 
@@ -269,7 +293,10 @@ def undo_last_night(cfg: DeviceConfig) -> str | None:
 
 def forget(cfg: DeviceConfig) -> int:
     """Right to be forgotten: remove every file the device wrote (data, index, adapters, ledger, reports).
-    Returns the number of top-level entries removed. Files the SDK did not create are left alone."""
+    Returns the number of top-level entries removed. Files the SDK did not create are left alone. What was learned
+    from the user's texts in memory (letter restorer, loaded vectors) is dropped too."""
+    _RESTORERS.pop(str(cfg.rag_path), None)
+    _DENSE.pop(str(cfg.dense_path), None)
     removed = 0
     for name in _OWNED:
         path = cfg.root / name

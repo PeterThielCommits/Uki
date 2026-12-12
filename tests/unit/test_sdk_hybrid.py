@@ -205,3 +205,44 @@ def test_dense_index_is_read_once_per_change_not_once_per_question(tmp_path: Pat
     assert len(loads) <= 1
     import_files(cfg, NOTES[2:])  # rewrites the index: the next question sees the new vectors
     assert "суп" in ask(cfg, "обед суп", k=1)[0].text
+
+
+# --- review findings: crash between the two dense writes, forget and in-memory state, model identity -----------------
+def test_a_dense_pair_torn_by_a_crash_is_rebuilt_instead_of_breaking_the_device(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path, Topics())
+    import_files(cfg, NOTES)
+    meta = json.loads((tmp_path / "dense.json").read_text())
+    meta["ids"].append("chunk_written_before_the_crash")
+    meta["records"].append("rec_x")
+    (tmp_path / "dense.json").write_text(json.dumps(meta))  # .json replaced, .f32 not: the pair no longer matches
+    assert status(cfg)["retrieval"] == "bm25" and ask(cfg, "футбол")
+    rep = import_files(cfg, (("x.txt", "Ертең футбол матчы болады.".encode()),))
+    assert rep.chunks_embedded == len(_lexical_ids(tmp_path))  # rebuilt from scratch
+    assert set(DenseIndex.load(tmp_path / "dense").ids) == _lexical_ids(tmp_path)
+    assert status(cfg)["retrieval"] == "hybrid"
+
+
+def test_forget_drops_what_was_learned_in_memory_from_the_forgotten_texts(tmp_path: Path) -> None:
+    emb = Topics()
+    cfg = _cfg(tmp_path, emb)
+    import_files(cfg, (("trip.txt", "Біз Шымкентке барып, Түркістанды аралаймыз. Шымкентке жазда барамыз.".encode()),))
+    ask(cfg, "Шымкентке барып Туркистанды аралаймыз")
+    assert emb.queries()[-1] == "Шымкентке барып Түркістанды аралаймыз"
+    forget(cfg)
+    # same chunk count, different text: nothing learned from the forgotten note may steer the restoration
+    import_files(cfg, (("other.txt", "Ертең таңертең кітапханаға барамын, оқу залы ашық.".encode()),))
+    ask(cfg, "Шымкентке барып Туркистанды аралаймыз")
+    assert "Түркістанды" not in emb.queries()[-1]  # the forgotten note's spelling is gone from the restorer
+
+
+def test_a_different_model_with_the_same_dimension_rebuilds_when_the_app_names_it(tmp_path: Path) -> None:
+    import_files(replace(_cfg(tmp_path, Topics()), embedder_id="e5-base@d128750"), NOTES)
+    new = Topics()
+    cfg = replace(_cfg(tmp_path, new), embedder_id="e5-small@0000000")
+    assert status(cfg)["retrieval"] == "bm25" and ask(cfg, "футбол") and new.queries() == []
+    rep = import_files(cfg, NOTES[:1])
+    assert rep.chunks_embedded == len(_lexical_ids(tmp_path)) and status(cfg)["retrieval"] == "hybrid"
+    assert (tmp_path / "dense.model").read_text() == "e5-small@0000000"
+    forget(cfg)
+    assert list(tmp_path.iterdir()) == []
+
