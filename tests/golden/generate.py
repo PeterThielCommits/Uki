@@ -23,6 +23,7 @@ from uki.devices.plan import NightWindow, solve
 from uki.devices.profile import parse_profile
 from uki.eval.guard import SCALES, Decision, GuardMetrics, GuardThresholds, decide
 from uki.eval.parity import parity
+from uki.runtime.decoding import DecodingConfig, decode, next_token, penalize
 from uki.runtime.power import PowerPolicy, PowerSnapshot
 from uki.runtime.thermal import ANDROID, IOS, GovernorState, observe
 from uki.sdk import Bridge, DeviceConfig
@@ -299,6 +300,55 @@ def sdk_bridge() -> list[dict[str, Any]]:
         return [{"request": r, "expect": json.loads(br.handle(json.dumps(r, ensure_ascii=False)))} for r in reqs]
 
 
+# A toy bigram model for the decoding vectors: the scores of the next token depend on the last id only.
+# Ids 0..4 are words, 5 ends the turn. Plain greedy goes 1, 0, 1, 0, ... forever; the penalty lets it finish.
+DEC_BIGRAM = [
+    [0.0, 3.0, 1.0, -0.5, 0.25, 2.5],
+    [3.0, 0.0, 2.75, -1.0, 0.5, 2.8],
+    [-2.0, 1.5, 0.0, 2.0, -0.25, 1.0],
+    [2.25, -3.0, 0.5, 0.0, 2.0, 2.1],
+    [1.0, 1.0, 1.0, 1.0, 1.0, 0.75],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+]
+DEC_END = 5
+
+
+def decoding() -> dict[str, Any]:
+    """ADR-0029: the repetition penalty and greedy choice a port must reproduce, rule by rule."""
+    pen_cases = [
+        ("positive_divided_negative_multiplied", [2.0, -2.0, 0.5, -0.5, 1.0], [0, 1, 2, 3], 1.15),
+        ("zero_stays_zero_unseen_untouched", [0.0, 4.0, -4.0], [0], 1.15),
+        ("repeated_id_penalized_once", [3.0, 3.0, 3.0], [1, 1, 1, 1], 1.5),
+        ("penalty_one_is_identity", [1.0, -1.0, 0.0], [0, 1, 2], 1.0),
+        ("max_penalty", [-1.0, 1.0], [0, 1], 2.0),
+    ]
+    choose = [
+        ("penalty_flips_the_choice", [3.0, 2.8, 0.0], [0], 1.15),
+        ("tie_goes_to_lowest_id", [1.0, 2.0, 2.0, 2.0], [], 1.15),
+        ("tie_after_penalty_lowest_id", [2.5, 2.0, -5.0], [0], 1.25),  # 2.5 / 1.25 == 2.0 exactly in float32 too
+        ("negative_scores_pushed_further_down", [-1.0, -1.1, -3.0], [0], 1.15),
+    ]
+    step = lambda ids: DEC_BIGRAM[ids[-1]]  # noqa: E731
+    runs = [("plain_greedy_loops_to_the_cap", [0], 1.0, 8), ("penalty_ends_the_turn", [0], 1.15, 8),
+            ("penalty_from_another_prompt", [2, 3], 1.15, 8), ("too_mild_penalty_still_loops", [4], 1.05, 12)]  # fmt: skip
+    out_runs = []
+    for name, prompt, p, cap in runs:
+        r = decode(step, prompt, [DEC_END], DecodingConfig(max_new_tokens=cap, repetition_penalty=p))
+        out_runs.append({"name": name, "prompt": prompt, "repetition_penalty": p, "max_new_tokens": cap,
+                         "expect": {"tokens": list(r.tokens), "stopped": r.stopped}})  # fmt: skip
+    return {
+        "rule": "for each distinct id in context (prompt + generated): score<0 -> score*penalty, else score/penalty; "
+        "next = argmax, lowest id on a tie; stop before emitting an end id; at most max_new_tokens ids",
+        "port_tolerance": "penalized scores: relative 1e-6 (float32); chosen ids and runs: exact",
+        "default": DecodingConfig().as_dict(),
+        "penalize": [{"name": n, "scores": s, "context": c, "penalty": p, "expect": penalize(s, c, p)}
+                     for n, s, c, p in pen_cases],
+        "next_token": [{"name": n, "scores": s, "context": c, "penalty": p, "expect": next_token(s, c, p)}
+                       for n, s, c, p in choose],
+        "bigram": DEC_BIGRAM, "end_id": DEC_END, "decode": out_runs,
+    }  # fmt: skip
+
+
 def build() -> dict[str, Any]:
     return {"plan_solver.json": plans(), "ladder_memory.json": memory(),
             "governor_ios.json": governor(IOS, IOS_TRACE), "governor_android.json": governor(ANDROID, ANDROID_TRACE),
@@ -311,7 +361,7 @@ def build() -> dict[str, Any]:
             "governor_ios_budget_uncapped.json": governor(replace(IOS, **IOS_BUDGET_UNCAPPED_CFG), IOS_BUDGET_UNCAPPED_TRACE),
             "power_policy.json": power(), "netguard.json": [{"ip": ip, "expect": is_lan_address(ip)} for ip in IPS],
             "parity.json": parity_cases(), "soak_chain.json": soak_chain(), "guard_decide.json": guard_cases(), "crypto.json": crypto(),
-            "sdk_bridge.json": sdk_bridge()}  # fmt: skip
+            "sdk_bridge.json": sdk_bridge(), "decoding.json": decoding()}  # fmt: skip
 
 
 def main() -> None:
