@@ -1,0 +1,13 @@
+arms:
+- bm25_m7
+- bm25
+dataset:
+- Tim2190/kaz-rag-search-benchmark
+- 4d39ef3bae3f330efa56eea6b4ec70df835544bf
+depth: 50
+embedder:
+- intfloat/multilingual-e5-small
+- 614241f622f53c4eeff9890bdc4f31cfecc418b3
+max_tokens: 300
+seed: 42
+suite: m8_kz_rag

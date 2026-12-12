@@ -79,3 +79,30 @@ def test_root_finds_other_case_form() -> None:
         hits = idx.search(q, k=2)
         assert hits and hits[0].record_id == recs["a"]
         assert not idx.search(q, k=2, cfg=QueryConfig(kk_morph=False))
+
+
+def _m8() -> object:
+    import importlib.util  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    from uki import cli  # noqa: PLC0415
+
+    path = cli.ROOT / "benchmarks" / cli.SUITES["kz-rag"]
+    sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location("m8_kz_rag", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_kz_rag_suite_is_explicit_and_bootstrap_is_paired() -> None:
+    from uki import cli  # noqa: PLC0415
+
+    assert "kz-rag" not in cli.ALL  # downloads data and, with dense arms, an embedder
+    m8 = _m8()
+    same = m8.paired_bootstrap([0.5, 1.0, 0.0], [0.5, 1.0, 0.0], seed=42)  # type: ignore[attr-defined]
+    assert same == {"diff": 0.0, "ci95": [0.0, 0.0]}
+    up = m8.paired_bootstrap([1.0] * 50, [0.0] * 50, seed=42)  # type: ignore[attr-defined]
+    assert up["diff"] == 1.0 and up["ci95"][0] > 0
+    assert m8._ndcg(0) == 1.0 and m8._ndcg(None) == 0.0  # type: ignore[attr-defined]
