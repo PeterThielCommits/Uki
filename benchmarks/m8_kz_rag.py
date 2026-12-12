@@ -32,7 +32,8 @@ from uki.lab.stats_basic import wilson
 from uki.rag.index import Hit, QueryConfig, RagIndex
 
 EMBEDDERS = {
-    "e5-small": ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),
+    "e5-small": ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),  # MIT, 118M
+    "e5-base": ("intfloat/multilingual-e5-base", "d128750597153bb5987e10b1c3493a34e5a4502a"),  # MIT, 278M
 }
 
 
