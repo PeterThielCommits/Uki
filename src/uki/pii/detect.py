@@ -6,8 +6,10 @@ Regexes use bounded quantifiers and no nested repetition (ReDoS-tested on 100 KB
 
 from __future__ import annotations
 
+import functools
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -304,21 +306,83 @@ def _regex_spans(view: FoldedView) -> Iterable[Span]:
         yield Span(*mapped(m), "address", "context")
 
 
-# names are matched on the folded view with ё -> е and Kazakh letters -> Russian ("Нұржан" typed as "Нуржан")
+# Names are matched on a name view of the folded text, folded the same way on both sides: ё -> е and Kazakh letters
+# -> Russian ("Нұржан" typed as "Нуржан"), every letter to its base letter (й -> и, so NFD "Андрей" matches too),
+# combining marks dropped, Latin look-alikes -> Cyrillic ("Aйдос" with a Latin A). The fold is one character to one
+# character, so offsets map back exactly.
 _NAME_FOLD = str.maketrans("ёЁәӘғҒқҚңҢөӨұҰүҮһҺіІ", "еЕаАгГкКнНоОуУуУхХиИ")
+_LATIN_LOOKALIKE = str.maketrans("AaBEeKMHOoPpCcTXxy", "АаВЕеКМНОоРрСсТХху")
+_NAME_MARKS = frozenset({"Mn", "Me"})
+# Case endings after a name, folded like the name (Russian, then Kazakh with its letters folded). An explicit list,
+# not "any 0-4 letters": "Роман" must not match "романтика", while "Андрея", "Анны", "Айдосқа" must match.
+_ENDINGS_RU = ("а", "я", "у", "ю", "е", "ы", "и", "ом", "ем", "ой", "ей", "ою", "ею", "ов", "ев", "ам", "ям", "ах",
+               "ях", "ами", "ями", "ым", "им", "ого", "его", "ому", "ему", "ин", "ина", "ину", "иным", "ке", "ка",
+               "ку", "кой", "ки", "ик", "ика", "ику", "иком")  # fmt: skip
+_ENDINGS_KK = ("га", "ге", "ка", "на", "не", "нын", "нин", "дын", "дин", "тын", "тин", "ды", "ди", "ты", "ти", "ны",
+               "ни", "да", "де", "та", "те", "дан", "ден", "тан", "тен", "нан", "нен", "мен", "бен", "пен", "ым", "ын",
+               "ымыз", "имиз", "сы", "си", "жан", "еке", "ага", "апа", "тар", "тер", "дар", "дер", "лар", "лер")  # fmt: skip
+_VOWELS = frozenset("аеиоуыэюя")
 
 
-def _name_pattern(name: str) -> str:
-    folded = fold_for_detection(name).folded.translate(_NAME_FOLD)
-    return r"\s{1,3}".join(re.escape(part) for part in folded.split())
+def _name_char(ch: str) -> str:
+    base = unicodedata.normalize("NFD", ch)[:1] or ch
+    return base.translate(_NAME_FOLD).translate(_LATIN_LOOKALIKE)
+
+
+_ENDINGS = "|".join(sorted({"".join(map(_name_char, e)) for e in (*_ENDINGS_RU, *_ENDINGS_KK)},
+                           key=lambda e: (-len(e), e)))  # folded like the text: "ой" is matched as "ои"
+
+
+def _name_view(folded: str) -> tuple[str, list[int]]:
+    """The name view of a folded text and, per character, its index in the folded text (marks are dropped)."""
+    keep = [j for j, c in enumerate(folded) if unicodedata.category(c) not in _NAME_MARKS]
+    return "".join(_name_char(folded[j]) for j in keep), keep
+
+
+def _word_pattern(word: str) -> str:
+    """One word of a name with its case forms: the word itself or a stem that drops a final vowel / й / ь
+    (Андрей -> Андрея, Анна -> Анны) or a fleeting vowel (Павел -> Павла), each followed by an optional ending."""
+    low = word.lower()
+    stems = {re.escape(word) + f"(?:{_ENDINGS})?"}
+    if len(low) >= 3 and (low[-1] in _VOWELS or low[-1] == "ь"):  # й is folded to и, a vowel
+        stems.add(re.escape(word[:-1]) + f"(?:{_ENDINGS})")
+    if len(low) >= 4 and low[-2] in "ео" and low[-1] not in _VOWELS and low[-3] not in _VOWELS:
+        stems.add(re.escape(word[:-2] + word[-1]) + f"(?:{_ENDINGS})")
+    return "(?:" + "|".join(sorted(stems, key=len, reverse=True)) + ")"
+
+
+def _name_key_pattern(name: str) -> str:
+    return _name_view(fold_for_detection(name).folded)[0]
+
+
+@functools.lru_cache(maxsize=16384)  # a contact list is matched against every message of the night
+def _name_regex(name: str) -> re.Pattern[str] | None:
+    parts = _name_key_pattern(name).split()
+    if not parts or len("".join(parts)) < 2:
+        return None
+    return re.compile(r"(?<!\w)" + r"\s{1,3}".join(_word_pattern(p) for p in parts) + r"(?!\w)", re.IGNORECASE)
+
+
+def canonical_name(found: str, names: Iterable[str]) -> str | None:
+    """The known name whose pattern matches the whole of `found` ("Андрея" -> "Андрей"), longest first; None if none.
+    Lets one contact keep one surrogate in every case form."""
+    text = _name_view(fold_for_detection(found).folded)[0].strip()
+    for name in sorted(set(names), key=len, reverse=True):
+        rx = _name_regex(name)
+        if rx is not None and rx.fullmatch(text):
+            return name
+    return None
 
 
 def _name_spans(view: FoldedView, names: Iterable[str]) -> Iterable[Span]:
-    text = view.folded.translate(_NAME_FOLD)
-    patterns = {p for p in (_name_pattern(n) for n in names) if len(p) >= 2}
-    for pat in sorted(patterns, key=len, reverse=True):
-        for m in re.finditer(r"(?<!\w)" + pat + r"\w{0,4}", text, re.IGNORECASE):  # + case endings
-            yield Span(*view.to_original(m.start(), m.end()), "person", "known_name")
+    text, keep = _name_view(view.folded)
+    patterns = {rx for rx in (_name_regex(n) for n in names) if rx is not None}
+    for pat in sorted(patterns, key=lambda rx: len(rx.pattern), reverse=True):
+        for m in pat.finditer(text):
+            a, b = keep[m.start()], keep[m.end() - 1] + 1
+            while b < len(view.folded) and unicodedata.category(view.folded[b]) in _NAME_MARKS:
+                b += 1  # a combining mark of the last letter (NFD й) belongs to the name
+            yield Span(*view.to_original(a, b), "person", "known_name")
 
 
 _PRIORITY = {"card": 0, "iin": 1, "iban": 2, "api_key": 3, "passport": 4, "password": 5, "otp": 6, "phone": 7,
