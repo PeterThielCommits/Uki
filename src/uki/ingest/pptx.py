@@ -35,12 +35,26 @@ _SLIDE_NAME = re.compile(r"ppt/slides/slide(\d{1,5})\.xml")
 
 def _xml(z: zipfile.ZipFile, name: str) -> ET.Element:
     raw = z.read(name)
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    text = _decoded(raw)
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
         raise UkiError(ErrorCode.E_UNSAFE_ARCHIVE)
     try:
         return ET.fromstring(raw)  # noqa: S314 - no DTD (checked above), so no entity expansion or external fetch
     except ET.ParseError as err:
         raise UkiError(ErrorCode.E_PARSE_FAILED) from err
+
+
+def _decoded(raw: bytes) -> str:
+    """The part as text, in UTF-8 or UTF-16 (the two encodings OOXML allows; expat detects UTF-16 by its BOM or by
+    "<" next to a NUL byte): a byte search for "<!DOCTYPE" misses a UTF-16 part, which the parser still reads."""
+    utf16 = raw.startswith((b"\xff\xfe", b"\xfe\xff", b"<\x00", b"\x00<"))
+    try:
+        return raw.decode("utf-16" if utf16 and raw[:2] in (b"\xff\xfe", b"\xfe\xff")
+                          else "utf-16-le" if raw[:2] == b"<\x00" else "utf-16-be" if utf16 else "utf-8-sig")
+    except UnicodeDecodeError as err:
+        if utf16:
+            raise UkiError(ErrorCode.E_PARSE_FAILED) from err
+        return raw.decode("latin-1")  # a legacy 8-bit encoding: its ASCII bytes still show a DTD; the parser decides
 
 
 def slide_names(z: zipfile.ZipFile) -> list[str]:

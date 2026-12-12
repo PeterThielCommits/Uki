@@ -22,7 +22,10 @@ from uki.lang.normalize import normalize_text
 
 _HEADING = re.compile(r"^(Heading|Заголовок|Title)\s*(\d*)", re.IGNORECASE)
 _P, _TBL, _TR, _TC, _SDT, _SDT_CONTENT = (qn(t) for t in ("w:p", "w:tbl", "w:tr", "w:tc", "w:sdt", "w:sdtContent"))
-_RUNS = "w:r | w:hyperlink | w:ins/w:r | w:ins/w:hyperlink"
+# runs of the paragraph itself, also inside the inline wrappers Word puts around them: tracked insertions, content
+# controls (date pickers, form fields), smart tags, simple fields and custom XML; never deletions (`w:del`)
+_WRAP = ("w:ins", "w:sdt/w:sdtContent", "w:smartTag", "w:fldSimple", "w:customXml")
+_RUNS = " | ".join(["w:r", "w:hyperlink", *(f"{w}/w:r | {w}/w:hyperlink" for w in _WRAP)])
 
 
 class _Walk:
