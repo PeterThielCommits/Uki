@@ -29,6 +29,7 @@ ALWAYS_RERUN = frozenset({"PRECHECK"})
 _COUNT_KEY = re.compile(r"[a-z0-9_]{1,48}")  # fullmatch; same as schemas/night_report.v1.json
 MODES = frozenset({"train_local", "companion", "rag_skills_only"})
 _STATE_KEYS = frozenset({"night_id", "started_s", "completed", "counts", "phases_min", "abort_reason", "mode"})
+_OPTIONAL_KEYS = frozenset({"window_s"})  # start of the current window; absent in states written before it existed
 _ABORT_VALUES = frozenset(c.value for c in NIGHT_ABORT_REASONS)
 
 
@@ -85,7 +86,7 @@ def _fresh(night_id: str, now: float) -> dict[str, Any]:
 def _well_formed(st: Mapping[str, Any]) -> bool:
     """Exactly the keys `_fresh` writes; completed an in-order prefix of PHASES (no skipping GUARD); counters and
     time finite numbers under schema-safe keys; mode and abort_reason from their closed sets (copied into the report)."""
-    if set(st) != _STATE_KEYS:
+    if not _STATE_KEYS <= set(st) <= _STATE_KEYS | _OPTIONAL_KEYS:
         return False
     done = st.get("completed")
     counts, mins, started = st.get("counts"), st.get("phases_min"), st.get("started_s")
@@ -99,7 +100,7 @@ def _well_formed(st: Mapping[str, Any]) -> bool:
         return False
     if not all(isinstance(k, str) and _COUNT_KEY.fullmatch(k) for k in counts) or not set(mins) <= set(PHASES):
         return False
-    nums = [started, *counts.values(), *mins.values()]  # json.loads accepts NaN / Infinity: reject them here
+    nums = [started, st.get("window_s", started), *counts.values(), *mins.values()]  # json.loads accepts NaN / Infinity: reject them here
     return all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in nums)
 
 
@@ -128,7 +129,7 @@ class NightRunner:
         return started + (b.window_min - b.guard_min - b.finalize_min - b.reserve_min) * 60
 
     def _run_phase(self, name: str, st: dict[str, Any]) -> tuple[PhaseOutcome | None, str | None]:
-        ctx = NightContext(st["night_id"], st["started_s"], self._deadline(st["started_s"]),
+        ctx = NightContext(st["night_id"], st["started_s"], self._deadline(st.get("window_s", st["started_s"])),
                            MappingProxyType(dict(st["counts"])))  # fmt: skip
         try:
             return self.phases[name](ctx), None
@@ -143,6 +144,10 @@ class NightRunner:
         if st["completed"] == list(PHASES):
             return self.report(st)  # a finished night is final: no re-run, no new abort reason
         st["abort_reason"] = None
+        now, window = self.clock(), st.get("window_s", st["started_s"])
+        if now - window >= self.budget.window_min * 60:  # a later window: TRAIN gets this window's time, not a past one
+            window = now
+        st["window_s"] = window
         for name in PHASES:
             if name in st["completed"] and name not in ALWAYS_RERUN:
                 continue

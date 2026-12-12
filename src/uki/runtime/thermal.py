@@ -92,6 +92,7 @@ class GovernorState:
     cool_since_s: float | None = None
     serious_events: int = 0
     cooling_since_s: float | None = None  # first of the current run of cooler-than-held readings
+    cooling_level: str | None = None  # the last cooler-than-held reading: a hotter one restarts the hysteresis timer
     hot: HotRun = HotRun()  # online hot-run tracker (ADR-0014)
     budget_s: float | None = None  # current hot-run budget; None = the configured initial one
     budget_paused_at_s: float | None = None  # when the last budget pause began (overshoot not yet measured)
@@ -140,13 +141,14 @@ def _hold_s(cfg: GovernorConfig, gs: GovernorState, now: float) -> float:
 
 def _held_state(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
     if reported == gs.state:
-        return replace(gs, cooling_since_s=None)
+        return replace(gs, cooling_since_s=None, cooling_level=None)
     hotter = cfg.level(reported) > cfg.level(gs.state)
     if not hotter:
-        since = gs.cooling_since_s if gs.cooling_since_s is not None else now
-        if now - since < _hold_s(cfg, gs, now):
-            return replace(gs, cooling_since_s=since)  # hysteresis: keep the hotter level until cooling is stable
-    return replace(gs, state=reported, since_s=now, cooling_since_s=None)
+        rewarmed = gs.cooling_level is not None and cfg.level(reported) > cfg.level(gs.cooling_level)
+        since = now if gs.cooling_since_s is None or rewarmed else gs.cooling_since_s
+        if now - since < _hold_s(cfg, gs, now):  # hysteresis: keep the hotter level until cooling is stable
+            return replace(gs, cooling_since_s=since, cooling_level=reported)
+    return replace(gs, state=reported, since_s=now, cooling_since_s=None, cooling_level=None)
 
 
 def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: float) -> GovernorState:
@@ -165,7 +167,7 @@ def _pause_update(cfg: GovernorConfig, gs: GovernorState, reported: str, now: fl
     cool_since = gs.cool_since_s if gs.cool_since_s is not None else now
     if now - cool_since >= wait:
         return replace(gs, paused=False, cool_since_s=None, budget_pause=False, state=reported, since_s=now,
-                       cooling_since_s=None)  # fmt: skip
+                       cooling_since_s=None, cooling_level=None)  # fmt: skip
     return replace(gs, cool_since_s=cool_since)
 
 
