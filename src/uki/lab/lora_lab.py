@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,7 @@ from safetensors.torch import save_file
 from uki.core.seeds import seed_everything
 from uki.dataset.types import Example
 from uki.lab.data import CACHE
+from uki.lab.device import lab_device, model_device
 from uki.lab.families import LoraTargets, lora_targets
 from uki.train.masking import IGNORE, ChatTemplate, Encode, batch_pad, encode_example
 
@@ -92,11 +93,13 @@ def batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id: 
     `logits_to_keep`): with a 150k vocabulary the full fp32 logits of a 512-token row are ~300 MB, most of them
     for the prompt, which carries no loss. The loss is the same sum as over the full logits."""
     ids, labels, mask = _tensors(rows, pad_id)
+    dev = model_device(model)
+    ids, labels, mask = ids.to(dev), labels.to(dev), mask.to(dev)
     target = labels[:, 1:]
     scored = (target != IGNORE).any(dim=0).nonzero().squeeze(1)  # position t predicts token t + 1
     n = int((target != IGNORE).sum())
     if n == 0:
-        return torch.zeros((), requires_grad=torch.is_grad_enabled()), 0
+        return torch.zeros((), device=dev, requires_grad=torch.is_grad_enabled()), 0
     logits = _scored_logits(model, ids, mask, scored)
     tgt = target[:, scored]
     loss = torch.nn.functional.cross_entropy(
@@ -122,9 +125,10 @@ def load_base(model_id: str, revision: str, dtype: Any) -> Any:
     from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
 
     try:
-        return AutoModelForCausalLM.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
+        model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
     except (ValueError, KeyError):
-        return AutoModelForImageTextToText.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
+        model = AutoModelForImageTextToText.from_pretrained(model_id, revision=revision, cache_dir=CACHE, dtype=dtype)
+    return model.to(lab_device())
 
 
 def linear_module_names(model: Any) -> list[str]:
@@ -132,8 +136,16 @@ def linear_module_names(model: Any) -> list[str]:
 
 
 def train_lora(
-    model: Any, examples: Sequence[Example], encode: Encode, tpl: ChatTemplate, recipe: LoraRecipe, pad_id: int
+    model: Any,
+    examples: Sequence[Example],
+    encode: Encode,
+    tpl: ChatTemplate,
+    recipe: LoraRecipe,
+    pad_id: int,
+    on_step: Callable[[int, Any], None] | None = None,
 ) -> TrainResult:
+    """`on_step(step, peft_model)` runs after every optimizer step (1-based) with the model in train mode; the callback
+    must leave it as it found it (an evaluation switches to eval and back). Used for compute-vs-quality curves."""
     seed_everything(recipe.seed)
     auto = None if recipe.targets else lora_targets(linear_module_names(model))
     cfg = LoraConfig(
@@ -146,7 +158,7 @@ def train_lora(
     peft_model = get_peft_model(model, cfg)
     params = [p for p in peft_model.parameters() if p.requires_grad]
     for p in params:
-        p.data = p.data.float()  # fp32 LoRA master weights (8.3)
+        p.data = p.data.float()  # fp32 LoRA master weights (8.3); stays on the model's device
     opt = torch.optim.AdamW(params, lr=recipe.lr, betas=(0.9, 0.999), weight_decay=0.0)
     rows = _rows(examples, encode, tpl, recipe.max_len)
     if not rows:
@@ -184,6 +196,9 @@ def train_lora(
             losses.append(step_loss / max(n_tokens, 1))
             tokens += n_tokens
             step += 1
+            if on_step is not None:
+                on_step(step, peft_model)
+                peft_model.train()
     peft_model.eval()
     return TrainResult(peft_model, tuple(losses), step, tokens, auto)
 
