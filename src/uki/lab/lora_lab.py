@@ -85,15 +85,35 @@ def _tensors(
     return torch.tensor(ids), torch.tensor(labels), torch.tensor(mask)
 
 
-def _batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id: int) -> tuple[torch.Tensor, int]:
+def batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id: int) -> tuple[torch.Tensor, int]:
+    """Summed next-token cross-entropy over target tokens and their count.
+
+    Only the positions that predict a target token are projected through the LM head and upcast to fp32 (HF
+    `logits_to_keep`): with a 150k vocabulary the full fp32 logits of a 512-token row are ~300 MB, most of them
+    for the prompt, which carries no loss. The loss is the same sum as over the full logits."""
     ids, labels, mask = _tensors(rows, pad_id)
-    logits = model(input_ids=ids, attention_mask=mask).logits[:, :-1].float()
     target = labels[:, 1:]
+    scored = (target != IGNORE).any(dim=0).nonzero().squeeze(1)  # position t predicts token t + 1
     n = int((target != IGNORE).sum())
+    if n == 0:
+        return torch.zeros((), requires_grad=torch.is_grad_enabled()), 0
+    logits = _scored_logits(model, ids, mask, scored)
+    tgt = target[:, scored]
     loss = torch.nn.functional.cross_entropy(
-        logits.reshape(-1, logits.size(-1)), target.reshape(-1), ignore_index=IGNORE, reduction="sum"
+        logits.float().reshape(-1, logits.size(-1)), tgt.reshape(-1), ignore_index=IGNORE, reduction="sum"
     )
     return loss, n
+
+
+def _scored_logits(model: Any, ids: torch.Tensor, mask: torch.Tensor, scored: torch.Tensor) -> torch.Tensor:
+    """Logits at the `scored` sequence positions only; the full logits, sliced, for a model without `logits_to_keep`."""
+    try:
+        logits = model(input_ids=ids, attention_mask=mask, logits_to_keep=scored).logits
+        if logits.size(1) == scored.numel():
+            return logits
+    except TypeError:  # an older or custom forward without the argument
+        pass
+    return model(input_ids=ids, attention_mask=mask).logits[:, scored]
 
 
 def load_base(model_id: str, revision: str, dtype: Any) -> Any:
@@ -153,7 +173,7 @@ def train_lora(
             n_tokens = sum(sum(1 for y in rows[i][1][1:] if y != IGNORE) for i in chunk)
             step_loss = 0.0
             for mb in micro:
-                loss, _ = _batch_loss(peft_model, [rows[i] for i in mb], pad_id)
+                loss, _ = batch_loss(peft_model, [rows[i] for i in mb], pad_id)
                 (loss / max(n_tokens, 1)).backward()
                 step_loss += float(loss.detach())
             torch.nn.utils.clip_grad_norm_(params, recipe.clip)
@@ -183,7 +203,7 @@ def evaluate_nll(
     rows = _rows(examples, encode, tpl, max_len)
     total = n_tok = 0.0
     for i in range(0, len(rows), batch):
-        loss, n = _batch_loss(model, rows[i : i + batch], pad_id)
+        loss, n = batch_loss(model, rows[i : i + batch], pad_id)
         total += float(loss)
         n_tok += n
     if n_tok == 0:
@@ -208,4 +228,4 @@ def save_adapter(model: Any, path: Path, header: dict[str, str]) -> Path:
     return path
 
 
-__all__ = ["LoraRecipe", "PeftModel", "TrainResult", "evaluate_nll", "save_adapter", "set_adapter_scale", "train_lora"]
+__all__ = ["LoraRecipe", "PeftModel", "TrainResult", "batch_loss", "evaluate_nll", "save_adapter", "set_adapter_scale", "train_lora"]

@@ -33,10 +33,10 @@ from uki.core.errors import ErrorCode, UkiError
 from uki.dataset.types import Example
 from uki.eval.guard import GuardMetrics
 from uki.eval.probes import Probe, run_probes
-from uki.lab.lora_lab import evaluate_nll, set_adapter_scale
+from uki.lab.lora_lab import batch_loss, evaluate_nll, set_adapter_scale
 from uki.lab.torch_backend import TorchLoraBackend
 from uki.runtime import nightio
-from uki.train.masking import ChatTemplate, Encode, batch_pad, encode_example
+from uki.train.masking import ChatTemplate, Encode, encode_example
 
 JSON_PROMPTS = (
     "Ответь только JSON-объектом с ключом \"answer\": сколько будет 2 плюс 2?",
@@ -77,16 +77,17 @@ class MaskedLoraBackend(TorchLoraBackend):
         t = self._step + 1
         g = torch.Generator().manual_seed(self.seed * 1_000_003 + t)  # same batch order as TorchLoraBackend
         idx = torch.randperm(len(self.masked), generator=g)[: self.batch].tolist()
-        ids, labels, mask = (torch.tensor(x) for x in batch_pad([self.masked[i] for i in idx], self.pad_id))
+        batch = [self.masked[i] for i in idx]
         self.model.train()
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(self.seed * 7_919 + t)
-            loss = self.model(input_ids=ids, attention_mask=mask, labels=labels).loss
+            total, n = batch_loss(self.model, batch, self.pad_id)  # LM head on target positions only
+            loss = total / max(n, 1)  # mean over target tokens, as HF's labels= loss
             loss.backward()
         torch.nn.utils.clip_grad_norm_(list(self.params.values()), 1.0)
         self.opt.step()
         self.opt.zero_grad(set_to_none=True)
-        self._step, self._tokens = t, self._tokens + int(mask.sum())
+        self._step, self._tokens = t, self._tokens + sum(len(r[0]) for r in batch)  # non-pad tokens
         return float(loss.detach())
 
 
