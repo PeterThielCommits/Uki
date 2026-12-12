@@ -96,8 +96,9 @@ _KK_FOLD = str.maketrans("әғқңөұүһіёЁ", "агкноуухиеЕ")  # 
 
 
 def kk_fold(text: str) -> str:
-    """Kazakh letters -> nearest Russian-keyboard letters, ё -> е: matches text typed without those keys."""
-    return text.lower().translate(_KK_FOLD)
+    """Kazakh letters -> nearest Russian-keyboard letters, ё -> е: matches text typed without those keys.
+    NFC first: decomposed text (macOS files: й as и + U+0306) would otherwise never match an NFC query."""
+    return unicodedata.normalize("NFC", text).lower().translate(_KK_FOLD)
 
 
 _KK_LETTERS = frozenset("әғқңөұүһі")

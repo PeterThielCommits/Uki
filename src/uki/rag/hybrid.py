@@ -82,7 +82,11 @@ class DenseIndex:
     def add(self, chunk_ids: Sequence[str], record_ids: Sequence[str], vecs: npt.NDArray[np.float32]) -> DenseIndex:
         if len(chunk_ids) != len(record_ids) or vecs.shape != (len(chunk_ids), self.dim):
             raise UkiError(ErrorCode.E_SCHEMA_INVALID)
-        keep = [i for i, c in enumerate(chunk_ids) if c not in set(self.ids)]
+        seen, keep = set(self.ids), []
+        for i, c in enumerate(chunk_ids):  # one slot per chunk id, also within this batch
+            if c not in seen:
+                seen.add(c)
+                keep.append(i)
         if not keep:
             return self
         new = _normalise(vecs[keep].astype(np.float32))
