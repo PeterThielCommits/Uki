@@ -177,3 +177,12 @@ def test_on_step_sees_every_optimizer_step():
     recipe = LoraRecipe(rank=4, alpha=8, micro_batch=1, grad_accum=2, max_steps=3, epochs=2, max_len=64)
     res = train_lora(tiny_model(), examples(12), encode, ChatTemplate(), recipe, 0, on_step=lambda s, _m: seen.append(s))
     assert seen == [1, 2, 3] == list(range(1, res.steps + 1))
+
+
+def test_k1_defaults_and_legacy_recipe() -> None:
+    """ADR-0037: the default is the K1 winner (all projections, r8, alpha 2r, lr 3e-4); legacy() is the pre-K1 recipe."""
+    k1, old = LoraRecipe(), LoraRecipe.legacy()
+    assert (k1.rank, k1.alpha, k1.lr) == (8, 16, 3e-4)
+    assert (old.rank, old.alpha, old.lr) == (16, 32, 1e-4)
+    assert LoraRecipe.legacy(lr=5e-5, seed=3).lr == 5e-5  # explicit fields win over the legacy defaults
+    assert old.max_len == k1.max_len and old.targets == k1.targets == ()  # only rank / alpha / lr differ

@@ -34,7 +34,7 @@ def name(r: tuple[str, int, float]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("files", nargs="+", type=Path)
+    ap.add_argument("files", nargs="*", type=Path)
     ap.add_argument("--confirm", nargs=2, type=Path, metavar=("WINNER", "CONTROL"))
     a = ap.parse_args()
     if a.confirm:
