@@ -30,7 +30,7 @@ from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.devices.plan import NightPlan
-from uki.eval.answer_shape import answer_shape, looped  # noqa: F401 - names the bench's tests use
+from uki.eval.answer_shape import SAMPLE_PROMPTS, answer_shape, looped  # noqa: F401 - names the bench's tests use
 from uki.eval.guard import GuardMetrics, GuardThresholds
 from uki.eval.probes import probes_for_values
 from uki.ingest.base import ImportContext
@@ -55,12 +55,6 @@ OK = PowerSnapshot(charging=True, user_idle=True, battery_pct=80, low_power_mode
                    in_window=True)  # fmt: skip
 SUPPORTED = frozenset({".json", ".txt", ".md", ".pdf", ".docx", ".pptx"})
 _LINK_ID = re.compile(r"[?&/=]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", re.IGNORECASE)
-# generic prompts for the before/after samples; the owner's own topics come from --prompts-file (outside the repo)
-SAMPLE_PROMPTS = (
-    "Кратко объясни идею проекта команде.", "Как мы будем привлекать новых участников?", "Что делает каждый в команде?",
-    "Какие форматы встреч ты предлагаешь?", "Что включить в первую версию продукта?", "Напиши сообщение в чат команды о планах на завтра.",
-    "Почему ты так решил?", "Как проверить, что программа работает?",
-)  # fmt: skip
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

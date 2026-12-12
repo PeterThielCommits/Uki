@@ -41,7 +41,7 @@ from uki.core.seeds import seed_everything
 from uki.dataset.build import BuildConfig, build_dataset
 from uki.dataset.split import folds_by_conversation
 from uki.dataset.types import Example
-from uki.eval.answer_shape import answer_shape
+from uki.eval.answer_shape import SAMPLE_PROMPTS, answer_shape
 from uki.eval.style_metric import (
     StyleModel,
     gap_closed,
@@ -79,6 +79,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="fold by the owner's message, not the conversation (few conversations): looser, see split.py")
     ap.add_argument("--min-train-style", type=int, default=8,
                     help="a fold trained on fewer style examples is reported as underpowered")
+    ap.add_argument("--max-answers-per-fold", type=int, default=6,
+                    help="answers are the slow part (two generations each): at most this many held-out messages per fold")
     ap.add_argument("--scale", type=float, default=0.5, help="adapter scale to score: the one Guard accepted (ADR-0028)")
     ap.add_argument("--steps", type=int, default=40)
     ap.add_argument("--batch", type=int, default=2)
@@ -220,6 +222,7 @@ def main(argv: list[str] | None = None) -> None:
         sm = StyleModel.build(owner_ref) if owner_ref else None
         rec: dict[str, Any] = {k: [] for k in ("nll_base", "nll_tuned", "nll_conv", "base_answers", "tuned_answers",
                                                "style_base", "style_tuned", "style_true", "raw_base", "raw_tuned", "answer_conv")}  # fmt: skip
+        asked: set[str] = set()
         for e in hold:
             nll: dict[float, float] = {}
             for sc in (0.0, args.scale):
@@ -232,9 +235,12 @@ def main(argv: list[str] | None = None) -> None:
                 rec["nll_base"].append(nll[0.0])
                 rec["nll_tuned"].append(nll[args.scale])
                 rec["nll_conv"].append(e.conversation or e.id)
-            prompt = prompt_of(e)
-            if prompt is None or sm is None:
+            ref = e.source_ref[-1]
+            if sm is None or ref in asked or len(asked) >= args.max_answers_per_fold:
                 continue
+            asked.add(ref)  # one question per owner message, as `targets` counts it
+            # a channel post has no interlocutor turn: a generic question stands in, and the same one for base and tuned
+            prompt = prompt_of(e) or SAMPLE_PROMPTS[len(asked) % len(SAMPLE_PROMPTS)]
             set_adapter_scale(model, 0.0)
             base_a = gen(model, prompt)
             set_adapter_scale(model, args.scale)
@@ -293,7 +299,7 @@ def report_md(args: argparse.Namespace, metrics: dict[str, Any]) -> str:
     s = metrics["summary"]
     nll = s["nll"]
     lines = [
-        f"[LAB] k-fold hold-out on a real export, {args.model}, CPU, {args.folds} folds, {args.steps} steps/fold, scale {args.scale}. "
+        f"[LAB] k-fold hold-out on a real export, {args.model}, CPU, {metrics['folds_run']} folds, {args.steps} steps/fold, scale {args.scale}. "
         "Real user data; this report holds counts and metrics only.", "",
         f"Examples: {metrics['style_examples']} style + {metrics['documents']} document in {metrics['conversations']} conversations "
         f"({metrics['owner_messages']} owner messages); the night's own hold-out had {metrics['night_holdout_examples']}; "
@@ -314,6 +320,9 @@ def report_md(args: argparse.Namespace, metrics: dict[str, Any]) -> str:
             f"[{_f(v['ci_lo'], 2)}, {_f(v['ci_hi'], 2)}] (n={int(v['n_own'])} vs {int(v['n_other'])}); "
             f"the raw cosine it replaces: {_f(r['auc'], 2)} [{_f(r['ci_lo'], 2)}, {_f(r['ci_hi'], 2)}]. "
             f"Trusted for this owner: {s['style_trusted']}.", "",
+            "Answers: one per held-out owner message (at most "
+            f"{args.max_answers_per_fold} per fold), to the interlocutor's question where the example has one, otherwise to a "
+            "generic question (a channel post has no question); base and tuned get the same prompt.", "",
             f"Style closeness (−bits/char, higher is closer; {s['n_answers']} answers): base {_f(st['mean_base'])}, "
             f"tuned {_f(st['mean_tuned'])}, Δ {_f(st['mean_delta'])} [{_f(st['ci_lo'])}, {_f(st['ci_hi'])}]; owner's own held-out "
             f"{_f(s['style_owner_true_mean'])}; share of the base→owner gap closed {_f(s['style_gap_closed'], 2)}."
