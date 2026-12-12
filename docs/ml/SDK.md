@@ -32,9 +32,9 @@ sequenceDiagram
 
 | method | params | result |
 |---|---|---|
-| `import` | `files`: 1–64 объектов `{name, data_b64}` (`.json` экспорт Telegram, `.txt`, `.md`, `.pdf`, `.docx`) | `files`, `files_kept`, `records`, `records_dropped_secrets`, `chunks_indexed`, `chunks_skipped_secret`, `issues` (код → число) |
+| `import` | `files`: 1–64 объектов `{name, data_b64}` (`.json` экспорт Telegram, `.txt`, `.md`, `.pdf`, `.docx`) | `files`, `files_kept`, `records`, `records_dropped_secrets`, `chunks_indexed`, `chunks_skipped_secret`, `issues` (код → число), `chunks_embedded` (новые плотные векторы; 0 без эмбеддера) |
 | `ask` | `query` 1–1024 символа, `k` 1–20 (по умолчанию 5) | `hits`: `[{record_id, text, score}]` |
-| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`: как рантайм приложения декодирует ответ, ADR-0029) |
+| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`: как рантайм приложения декодирует ответ, ADR-0029), `retrieval` (`hybrid` / `bm25`), `dense_chunks` |
 | `forget` | `{"confirm": "forget-all"}` — без подтверждения не выполняется | `removed` |
 | `undo` | `{"confirm": "undo-last-night"}` — кнопка «отменить прошлую ночь» | `adapter_in_service` (`null` — базовая модель) |
 
@@ -55,6 +55,19 @@ sequenceDiagram
 
 Запрос латиницей без казахских букв находит заметку на кириллице: поиск раскрывает транслит и сводит казахские буквы
 к русской раскладке (ADR-0017).
+
+## Гибридный поиск (ADR-0035)
+
+Без эмбеддера `ask` — BM25. Чтобы включить гибрид BM25 + плотные векторы с восстановлением казахских букв
+(ADR-0024, ADR-0034), приложение передаёт в `DeviceConfig(embedder=...)` объект с `dim` и
+`embed(texts, kind) -> float32[len(texts), dim]`, где `kind` — `"query"` или `"passage"`. Порт обязан повторить
+лабораторный эмбеддер (e5-base@d128750, префиксы `query: ` / `passage: `), иначе измеренные числа к нему не относятся.
+
+- Векторы считаются при `import` и лежат в `dense.json` / `dense.f32`; `forget` удаляет и их.
+- Индекс векторов на каждом импорте приводится к точному набору фрагментов: оборванный импорт, файлы, проиндексированные
+  до появления эмбеддера, и смена эмбеддера догоняются следующим `import`.
+- Пока векторы не совпадают с эмбеддером (нет индекса или другая размерность), `ask` отвечает через BM25, а
+  `status.retrieval` = `"bm25"`.
 
 ## Что гарантирует ядро
 
