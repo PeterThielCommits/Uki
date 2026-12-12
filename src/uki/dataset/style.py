@@ -18,6 +18,9 @@ from typing import Literal
 from uki.core.types import Record
 from uki.dataset.types import Example, Msg
 
+# messenger exports that hold conversations -> prefix of their conversation key (the split groups by it)
+CHAT_SOURCES = {"telegram": "tg", "whatsapp": "wa"}
+
 
 def _t(rec: Record) -> float:
     t = dt.datetime.fromisoformat(rec.ts.replace("Z", "+00:00"))
@@ -101,8 +104,8 @@ def style_examples(
     """`max_target_chars=None` keeps every message whole (the length filter of the build decides)."""
     chats: dict[str, list[Record]] = {}
     for r in records:
-        if r.source.type == "telegram":
-            chats.setdefault(str(r.source.loc.get("chat", "0")), []).append(r)
+        if r.source.type in CHAT_SOURCES:
+            chats.setdefault(f"{CHAT_SOURCES[r.source.type]}:{r.source.loc.get('chat', '0')}", []).append(r)
     out: list[Example] = []
     for chat_id, recs in sorted(chats.items()):
         recs = sorted(recs, key=_t)
@@ -119,7 +122,7 @@ def style_examples(
                 prev_t = _t(earlier)
             ctx.reverse()
             pieces = [target.text] if max_target_chars is None else split_long(target.text, max_target_chars)
-            refs, conv = tuple(c.id for c in ctx) + (target.id,), f"tg:{chat_id}:{session[i]}"
+            refs, conv = tuple(c.id for c in ctx) + (target.id,), f"{chat_id}:{session[i]}"
             if ctx:
                 msgs = tuple(_context_msg(c, max_target_chars) for c in ctx) + (Msg("assistant", pieces[0], True),)
                 out.append(_piece(Example("style", _lang(target), msgs, refs, conversation=conv), pieces[0]))

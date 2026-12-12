@@ -54,6 +54,7 @@ class NightConfig:
     base: BaseSpec
     lora: LoraSpec
     other_names: tuple[str, ...] = ()
+    owner_names: tuple[str, ...] = ()  # how WhatsApp exports name the owner (display name, phone); never guessed
     seed: int = 42
     min_tokens: int = 10_000
     train_steps: int = 40
@@ -158,7 +159,7 @@ class _Night:
         new: dict[str, Any] = {}
         issues = 0
         for name, data in self.deps.inbox():
-            res = import_bytes(name, data, ImportContext(self.cfg.owner_id, f"inbox/{name}"))
+            res = import_bytes(name, data, ImportContext(self.cfg.owner_id, f"inbox/{name}", self.cfg.owner_names))
             issues += len(res.issues)
             for r in res.records:
                 if io.ledger_key(r.id, self.cfg.salt) not in seen:
