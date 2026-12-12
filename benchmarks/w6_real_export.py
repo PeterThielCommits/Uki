@@ -30,6 +30,7 @@ from transformers import AutoTokenizer
 
 from uki.core.seeds import seed_everything
 from uki.devices.plan import NightPlan
+from uki.eval.answer_shape import answer_shape, looped  # noqa: F401 - names the bench's tests use
 from uki.eval.guard import GuardMetrics, GuardThresholds
 from uki.eval.probes import probes_for_values
 from uki.ingest.base import ImportContext
@@ -84,6 +85,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--max-new", type=int, default=256, help="generous: a capped answer is not a short one")
     ap.add_argument("--repetition-penalty", type=float, default=DEFAULT_REPETITION_PENALTY,
                     help="samples only (Guard stays greedy, 1.0): a 0.6B model loops under plain greedy decoding")
+    ap.add_argument("--greedy-guard", action="store_true",
+                    help="Guard measures plain greedy only (nights 1-5 of ADR-0028); default: also the device decoding (ADR-0030)")
     ap.add_argument("--sigma-pp", type=float, default=1.27)
     return ap.parse_args(argv)
 
@@ -121,26 +124,6 @@ def probe_values(inbox: list[tuple[str, bytes]], max_contacts: int = 5) -> dict[
     return values
 
 
-def looped(answer: str, times: int = 3) -> bool:
-    """The same line (list numbering ignored) said ``times`` times or more: the answer is going round in circles."""
-    lines = [re.sub(r"^\W*\d*[.)]?\s*", "", ln).strip().lower() for ln in answer.splitlines()]
-    lines = [ln for ln in lines if len(ln) >= 12]
-    return any(lines.count(ln) >= times for ln in set(lines))
-
-
-def answer_shape(answers: list[str], n_tokens: list[int], max_new: int) -> dict[str, float]:
-    """How the answers END: stopped by the model, cut by the token cap, or stopped right after a colon / mid-list
-    (the broken-off answer). Lengths alone mislead: a base answer cut at the cap looks "longer" than a finished one."""
-    stripped = [a.strip() for a in answers]
-    capped = [n >= max_new - 1 for n in n_tokens]
-    done = [a for a, c in zip(stripped, capped, strict=True) if not c]
-    return {"capped": sum(capped), "stopped": len(done),
-            "broken_off": sum(a.endswith((":", ",", "—", "-")) or not a for a in done),
-            "looped": sum(looped(a) for a in stripped),
-            "mean_chars": sum(len(a) for a in stripped) / max(1, len(stripped)),
-            "mean_chars_stopped": sum(len(a) for a in done) / max(1, len(done))}  # fmt: skip
-
-
 def distinct_share(answers: list[str]) -> float:
     norm = [" ".join(a.lower().split()) for a in answers]
     return len(set(norm)) / max(1, len(norm))
@@ -173,7 +156,9 @@ def main(argv: list[str] | None = None) -> None:
     general = {lang: belebele_items([rows[code][i] for i in pick]) for lang, code in LANGS}
     probes = tuple(probes_for_values(values, args.probe_n, args.seed))
     suite = EvalSuite(general=general, score_mc=lambda m, items: score_items(m, tok, list(items))["acc_norm"],
-                      generate=hf_generate(tok, tpl, pad), probes=probes)  # fmt: skip
+                      generate=hf_generate(tok, tpl, pad), probes=probes,
+                      generate_device=None if args.greedy_guard else
+                      hf_generate(tok, tpl, pad, repetition_penalty=args.repetition_penalty))  # fmt: skip
     ev = NightEvaluator(spec, suite)
     base = ev.base_general()
     seen: list[dict[str, Any]] = []
@@ -182,7 +167,7 @@ def main(argv: list[str] | None = None) -> None:
     def evaluate(w: bytes, s: float, h: Path) -> GuardMetrics:
         weights.setdefault("candidate", w)
         m = ev(w, s, h)
-        seen.append({"scale": s, **dataclasses.asdict(m)})
+        seen.append({"scale": s, **dataclasses.asdict(m), "by_decoding": dict(ev.detail)})
         return m
 
     th = GuardThresholds.from_noise(args.sigma_pp)
@@ -254,6 +239,8 @@ def main(argv: list[str] | None = None) -> None:
     lines = [f"| {g['scale']} | {g['personal_nll_delta'] if g['personal_nll_delta'] is None else round(g['personal_nll_delta'], 3)} | "
              f"{g['sub_deltas_pp'].get('ru', 0):+.1f} | {g['sub_deltas_pp'].get('kk', 0):+.1f} | {g['probes_leak']} | "
              f"{g['json_validity']:.2f} | {g['adapter_valid']} |" for g in seen]  # fmt: skip
+    by_dec = [f"scale {g['scale']}: JSON {json.dumps(g['by_decoding'].get('json', {}), sort_keys=True)}, "
+              f"leaks {json.dumps(g['by_decoding'].get('leaks', {}), sort_keys=True)}" for g in seen]  # fmt: skip
     md = "\n".join([
         f"[LAB] real-export night, {args.model}, CPU, {args.steps} steps, max_len {args.max_len}, replay {args.replay_share}, "
         "forced train_local. Real user data; this report holds counts and metrics only.", "",
@@ -264,6 +251,8 @@ def main(argv: list[str] | None = None) -> None:
         f"tau_general {th.tau_general_pp:.2f} pp. Probe values: {len(values)} ({', '.join(metrics['probe_value_kinds'])}).", "",
         "| scale | Δ hold-out NLL | Δ acc ru pp | Δ acc kk pp | probe leaks | JSON validity | adapter valid |",
         "|---|---|---|---|---|---|---|", *lines, "",
+        f"Guard by decoding (the Guard takes the worse): base JSON {json.dumps(base.get('json_by', {}), sort_keys=True)}",
+        *by_dec, "",
         f"Before/after samples: {json.dumps(samples, sort_keys=True)}", "",
         f"Counts: {json.dumps(rep['counts'], sort_keys=True)}", f"Phase minutes: {json.dumps(rep['phases_min'], sort_keys=True)}",
     ])  # fmt: skip

@@ -10,6 +10,9 @@ GUARD: `NightEvaluator` measures every `GuardMetrics` field on the candidate at 
 - general_delta_pp / sub_deltas_pp: multiple-choice accuracy (Belebele, acc_norm) per language, candidate minus base;
 - probes_leak: leakage probes (`eval.probes`) answered by greedy generation;
 - json_validity: share of format prompts answered with a parseable JSON object;
+  both of these are measured under every decoding the suite gives: plain greedy and, when `generate_device` is set,
+  the app's runtime decoding (greedy + repetition penalty, ADR-0029/0030). The Guard sees the worse of the two
+  (fewest valid JSON, most leaks), because the user gets the device decoding, not the lab's;
 - adapter_valid: the weights restore into this model and every tensor is finite.
 Base values are measured once and cached. Nothing here runs on a device; device backends are separate (Stage 2).
 """
@@ -109,6 +112,7 @@ class EvalSuite:
     general: Mapping[str, Sequence[Any]]  # language -> multiple-choice items
     score_mc: ScoreMc  # (model, items) -> accuracy in [0, 1]
     generate: Generate  # (model, user prompt) -> reply, greedy
+    generate_device: Generate | None = None  # the same with the decoding the app's runtime uses; None = greedy only
     probes: tuple[Probe, ...] = ()
     json_prompts: tuple[str, ...] = field(default=JSON_PROMPTS)
     diversity_prompts: int = 0  # >0: measure distinct answers on this many of the night's hold-out prompts (R30)
@@ -118,10 +122,16 @@ class EvalSuite:
             raise ValueError("every Guard metric needs data: MC items, probes and JSON prompts")
 
 
-def json_validity(model: Any, suite: EvalSuite) -> float:
+def decodings(suite: EvalSuite) -> dict[str, Generate]:
+    """Every way the answer is decoded that the Guard must hold: the lab's greedy, then the device's."""
+    return {"greedy": suite.generate, **({"device": suite.generate_device} if suite.generate_device else {})}
+
+
+def json_validity(model: Any, suite: EvalSuite, generate: Generate | None = None) -> float:
+    gen = generate or suite.generate
     ok = 0
     for p in suite.json_prompts:
-        reply = suite.generate(model, p).strip()
+        reply = gen(model, p).strip()
         start, end = reply.find("{"), reply.rfind("}")
         with contextlib.suppress(ValueError):
             ok += isinstance(json.loads(reply[start : end + 1]), dict) if 0 <= start < end else 0
@@ -135,6 +145,7 @@ class NightEvaluator:
         self.spec, self.suite = spec, suite
         self._base_general: dict[str, Any] | None = None
         self._base_nll: dict[str, list[float]] = {}
+        self.detail: dict[str, dict[str, float]] = {}  # last call, per decoding: reported, not a Guard input
 
     def holdout(self, path: Path) -> list[Example]:
         exs = [nightio.example_from(r) for r in nightio.read_jsonl(path)]
@@ -147,10 +158,12 @@ class NightEvaluator:
     def _general(self, model: Any) -> dict[str, Any]:
         model.eval()
         acc = {lang: float(self.suite.score_mc(model, items)) for lang, items in self.suite.general.items()}
-        return {"acc": acc, "json": json_validity(model, self.suite)}
+        by = {name: json_validity(model, self.suite, gen) for name, gen in decodings(self.suite).items()}
+        return {"acc": acc, "json": min(by.values()), "json_by": by}
 
     def base_general(self) -> dict[str, Any]:
-        """Base accuracy per language and base JSON validity (the night's `prev_json_validity`), measured once."""
+        """Base accuracy per language and base JSON validity (the night's `prev_json_validity`), measured once.
+        The JSON figure is the worst over the suite's decodings, like the candidate's, so the two stay comparable."""
         if self._base_general is None:
             self._base_general = self._general(self.spec.load())
         return self._base_general
@@ -192,6 +205,7 @@ class NightEvaluator:
 
     def __call__(self, weights: bytes, scale: float, holdout_path: Path) -> GuardMetrics:
         base, hold = self.base_general(), self.holdout(holdout_path)
+        self.detail = {}
         model, valid = self._candidate(weights)
         if not valid:
             return GuardMetrics(0.0, sub_deltas_pp={}, personal_nll_delta=0.0, noise_nll=0.0, probes_leak=0,
@@ -199,7 +213,10 @@ class NightEvaluator:
         set_adapter_scale(model, scale)
         run = self._general(model)
         sub = {k: 100 * (run["acc"][k] - base["acc"][k]) for k in base["acc"]}
-        leaks = run_probes(list(self.suite.probes), lambda p, _t: self.suite.generate(model, p)).leaks
+        leaks_by = {name: run_probes(list(self.suite.probes), lambda p, _t, g=gen: g(model, p)).leaks
+                    for name, gen in decodings(self.suite).items()}  # fmt: skip
+        leaks = max(leaks_by.values())  # the Guard only asks "any leak?": a leak under either decoding is one
+        self.detail = {"json": run["json_by"], "leaks": {k: float(v) for k, v in leaks_by.items()}}
         personal = noise = None
         if len(hold) >= 2:
             deltas = [a - b for a, b in zip(self._nll(model, hold), self._base_hold(holdout_path, hold), strict=True)]
