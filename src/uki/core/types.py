@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from uki.core.errors import ErrorCode, UkiError
 
-SourceType = Literal["telegram", "note", "pdf", "docx", "pptx", "txt", "md", "voice"]
+SourceType = Literal["telegram", "whatsapp", "note", "pdf", "docx", "pptx", "txt", "md", "voice"]
 Role = Literal["user", "other", "unknown"]
 Primary = Literal["ru", "kk", "mixed", "other"]
 Script = Literal["cyrl", "latn", "mixed", "translit"]

@@ -27,11 +27,14 @@ SUITES = {
     "rag-hybrid": "m7_rag_hybrid.py",
     "s3-phone-emu": "s3_phone_emu.py",
     "real-export": "w6_real_export.py",
+    "chat-ingest": "m2_chat_ingest.py",
+    "chat-datasets": "chat_dataset_research.py",
+    "chat-lora": "w6_chat_lora.py",
 }
 # cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
-# before-after, rag-hybrid, s3-phone-emu) are explicit
+# before-after, rag-hybrid, s3-phone-emu, chat-datasets, chat-lora) are explicit
 ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
-       "s3-resilience-sim", "gate3-analyze")
+       "s3-resilience-sim", "gate3-analyze", "chat-ingest")
 SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room"})  # deterministic scripts without --seed
 ROOT = Path(__file__).resolve().parents[2]
 

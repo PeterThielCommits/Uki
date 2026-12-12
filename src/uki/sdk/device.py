@@ -48,6 +48,7 @@ class DeviceConfig:
     salt: bytes = field(repr=False)  # the same device-local secret the night uses: identical surrogates in RAG
     other_names: tuple[str, ...] = ()
     limits: Limits = Limits()
+    owner_names: tuple[str, ...] = ()  # how WhatsApp exports name the owner (display name, phone); never guessed
     adapter_key: bytes | None = field(default=None, repr=False)  # the night's adapter-store HMAC key (for `undo`)
     base: BaseSpec | None = None
 
@@ -106,7 +107,7 @@ def import_files(cfg: DeviceConfig, files: Sequence[tuple[str, bytes]]) -> Impor
             except UkiError as err:
                 issues[err.code.value] += 1
                 continue
-            res = import_bytes(name, data, ImportContext(cfg.owner_id, f"inbox/{stored}"), cfg.limits)
+            res = import_bytes(name, data, ImportContext(cfg.owner_id, f"inbox/{stored}", cfg.owner_names), cfg.limits)
             issues.update(i.code.value for i in res.issues)
             survived = 0
             for rec in res.records:

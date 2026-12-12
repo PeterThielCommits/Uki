@@ -13,11 +13,11 @@ from docx.oxml.xmlchemy import BaseOxmlElement
 from docx.text.paragraph import Paragraph
 
 from uki.core.errors import ErrorCode, UkiError
+from uki.ingest.archive import check_zip
 from uki.ingest.base import ImportContext, ImportResult, make_records
 from uki.ingest.limits import Deadline, Limits
 from uki.ingest.structured import Line, assemble
 from uki.ingest.text import EPOCH
-from uki.ingest.ziputil import check_zip
 from uki.lang.normalize import normalize_text
 
 _HEADING = re.compile(r"^(Heading|Заголовок|Title)\s*(\d*)", re.IGNORECASE)

@@ -1,0 +1,10 @@
+general_n: 40
+max_len: 256
+model: Qwen/Qwen3-0.6B
+n_test: 160
+n_train: 480
+seed: 42
+seeds: 2
+steps: 40
+suite: w6/chat_lora
+test_frac: 0.15

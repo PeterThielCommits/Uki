@@ -1,0 +1,4 @@
+n_messages: 600
+personas: 24
+seed: 42
+suite: m2/chat_ingest

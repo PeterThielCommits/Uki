@@ -1,0 +1,7 @@
+dialogues_sample: 4000
+dialogues_scan: 400000
+langs: ru
+roundtrip_threads: 600
+seed: 42
+suite: chat/dataset_research
+test_frac: 0.15
