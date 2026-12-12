@@ -1,0 +1,11 @@
+accum: 4
+ckpt_every: 10
+lr: 0.0002
+max_steps: 130
+mc_n: 300
+micro: 4
+model: Qwen/Qwen3-0.6B
+rank: 32
+ru_share: 0.15
+run_dir: .cache/kk/run
+seed: 42
