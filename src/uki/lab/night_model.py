@@ -212,7 +212,7 @@ class NightEvaluator:
 
 def hf_generate(tok: Any, tpl: ChatTemplate, pad_id: int, max_new_tokens: int = 48,
                 repetition_penalty: float = 1.0) -> Generate:  # fmt: skip
-    """Greedy decoding; ``repetition_penalty`` > 1 keeps a small model out of loops (Guard keeps 1.0)."""
+    """Greedy decoding; ``repetition_penalty`` > 1 is the device rule (runtime/decoding.py, ADR-0029); Guard keeps 1.0."""
     extra = {"repetition_penalty": repetition_penalty} if repetition_penalty != 1.0 else {}
 
     def generate(model: Any, prompt: str) -> str:

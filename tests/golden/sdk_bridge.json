@@ -5,6 +5,11 @@
    "ok": true,
    "result": {
     "core": "0.1.0",
+    "decoding": {
+     "max_new_tokens": 256,
+     "repetition_penalty": 1.15,
+     "strategy": "greedy"
+    },
     "inbox_files": 0,
     "last_night": null,
     "rag_chunks": 0,
@@ -163,6 +168,11 @@
    "ok": true,
    "result": {
     "core": "0.1.0",
+    "decoding": {
+     "max_new_tokens": 256,
+     "repetition_penalty": 1.15,
+     "strategy": "greedy"
+    },
     "inbox_files": 0,
     "last_night": null,
     "rag_chunks": 0,
