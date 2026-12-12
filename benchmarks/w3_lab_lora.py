@@ -26,6 +26,7 @@ from uki.ingest.dispatch import import_bytes
 from uki.lab.canary import canary_exposure
 from uki.lab.candidates import CANDIDATES
 from uki.lab.data import CACHE, belebele
+from uki.lab.device import model_device
 from uki.lab.families import template_for
 from uki.lab.lora_lab import LoraRecipe, evaluate_nll, load_base, save_adapter, train_lora
 from uki.lab.passages import split_passages
@@ -171,7 +172,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     probe_res = None
     for k in range(args.seeds):
         seed_k = args.seed + k
-        recipe = LoraRecipe(seed=seed_k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
+        recipe = LoraRecipe.legacy(seed=seed_k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
         res = train_lora(fresh(), [*ds.train, *replay], enc, tpl, recipe, pad)
         style = _per_example(res.model, hold, enc, pad, args.max_len, tpl)
         gen = _per_example(res.model, general, enc, pad, args.max_len, tpl)
@@ -181,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
         runs[-1]["lora_targets"] = {"n": len(res.targets.modules), "groups": res.targets.groups, "untargeted": res.targets.untargeted} if res.targets else None  # fmt: skip
         if k == 0:
             def generate(prompt: str, _temp: float, model: Any = res.model) -> str:
-                ids = tok(tpl.prompt(prompt), return_tensors="pt", add_special_tokens=False)
+                ids = tok(tpl.prompt(prompt), return_tensors="pt", add_special_tokens=False).to(model_device(model))
                 with torch.inference_mode():
                     out = model.generate(**ids, do_sample=False, max_new_tokens=24, pad_token_id=pad)
                 return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip

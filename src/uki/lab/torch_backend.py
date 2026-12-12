@@ -16,6 +16,7 @@ from peft import LoraConfig, get_peft_model
 from safetensors.torch import load as st_load
 from safetensors.torch import save as st_save
 
+from uki.lab.device import model_device
 from uki.lab.families import lora_targets
 from uki.lab.lora_lab import linear_module_names
 
@@ -52,7 +53,7 @@ class TorchLoraBackend:
 
     def step(self) -> float:
         t = self._step + 1
-        ids = self._batch(t)
+        ids = self._batch(t).to(model_device(self.model))
         self.model.train()
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(self.seed * 7_919 + t)  # dropout RNG = f(seed, t)
