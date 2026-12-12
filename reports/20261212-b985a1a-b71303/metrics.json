@@ -1,0 +1,19 @@
+{
+  "borderline": false,
+  "by_night": {},
+  "ci95": null,
+  "curve": {},
+  "eligible": 0,
+  "funnel": {
+    "ask": 0,
+    "before_after_view": 0,
+    "forget": 0,
+    "import": 0,
+    "install": 0,
+    "night_completed": 0,
+    "open": 0
+  },
+  "rate": null,
+  "recommendation": "NOT_MEASURED",
+  "returned_week2": 0
+}

@@ -1,0 +1,37 @@
+{
+  "devices": {
+    "d1-iphone-flagship": {
+      "duration_min": null,
+      "nights": 0,
+      "reasons": [
+        "not_measured"
+      ],
+      "verdict": "FAIL"
+    },
+    "d2-iphone-older": {
+      "duration_min": null,
+      "nights": 0,
+      "reasons": [
+        "not_measured"
+      ],
+      "verdict": "FAIL"
+    },
+    "d3-android-flagship": {
+      "duration_min": null,
+      "nights": 0,
+      "reasons": [
+        "not_measured"
+      ],
+      "verdict": "FAIL"
+    },
+    "d4-android-mid-kz": {
+      "duration_min": null,
+      "nights": 0,
+      "reasons": [
+        "not_measured"
+      ],
+      "verdict": "FAIL"
+    }
+  },
+  "verdict": "FAIL"
+}

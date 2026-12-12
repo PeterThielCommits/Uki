@@ -1,0 +1,33 @@
+criteria:
+  allowed_duty:
+    android:
+      critical: 0.0
+      emergency: 0.0
+      light: 1.0
+      moderate: 0.7
+      none: 1.0
+      severe: 0.3
+      shutdown: 0.0
+    ios:
+      critical: 0.0
+      fair: 0.75
+      nominal: 1.0
+      serious: 0.3
+  campaign_id: null
+  max_battery_temp_c: 42.0
+  max_consecutive_hot_min: 10.0
+  max_night_min: 360.0
+  max_throughput_drop: 0.3
+  min_cool_break_min: 5.0
+  min_nights: 3
+  min_planned_tokens: 100000
+  require_signed: true
+  status: proposal
+  target_devices:
+    d1-iphone-flagship: ios
+    d2-iphone-older: ios
+    d3-android-flagship: android
+    d4-android-mid-kz: android
+keys: []
+logs: []
+suite: gate2/analyze

@@ -1,0 +1,1281 @@
+{
+  "grid": [
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        5.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        6.5,
+        6.5,
+        6.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        6.0,
+        5.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        6.5,
+        6.5,
+        6.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.5,
+        6.5,
+        6.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        6.5,
+        6.5,
+        6.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 22.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        5.5,
+        3.5,
+        3.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        6.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.5,
+        6.0,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.0,
+        5.5,
+        5.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.0,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        7.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        3.5,
+        4.5,
+        4.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        6.0,
+        5.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.0,
+        6.5,
+        6.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        9.0,
+        9.0,
+        9.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        5.5,
+        6.0,
+        6.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 25.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        9.0,
+        9.0,
+        9.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.3,
+      "max_hot_run_min": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        1.5,
+        2.0,
+        2.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.5,
+        6.0,
+        6.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 0.8,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.0,
+      "max_hot_run_min": [
+        6.0,
+        5.5,
+        6.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        6.0
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        5.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 1.5,
+      "max_hot_run_min": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        5.5,
+        5.5,
+        6.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        7.5,
+        7.5,
+        7.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 2.0,
+      "max_hot_run_min": [
+        10.5,
+        10.5,
+        10.5
+      ],
+      "tau": 120.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "tau": 15.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "tau": 30.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        6.0,
+        6.5,
+        6.5
+      ],
+      "tau": 45.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        7.5,
+        7.5,
+        7.5
+      ],
+      "tau": 60.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        7.5,
+        7.5,
+        7.5
+      ],
+      "tau": 90.0
+    },
+    {
+      "ambient_c": 28.0,
+      "heat": 3.0,
+      "max_hot_run_min": [
+        11.5,
+        11.5,
+        11.5
+      ],
+      "tau": 120.0
+    }
+  ],
+  "summary": {
+    "22.0": {
+      "nights": 126,
+      "within_x": 126,
+      "worst_min": 10.0
+    },
+    "25.0": {
+      "nights": 126,
+      "within_x": 126,
+      "worst_min": 9.0
+    },
+    "28.0": {
+      "nights": 126,
+      "within_x": 120,
+      "worst_min": 11.5
+    }
+  }
+}

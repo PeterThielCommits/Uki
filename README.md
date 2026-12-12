@@ -6,7 +6,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
-![Tests](https://img.shields.io/badge/tests-1885%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-2163%20passed-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
 ![mypy](https://img.shields.io/badge/mypy-strict-blue)
 ![Network](https://img.shields.io/badge/core-no%20network-orange)
@@ -239,7 +239,7 @@ make setup          # .venv + ядро + extras docs, dev
 make verify         # ruff · mypy --strict · pytest с покрытием ≥ 80% · privacy-тесты · аудит лицензий
 ```
 
-Ожидаемый итог без extras `lab`: `1854 passed, 4 skipped`, покрытие около 98%; с `lab` — `1885 passed`.
+Ожидаемый итог без extras `lab`: `2118 passed, 9 skipped`, покрытие около 98%; с `lab` — `2163 passed`.
 
 ### Шаг 3 — дешёвые бенчмарки
 
@@ -298,6 +298,30 @@ PYTHONHASHSEED=42 .venv/bin/uki bench --suite <набор> --seed 42
 | `chat-ingest` | `m2_chat_ingest.py` | — | ✅ | Telegram против WhatsApp на одних и тех же чатах: текст, автор, время, шум, паритет, скорость, цена совпадающих имён |
 | `chat-datasets` | `chat_dataset_research.py` | — | — | Аудит кандидатов-датасетов, 15 правил отбора oasst2, реальный текст через оба импорта (скачивает данные) |
 | `chat-lora` | `w6_chat_lora.py` | 🔥 | — | LoRA на Qwen3-0.6B: чистые, нефильтрованные и отбракованные данные при равных условиях |
+| `s5-adb-probe` | `s5_adb_probe.py` | — | — | `[MEASURED]` **Настоящий** Android-телефон по adb: факты железа в профиль `measured` и холостой след батареи и нагрева (ADR-0036) |
+
+### 📱 Замер настоящего телефона по adb
+
+Запускается на компьютере, к которому телефон подключён кабелем. На телефоне: «Для разработчиков» → «Отладка по USB»,
+при первом подключении разрешить этот компьютер. `adb devices` должен показать телефон со статусом `device`.
+
+```bash
+make phone-test                      # оболочка без телефона: тот же код против двойника adb (tests/fakes/fake_adb.py)
+make phone MINUTES=10 INTERVAL=30    # настоящий телефон: профиль + след в reports/<run_id>/
+```
+
+На Windows (PowerShell, из корня репозитория, `adb` из Android Platform Tools в `PATH`):
+
+```powershell
+uv venv .venv; uv pip install --python .venv\Scripts\python.exe -e ".[docs,dev]"
+.venv\Scripts\python.exe benchmarks\s5_adb_probe.py --minutes 10 --interval 30 --save-profile configs\devices\my-phone.yaml
+```
+
+Пишется: версия Android и SDK, `MemTotal`, свободное место на `/data`, статус нагрева ОС, температуры CPU и корпуса из HAL,
+заряд, температура батареи и зарядка. Скорость обучения, бюджет памяти процесса и GPU в фоне остаются `null` (I-7):
+обучение на телефоне не запускалось. Серийный номер adb никуда не записывается. По USB телефон заряжается, и отчёт это
+отмечает; след без зарядки — по беспроводной отладке (`adb tcpip 5555`, `adb connect <ip>`). **Это не свидетельство для
+Гейта 2.**
 
 Дополнительные скрипты в `benchmarks/`: `chat_figures.py`, `chat_notebook.py`, `m2_langid.py`, `m7_rag_eval.py`, `w3_noise_guard.py`, `w3_probe_control.py`,
 `w3_overlap.py`, `gate1_power.py`, `m1_budget.py`, `m1_score.py`.
@@ -749,12 +773,12 @@ flowchart LR
 ## ✅ Тесты и качество кода
 
 ```text
-unit         ████████████████████████████████ 112 файлов
+unit         ████████████████████████████████ 129 файлов
 property     █                                  3 файла  (hypothesis)
-integration  ██                                 6 файлов (torch, помечены slow)
+integration  ██                                 9 файлов (torch, cgroup, двойник adb)
 privacy      █                                  4 файла  (канарейки, логи, сеть)
 ─────────────────────────────────────────────────────────────
-итого: 1885 passed (без extras lab: 1854 passed, 4 skipped) · покрытие 98% · mypy --strict · ruff
+итого: 2163 passed (без extras lab: 2118 passed, 9 skipped) · покрытие 98% · mypy --strict · ruff
 ```
 
 | Команда | Что делает |
@@ -806,6 +830,7 @@ Uki/
 | [`docs/research/KZ-DATASETS.md`](docs/research/KZ-DATASETS.md) | Казахские данные: проверенный каталог (лицензии, ревизии), статьи, проекты датасетов D1–D6, почему не парсим группы |
 | [`docs/ml/REPORTS/M8-kz-rag.md`](docs/ml/REPORTS/M8-kz-rag.md) | Казахский поиск на нативных вопросах Kaz-RAG: стеммер, эмбеддеры, гибрид |
 | [`docs/ml/REPORTS/M9.md`](docs/ml/REPORTS/M9.md) | Восстановление казахских букв для плотного поиска: Belebele и Kaz-RAG на раскладке, транслите и правильном казахском |
+| [`docs/ml/REPORTS/S5-ADB-PROBE.md`](docs/ml/REPORTS/S5-ADB-PROBE.md) | Замер телефона по adb, полная проверка репозитория и сверка бенчмарков с прошлыми прогонами |
 | [`docs/ml/REPORTS/M2C.md`](docs/ml/REPORTS/M2C.md) | Казахский на русской раскладке: реальный чат класса (только счётчики), langid и запрос |
 | [`docs/ml/REPORTS/`](docs/ml/REPORTS/) | Отчёты по модулям, гейтам и перезамерам |
 | [`docs/ml/SOURCES.md`](docs/ml/SOURCES.md) | Источники: фоновые задачи iOS/Android, тепловые API, рантаймы |
@@ -820,7 +845,8 @@ Uki/
 ## ⚠️ Ограничения
 
 - **Нет замеров на людях.** Гейт 1 не измерен: нужны ≥ 10 респондентов. Лабораторный Δ NLL не предсказывает результат A/B.
-- **Нет замеров на телефонах.** Время ночи, нагрев, троттлинг и скорость ответа пока только в симуляции (Гейт 2).
+- **Нет замеров на телефонах.** Время ночи, нагрев, троттлинг и скорость ответа пока только в симуляции (Гейт 2). Готов
+  замер фактов железа и холостого следа по adb (`make phone`, ADR-0036), но обучение на телефоне он не запускает.
 - **«Принят» не значит «хорош».** Ночь на Qwen3-0.6B при n = 200 на язык принимает адаптер (с replay — на полной силе), но «принят» здесь значит «регрессия не
   обнаружена при ошибке ≈ 3,3 п.п.»; одна персона, один сид. Передача задания на ноутбук (`companion`) не подключена.
 - **Адаптер на полной силе повторяет частую фразу.** После 40 шагов 6 разных ответов на 22 вопроса, после 120 — 4 (у базы 13); принятый ночью адаптер даёт 0,38
