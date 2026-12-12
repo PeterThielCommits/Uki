@@ -7,7 +7,7 @@
     "id": {"type": "string", "pattern": "^rec_[0-9a-f]{16}(?![\\s\\S])"},
     "schema_version": {"const": 1},
     "source": {"type": "object", "additionalProperties": false, "required": ["type", "uri_hash"], "properties": {
-      "type": {"enum": ["telegram", "whatsapp", "note", "pdf", "docx", "txt", "md", "voice"]},
+      "type": {"enum": ["telegram", "whatsapp", "note", "pdf", "docx", "pptx", "txt", "md", "voice"]},
       "uri_hash": {"type": "string"},
       "loc": {"type": "object"}}},
     "author": {"type": "object", "additionalProperties": false, "required": ["role"], "properties": {

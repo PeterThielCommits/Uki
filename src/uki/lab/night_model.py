@@ -210,11 +210,15 @@ class NightEvaluator:
                             distinct_ratio=self._distinct_ratio(model, hold))  # fmt: skip
 
 
-def hf_generate(tok: Any, tpl: ChatTemplate, pad_id: int, max_new_tokens: int = 48) -> Generate:
+def hf_generate(tok: Any, tpl: ChatTemplate, pad_id: int, max_new_tokens: int = 48,
+                repetition_penalty: float = 1.0) -> Generate:  # fmt: skip
+    """Greedy decoding; ``repetition_penalty`` > 1 keeps a small model out of loops (Guard keeps 1.0)."""
+    extra = {"repetition_penalty": repetition_penalty} if repetition_penalty != 1.0 else {}
+
     def generate(model: Any, prompt: str) -> str:
         ids = tok(tpl.prompt(prompt), return_tensors="pt", add_special_tokens=False)
         with torch.inference_mode():
-            out = model.generate(**ids, do_sample=False, max_new_tokens=max_new_tokens, pad_token_id=pad_id)
+            out = model.generate(**ids, do_sample=False, max_new_tokens=max_new_tokens, pad_token_id=pad_id, **extra)
         return str(tok.decode(out[0, ids["input_ids"].shape[1] :], skip_special_tokens=True))
 
     return generate

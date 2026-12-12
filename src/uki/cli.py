@@ -26,6 +26,7 @@ SUITES = {
     "before-after": "w5_before_after.py",
     "rag-hybrid": "m7_rag_hybrid.py",
     "s3-phone-emu": "s3_phone_emu.py",
+    "real-export": "w6_real_export.py",
     "chat-ingest": "m2_chat_ingest.py",
     "chat-datasets": "chat_dataset_research.py",
     "chat-lora": "w6_chat_lora.py",

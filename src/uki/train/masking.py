@@ -4,6 +4,10 @@ The default template is ChatML without a reasoning scaffold (the format every ea
 whose own chat template differs (Gemma's `<|turn>`, Phi's `<|user|>`, Qwen's empty `<think>` block in non-thinking
 mode) get their own ChatTemplate from uki.lab.families. Only the reply of a trainable turn and its end-of-turn marker
 are trained; headers, scaffolds, BOS and preamble never are. `encode` is injected so the core stays framework-free.
+
+An example marked `quality["open_end"]` (a piece of a longer message that the user went on writing) ends on its last
+trained text WITHOUT an end-of-turn marker: training the marker there teaches the model to stop where the piece was
+cut — after "Этапы:" — which shows up as short, broken-off answers.
 """
 
 from __future__ import annotations
@@ -58,15 +62,17 @@ def encode_example(ex: Example, encode: Encode, tpl: ChatTemplate, max_len: int)
     ids: list[int] = list(prefix)
     labels: list[int] = [IGNORE] * len(prefix)
     last = len(ex.messages) - 1
+    open_end = bool(ex.quality.get("open_end"))
     for n, m in enumerate(ex.messages):
         head = encode(tpl.reply_head(m.role, last=n == last))
-        end = tpl.close(m.role)
+        end = "" if open_end and n == last else tpl.close(m.role)
         body = encode(m.content + end) if m.train else encode(m.content + end + tpl.turn_sep)
         sep = encode(tpl.turn_sep) if m.train and n < last and tpl.turn_sep else []  # keeps the template layout
         ids.extend(head + body + sep)
         labels.extend([IGNORE] * len(head) + (body if m.train else [IGNORE] * len(body)) + [IGNORE] * len(sep))
     final = ex.messages[-1]
-    last_turn = len(prefix) + len(encode(tpl.reply_head(final.role, last=True))) + len(encode(final.content + tpl.close(final.role)))
+    final_end = "" if open_end else tpl.close(final.role)
+    last_turn = len(prefix) + len(encode(tpl.reply_head(final.role, last=True))) + len(encode(final.content + final_end))
     if last_turn > max_len:  # the target alone does not fit: cutting would train on a headless fragment
         return None
     if len(ids) > max_len:  # keep BOS/preamble and the tail: the target is always last
