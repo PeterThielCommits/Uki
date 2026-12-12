@@ -31,9 +31,11 @@ SUITES = {
     "chat-ingest": "m2_chat_ingest.py",
     "chat-datasets": "chat_dataset_research.py",
     "chat-lora": "w6_chat_lora.py",
+    "style-metric": "s4_style_metric.py",
+    "style-cv": "w7_style_cv.py",
 }
 # cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
-# before-after, rag-hybrid, kz-rag, s3-phone-emu, chat-datasets, chat-lora) are explicit
+# before-after, rag-hybrid, kz-rag, s3-phone-emu, chat-datasets, chat-lora, style-cv) are explicit
 ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
        "s3-resilience-sim", "gate3-analyze", "chat-ingest")
 SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room"})  # deterministic scripts without --seed

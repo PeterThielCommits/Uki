@@ -1,4 +1,4 @@
-"""Kazakh suffix stripper for lexical search (ADR-0030): agglutinative chains peeled from the end.
+"""Kazakh suffix stripper for lexical search (ADR-0031): agglutinative chains peeled from the end.
 
 Kazakh glues suffixes in a fixed order: root + plural + possessive + case (+ the attributive -дағы / -ғы, or a
 personal ending). "кітаптарымыздан" = кітап + тар + ымыз + дан. Cutting a fixed three letters (the M7 rule) keeps

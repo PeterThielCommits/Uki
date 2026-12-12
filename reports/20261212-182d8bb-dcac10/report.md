@@ -1,0 +1,3 @@
+# run_id=20261212-182d8bb-dcac10
+
+[SYNTHETIC] style-metric validity on 24 personas (12 own vs 24 foreign messages each). Leave-one-out AUC (0.5 = chance): topic-free style model mean 0.724 (min 0.413), style model + the owner's 30 frequent words mean 0.726 (min 0.382), raw 3-gram cosine mean 0.86 (min 0.615). Personas where the CI stays above chance: style 0.625, style+vocabulary 0.75, raw 0.917. Template text is far more regular than a person (R17).

@@ -7,7 +7,7 @@ indexed as "title\\ntext" through the production `RagIndex` (300-token chunks, t
 chunk of the gold passage. Arms: bm25 (production), bm25_m7 (the M7 query: `kk_morph=False`), dense (embedder only), hybrid and
 hybrid_m7 (RRF, depth 50). Paired bootstrap of per-query nDCG@10 differences (10 000 resamples, the run seed).
 Metrics per category: recall@5 with a Wilson 95% interval, recall@1, MRR@10 and nDCG@10 (one relevant passage, so
-nDCG@10 = 1 / log2(rank + 1)). Search changes are tuned on Belebele only; this set is not used to tune (ADR-0030).
+nDCG@10 = 1 / log2(rank + 1)). Search changes are tuned on Belebele only; this set is not used to tune (ADR-0031).
 CPU of the lab container, NOT a phone.
 Usage: python benchmarks/m8_kz_rag.py --seed 42 [--arms bm25_m7,bm25] [--embedder e5-small|e5-base]
 """

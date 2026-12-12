@@ -1,0 +1,232 @@
+{
+  "foreign_per_persona": 24,
+  "own_per_persona": 12,
+  "personas": 24,
+  "raw_auc_mean": 0.86,
+  "raw_auc_min": 0.615,
+  "raw_trusted_share": 0.917,
+  "rows": [
+    {
+      "persona": 0,
+      "raw_auc": 0.75,
+      "raw_ci_lo": 0.608,
+      "style_auc": 0.792,
+      "style_ci_lo": 0.649,
+      "vocab_auc": 0.771,
+      "vocab_ci_lo": 0.632
+    },
+    {
+      "persona": 1,
+      "raw_auc": 0.972,
+      "raw_ci_lo": 0.927,
+      "style_auc": 0.674,
+      "style_ci_lo": 0.5,
+      "vocab_auc": 0.715,
+      "vocab_ci_lo": 0.538
+    },
+    {
+      "persona": 2,
+      "raw_auc": 0.955,
+      "raw_ci_lo": 0.903,
+      "style_auc": 0.726,
+      "style_ci_lo": 0.545,
+      "vocab_auc": 0.649,
+      "vocab_ci_lo": 0.503
+    },
+    {
+      "persona": 3,
+      "raw_auc": 0.965,
+      "raw_ci_lo": 0.944,
+      "style_auc": 0.892,
+      "style_ci_lo": 0.809,
+      "vocab_auc": 0.819,
+      "vocab_ci_lo": 0.715
+    },
+    {
+      "persona": 4,
+      "raw_auc": 0.809,
+      "raw_ci_lo": 0.608,
+      "style_auc": 0.625,
+      "style_ci_lo": 0.469,
+      "vocab_auc": 0.611,
+      "vocab_ci_lo": 0.476
+    },
+    {
+      "persona": 5,
+      "raw_auc": 0.962,
+      "raw_ci_lo": 0.892,
+      "style_auc": 0.951,
+      "style_ci_lo": 0.885,
+      "vocab_auc": 0.955,
+      "vocab_ci_lo": 0.882
+    },
+    {
+      "persona": 6,
+      "raw_auc": 0.615,
+      "raw_ci_lo": 0.427,
+      "style_auc": 0.413,
+      "style_ci_lo": 0.285,
+      "vocab_auc": 0.382,
+      "vocab_ci_lo": 0.267
+    },
+    {
+      "persona": 7,
+      "raw_auc": 0.802,
+      "raw_ci_lo": 0.715,
+      "style_auc": 0.455,
+      "style_ci_lo": 0.299,
+      "vocab_auc": 0.472,
+      "vocab_ci_lo": 0.316
+    },
+    {
+      "persona": 8,
+      "raw_auc": 0.906,
+      "raw_ci_lo": 0.826,
+      "style_auc": 0.792,
+      "style_ci_lo": 0.67,
+      "vocab_auc": 0.76,
+      "vocab_ci_lo": 0.628
+    },
+    {
+      "persona": 9,
+      "raw_auc": 0.924,
+      "raw_ci_lo": 0.872,
+      "style_auc": 0.66,
+      "style_ci_lo": 0.458,
+      "vocab_auc": 0.753,
+      "vocab_ci_lo": 0.569
+    },
+    {
+      "persona": 10,
+      "raw_auc": 0.648,
+      "raw_ci_lo": 0.503,
+      "style_auc": 0.609,
+      "style_ci_lo": 0.405,
+      "vocab_auc": 0.585,
+      "vocab_ci_lo": 0.375
+    },
+    {
+      "persona": 11,
+      "raw_auc": 0.906,
+      "raw_ci_lo": 0.83,
+      "style_auc": 0.767,
+      "style_ci_lo": 0.594,
+      "vocab_auc": 0.764,
+      "vocab_ci_lo": 0.597
+    },
+    {
+      "persona": 12,
+      "raw_auc": 0.861,
+      "raw_ci_lo": 0.757,
+      "style_auc": 0.639,
+      "style_ci_lo": 0.462,
+      "vocab_auc": 0.639,
+      "vocab_ci_lo": 0.483
+    },
+    {
+      "persona": 13,
+      "raw_auc": 0.899,
+      "raw_ci_lo": 0.844,
+      "style_auc": 0.66,
+      "style_ci_lo": 0.542,
+      "vocab_auc": 0.653,
+      "vocab_ci_lo": 0.531
+    },
+    {
+      "persona": 14,
+      "raw_auc": 0.951,
+      "raw_ci_lo": 0.927,
+      "style_auc": 0.941,
+      "style_ci_lo": 0.861,
+      "vocab_auc": 0.955,
+      "vocab_ci_lo": 0.899
+    },
+    {
+      "persona": 15,
+      "raw_auc": 0.646,
+      "raw_ci_lo": 0.472,
+      "style_auc": 0.684,
+      "style_ci_lo": 0.493,
+      "vocab_auc": 0.75,
+      "vocab_ci_lo": 0.545
+    },
+    {
+      "persona": 16,
+      "raw_auc": 0.889,
+      "raw_ci_lo": 0.788,
+      "style_auc": 0.688,
+      "style_ci_lo": 0.507,
+      "vocab_auc": 0.729,
+      "vocab_ci_lo": 0.545
+    },
+    {
+      "persona": 17,
+      "raw_auc": 0.715,
+      "raw_ci_lo": 0.51,
+      "style_auc": 0.715,
+      "style_ci_lo": 0.528,
+      "vocab_auc": 0.701,
+      "vocab_ci_lo": 0.521
+    },
+    {
+      "persona": 18,
+      "raw_auc": 0.917,
+      "raw_ci_lo": 0.823,
+      "style_auc": 0.604,
+      "style_ci_lo": 0.403,
+      "vocab_auc": 0.656,
+      "vocab_ci_lo": 0.465
+    },
+    {
+      "persona": 19,
+      "raw_auc": 0.903,
+      "raw_ci_lo": 0.833,
+      "style_auc": 0.885,
+      "style_ci_lo": 0.778,
+      "vocab_auc": 0.865,
+      "vocab_ci_lo": 0.76
+    },
+    {
+      "persona": 20,
+      "raw_auc": 0.944,
+      "raw_ci_lo": 0.91,
+      "style_auc": 0.719,
+      "style_ci_lo": 0.521,
+      "vocab_auc": 0.743,
+      "vocab_ci_lo": 0.573
+    },
+    {
+      "persona": 21,
+      "raw_auc": 0.92,
+      "raw_ci_lo": 0.84,
+      "style_auc": 0.816,
+      "style_ci_lo": 0.722,
+      "vocab_auc": 0.806,
+      "vocab_ci_lo": 0.705
+    },
+    {
+      "persona": 22,
+      "raw_auc": 0.84,
+      "raw_ci_lo": 0.764,
+      "style_auc": 0.896,
+      "style_ci_lo": 0.76,
+      "vocab_auc": 0.892,
+      "vocab_ci_lo": 0.753
+    },
+    {
+      "persona": 23,
+      "raw_auc": 0.932,
+      "raw_ci_lo": 0.797,
+      "style_auc": 0.773,
+      "style_ci_lo": 0.622,
+      "vocab_auc": 0.793,
+      "vocab_ci_lo": 0.653
+    }
+  ],
+  "style_auc_mean": 0.724,
+  "style_auc_min": 0.413,
+  "style_trusted_share": 0.625,
+  "vocab_auc_mean": 0.726,
+  "vocab_auc_min": 0.382,
+  "vocab_trusted_share": 0.75
+}

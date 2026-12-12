@@ -1,4 +1,4 @@
-"""Kazakh suffix stripper and the Kazakh query path of BM25 (ADR-0030)."""
+"""Kazakh suffix stripper and the Kazakh query path of BM25 (ADR-0031)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def test_question_words_dropped_in_latin_form() -> None:
 
 
 def test_keyboard_kazakh_without_kk_letters_is_a_known_gap() -> None:
-    """langid reads it as Russian, so the Kazakh path stays off (documented limit, ADR-0030)."""
+    """langid reads it as Russian, so the Kazakh path stays off (documented limit, ADR-0031)."""
     q = "Норвегия кай тубекте?"
     assert build_match(q) == build_match(q, QueryConfig(kk_morph=False))
 

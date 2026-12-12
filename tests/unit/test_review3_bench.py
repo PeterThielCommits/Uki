@@ -196,3 +196,66 @@ def test_w6_answer_shape_counts_loops_caps_and_break_offs(load_bench: Loader) ->
                      "mean_chars_stopped": pytest.approx((len(done) + len(broken)) / 2)}  # fmt: skip
     assert not mod.looped("Да, верно.\nДа, верно.\nДа, верно.")  # under 12 chars per line is not a loop
     assert mod.parse_args(["--export-dir", "x"]).repetition_penalty == 1.15
+
+
+# --- w7 style-cv: k-fold pooling, validity gate, report -------------------------------------------------------------------
+def _w7_example(i: int, conv: str, target: str, ref: str, user: bool = True):
+    from uki.dataset.types import Example, Msg
+
+    first = Msg("user", f"вопрос {i}", False) if user else Msg("assistant", "предыдущий кусок", False)
+    return Example("style", "ru", (first, Msg("assistant", target, True)), ("r0", ref), conversation=conv)
+
+
+def test_w7_targets_join_pieces_per_message_and_prompts_skip_continuations(load_bench: Loader) -> None:
+    mod = load_bench("w7_style_cv")
+    a1, a2 = _w7_example(1, "c", "кусок один", "m1"), _w7_example(2, "c", "кусок два", "m1", user=False)
+    b = _w7_example(3, "c", "другое сообщение", "m2")
+    assert mod.targets([a1, a2, b]) == ["кусок один\nкусок два", "другое сообщение"]  # one text per source message
+    assert mod.prompt_of(a1) == "вопрос 1" and mod.prompt_of(a2) is None
+
+
+def test_w7_replay_draw_is_the_nights_mix_and_deterministic(load_bench: Loader) -> None:
+    from uki.dataset.types import Example, Msg
+
+    mod = load_bench("w7_style_cv")
+    pack = [Example("replay", "ru", (Msg("user", "q", False), Msg("assistant", f"a{i}", True)), (f"p{i}",)) for i in range(50)]
+    draw = mod.replay_draw(pack, n_train=20, share=0.2, seed=42, fold=1)
+    assert len(draw) == 5 and draw == mod.replay_draw(pack, 20, 0.2, 42, 1)  # share/(1-share) of the personal set
+    assert draw != mod.replay_draw(pack, 20, 0.2, 42, 2) and mod.replay_draw(pack, 20, 0.0, 42, 1) == []
+
+
+def _w7_fold(owner_like: bool) -> dict:
+    base = ["**Итог**: вот список\n- пункт\n- пункт\n- пункт " * 2] * 6
+    tuned = (["ссылка https://a.example/1 цена 100"] * 6) if owner_like else base
+    return {"nll_base": [2.0, 2.2, 2.1], "nll_tuned": [1.6, 2.0, 2.2], "nll_conv": ["c1", "c1", "c2"],
+            "base_answers": base[:3], "tuned_answers": tuned[:3], "style_base": [-2.5, -2.6, -2.4],
+            "style_tuned": [-2.2, -2.3, -2.4], "style_true": [-2.0, -2.1, -1.9], "raw_base": [0.2, 0.3, 0.2],
+            "raw_tuned": [0.3, 0.3, 0.4], "answer_conv": ["c1", "c1", "c2"]}  # fmt: skip
+
+
+def test_w7_summary_pools_folds_and_gates_the_style_claim_on_validity(load_bench: Loader) -> None:
+    mod = load_bench("w7_style_cv")
+    owner = [f"ссылка https://a.example/{i} цена {i}00 и вот, потом" for i in range(8)]
+    s = mod.summarize([_w7_fold(True), _w7_fold(True)], owner, seed=1)
+    assert s["n_holdout"] == 6 and s["nll"]["mean_delta"] < 0 and s["nll"]["tuned_better"] == 4 and s["n_answers"] == 6
+    assert s["style_validity"]["ci_lo"] > 0.5 and s["style_trusted"] is True  # owner vs a markdown-list model: separable
+    assert s["style"]["mean_delta"] > 0 and 0 < s["style_gap_closed"] < 1.5 and s["style_raw_cosine"]["mean_delta"] > 0
+    bold = next(h for h in s["habits"] if h["habit"] == "markdown_bold_per_1000ch")
+    assert bold["material"] and bold["closed"] > 0.9
+    same = mod.summarize([_w7_fold(False)], ["**Итог**: вот список\n- пункт\n- пункт\n- пункт " * 2] * 4, seed=1)
+    assert same["style_trusted"] is False  # the owner's replies are not told apart from the base: no style claim
+    assert mod.summarize([{**_w7_fold(True), "base_answers": []}], owner, 1)["n_answers"] == 0
+
+
+def test_w7_report_never_carries_text_and_flags_an_untrusted_metric(load_bench: Loader) -> None:
+    mod = load_bench("w7_style_cv")
+    owner = ["**Итог**: вот список\n- пункт\n- пункт\n- пункт " * 2] * 4
+    summary = mod.summarize([_w7_fold(False)], owner, seed=1)
+    summary["shape_base"] = summary["shape_tuned"] = {"capped": 0}
+    metrics = {"style_examples": 6, "documents": 2, "night_holdout_examples": 5, "fold_sizes": [], "summary": summary,
+               "conversations": 2, "owner_messages": 4, "folds_run": 2, "by_message": False}  # fmt: skip
+    md = mod.report_md(mod.parse_args(["--export-dir", "x"]), metrics)
+    assert "NOT a style claim" in md and "Trusted for this owner: False" in md and "ссылка" not in md and "Итог" not in md
+    assert "in 2 conversations" in md and "by conversation" in md and "underpowered" in md and "NLL by fold" in md
+    assert mod.parse_args(["--export-dir", "x"]).repetition_penalty == 1.15 and mod.parse_args(["--export-dir", "x"]).folds == 4
+    assert mod.parse_args(["--export-dir", "x"]).min_train_style == 8 and mod.parse_args(["--export-dir", "x", "--by-message"]).by_message
