@@ -31,6 +31,7 @@ from uki.pii.scrub import ScrubContext, scrub
 from uki.rag.index import RagIndex
 from uki.runtime import nightio as io
 from uki.runtime.adapters import AdapterStore, BaseSpec
+from uki.runtime.decoding import DecodingConfig
 from uki.runtime.night import PHASES
 
 _EXT = re.compile(r"\.[a-z0-9]{1,8}")
@@ -51,6 +52,7 @@ class DeviceConfig:
     owner_names: tuple[str, ...] = ()  # how WhatsApp exports name the owner (display name, phone); never guessed
     adapter_key: bytes | None = field(default=None, repr=False)  # the night's adapter-store HMAC key (for `undo`)
     base: BaseSpec | None = None
+    decoding: DecodingConfig = DecodingConfig()  # how the app's runtime decodes answers (ADR-0029)
 
     def __post_init__(self) -> None:
         if len(self.salt) < 16:
@@ -163,7 +165,7 @@ def purge_inbox(cfg: DeviceConfig, report: Mapping[str, Any], snapshot: Sequence
 
 
 def status(cfg: DeviceConfig) -> dict[str, Any]:
-    """Counts and closed codes for the app's home screen."""
+    """Counts and closed codes for the app's home screen, and the decoding settings its runtime must use."""
     chunks = 0
     if cfg.rag_path.exists():
         with RagIndex(str(cfg.rag_path)) as rag:
@@ -173,7 +175,7 @@ def status(cfg: DeviceConfig) -> dict[str, Any]:
     if (cfg.root / "morning.json").exists():
         m = io.read_json(cfg.root / "morning.json")
         last = {k: m.get(k) for k in ("night_id", "mode", "decision", "scale", "reason", "adapter_in_service")}
-    return {"rag_chunks": chunks, "inbox_files": inbox, "last_night": last}
+    return {"rag_chunks": chunks, "inbox_files": inbox, "last_night": last, "decoding": cfg.decoding.as_dict()}
 
 
 def undo_last_night(cfg: DeviceConfig) -> str | None:

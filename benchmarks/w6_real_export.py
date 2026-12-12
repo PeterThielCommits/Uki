@@ -45,6 +45,7 @@ from uki.lab.replay_pack import build_pack, write_pack
 from uki.lab.runio import write_run
 from uki.runtime import nightio
 from uki.runtime.adapters import BaseSpec, LoraSpec
+from uki.runtime.decoding import DEFAULT_REPETITION_PENALTY
 from uki.runtime.pipeline import NightConfig, NightDeps, run_night
 from uki.runtime.power import PowerSnapshot
 
@@ -81,7 +82,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--replay-text", type=int, default=150)
     ap.add_argument("--replay-json", type=int, default=40)
     ap.add_argument("--max-new", type=int, default=256, help="generous: a capped answer is not a short one")
-    ap.add_argument("--repetition-penalty", type=float, default=1.15,
+    ap.add_argument("--repetition-penalty", type=float, default=DEFAULT_REPETITION_PENALTY,
                     help="samples only (Guard stays greedy, 1.0): a 0.6B model loops under plain greedy decoding")
     ap.add_argument("--sigma-pp", type=float, default=1.27)
     return ap.parse_args(argv)

@@ -34,7 +34,7 @@ sequenceDiagram
 |---|---|---|
 | `import` | `files`: 1–64 объектов `{name, data_b64}` (`.json` экспорт Telegram, `.txt`, `.md`, `.pdf`, `.docx`) | `files`, `files_kept`, `records`, `records_dropped_secrets`, `chunks_indexed`, `chunks_skipped_secret`, `issues` (код → число) |
 | `ask` | `query` 1–1024 символа, `k` 1–20 (по умолчанию 5) | `hits`: `[{record_id, text, score}]` |
-| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null` |
+| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`: как рантайм приложения декодирует ответ, ADR-0029) |
 | `forget` | `{"confirm": "forget-all"}` — без подтверждения не выполняется | `removed` |
 | `undo` | `{"confirm": "undo-last-night"}` — кнопка «отменить прошлую ночь» | `adapter_in_service` (`null` — базовая модель) |
 
@@ -74,3 +74,11 @@ sequenceDiagram
    `expect` (числа с плавающей точкой — с относительной точностью 1e-9; BM25 считает SQLite FTS5).
 3. Соль храните в Keychain/Keystore, в JSON её не передавайте.
 4. Ночь запускайте только через `PowerPolicy` (зарядка, простой, батарея, место) — см. ADR-0009 и ADR-0019.
+
+## Декодирование ответа (ADR-0029)
+
+Ядро модель не запускает; ответ строит нативный рантайм приложения, и он обязан декодировать по правилу
+`uki.runtime.decoding`: жадный выбор со штрафом за повтор. Для каждого различного id в контексте (подсказка +
+сгенерированное) `score < 0 → score × penalty`, иначе `score / penalty`; следующий токен — наибольший, при равенстве —
+меньший id; остановка перед токеном конца реплики. Параметры брать из `status.decoding`, не вшивать. Порт проверяется
+по `tests/golden/decoding.json` (выбор и прогоны — точно, оценки — с относительной точностью 1e-6 во float32).
