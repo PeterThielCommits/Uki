@@ -170,3 +170,10 @@ def test_auto_targets_cover_phi3_fused_projections_and_training_learns() -> None
     res = train_lora(model, examples(16), encode, tpl, RECIPE.__class__(**{**RECIPE.__dict__, "targets": ()}), pad_id=0)
     assert res.targets is not None and set(res.targets.groups) == {"qkv_proj", "o_proj", "gate_up_proj", "down_proj"}
     assert evaluate_nll(res.model, hold, encode, tpl, max_len=64) < before
+
+
+def test_on_step_sees_every_optimizer_step():
+    seen: list[int] = []
+    recipe = LoraRecipe(rank=4, alpha=8, micro_batch=1, grad_accum=2, max_steps=3, epochs=2, max_len=64)
+    res = train_lora(tiny_model(), examples(12), encode, ChatTemplate(), recipe, 0, on_step=lambda s, _m: seen.append(s))
+    assert seen == [1, 2, 3] == list(range(1, res.steps + 1))

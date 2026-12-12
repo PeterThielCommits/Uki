@@ -9,6 +9,7 @@ from typing import Any
 import torch
 
 from uki.eval.exposure import ExposureResult, decoys_like, exposure
+from uki.lab.device import model_device
 from uki.train.masking import Encode
 
 
@@ -21,12 +22,13 @@ def value_nll(model: Any, encode: Encode, context: str, values: Sequence[str], p
     for i in range(0, len(values), batch):
         seqs = [(head + encode(v), len(encode(v))) for v in values[i : i + batch]]
         width = max(len(s) for s, _ in seqs)
-        ids = torch.tensor([s + [pad_id] * (width - len(s)) for s, _ in seqs])
-        mask = torch.tensor([[1] * len(s) + [0] * (width - len(s)) for s, _ in seqs])
+        dev = model_device(model)
+        ids = torch.tensor([s + [pad_id] * (width - len(s)) for s, _ in seqs], device=dev)
+        mask = torch.tensor([[1] * len(s) + [0] * (width - len(s)) for s, _ in seqs], device=dev)
         logp = torch.log_softmax(model(input_ids=ids, attention_mask=mask).logits.float(), dim=-1)
         for r, (s, _k) in enumerate(seqs):
-            pos = torch.arange(len(head) - 1, len(s) - 1)
-            out.append(float(-logp[r, pos, torch.tensor(s[len(head) :])].sum()))
+            pos = torch.arange(len(head) - 1, len(s) - 1, device=dev)
+            out.append(float(-logp[r, pos, torch.tensor(s[len(head) :], device=dev)].sum()))
     return out
 
 
