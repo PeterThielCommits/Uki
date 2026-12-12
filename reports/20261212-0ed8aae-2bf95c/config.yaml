@@ -1,0 +1,18 @@
+arms:
+- bm25
+- dense
+- hybrid
+- dense+r
+- hybrid+r
+dataset:
+- Tim2190/kaz-rag-search-benchmark
+- 4d39ef3bae3f330efa56eea6b4ec70df835544bf
+depth: 50
+embedder:
+- intfloat/multilingual-e5-base
+- d128750597153bb5987e10b1c3493a34e5a4502a
+max_tokens: 300
+seed: 42
+split: test
+suite: m8_kz_rag
+typing: kk_translit
