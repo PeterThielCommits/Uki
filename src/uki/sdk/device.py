@@ -143,13 +143,22 @@ def import_files(cfg: DeviceConfig, files: Sequence[tuple[str, bytes]]) -> Impor
     return ImportSummary(len(files), kept, records, dropped, added, skipped, dict(sorted(issues.items())), embedded)
 
 
+_DENSE: dict[str, tuple[tuple[int, ...], DenseIndex]] = {}
+
+
 def _load_dense(cfg: DeviceConfig) -> DenseIndex | None:
-    """The stored dense index if it matches the configured embedder; None when there is none or it is stale."""
+    """The stored dense index if it matches the configured embedder; None when there is none or it is stale.
+    Kept in memory per device root until either file changes, so a question does not re-read every vector."""
     meta, vecs = cfg.dense_path.with_suffix(".json"), cfg.dense_path.with_suffix(".f32")
     if cfg.embedder is None or not meta.exists() or not vecs.exists():
         return None
-    dense = DenseIndex.load(cfg.dense_path)
-    return dense if dense.dim == cfg.embedder.dim else None
+    m, v = meta.stat(), vecs.stat()
+    stamp = (m.st_ino, m.st_mtime_ns, m.st_size, v.st_ino, v.st_mtime_ns, v.st_size)  # atomic_write: new inode
+    cached = _DENSE.get(str(cfg.dense_path))
+    if cached is None or cached[0] != stamp:
+        cached = (stamp, DenseIndex.load(cfg.dense_path))
+        _DENSE[str(cfg.dense_path)] = cached
+    return cached[1] if cached[1].dim == cfg.embedder.dim else None
 
 
 def _sync_dense(cfg: DeviceConfig, rag: RagIndex) -> int:
