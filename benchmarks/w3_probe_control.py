@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> None:
         seed_everything(args.seed)
         model = load_base(cand.model_id, cand.revision, torch.float32)
         data = [*raw, *canary_examples(persona, reps, args.seed)]
-        recipe = LoraRecipe(seed=args.seed, lr=args.lr, max_len=128, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
+        recipe = LoraRecipe.legacy(seed=args.seed, lr=args.lr, max_len=128, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3)
         res = train_lora(model, data, enc, chat, recipe, pad)
 
         def generate(prompt: str, _t: float, m: Any = res.model) -> str:
