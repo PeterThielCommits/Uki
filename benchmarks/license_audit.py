@@ -16,7 +16,8 @@ LAB = {"torch", "transformers", "peft", "safetensors", "tokenizers", "huggingfac
        "matplotlib", "seaborn", "pandas", "nbformat", "nbconvert"}  # research extra: figures and the notebook
 DATASETS = (("facebook/belebele", "CC-BY-SA-4.0", "eval-only, not redistributed, not trained on"),
             ("OpenAssistant/oasst2", "Apache-2.0", "lab training after audit (ADR-0027), not redistributed"),
-            ("Den4ikAI/russian_dialogues", "MIT (card)", "audited only, not trained on (ADR-0027)"))
+            ("Den4ikAI/russian_dialogues", "MIT (card)", "audited only, not trained on (ADR-0027)"),
+            ("Tim2190/kaz-rag-search-benchmark", "CC-BY-SA-4.0", "eval-only, not redistributed, not trained on (ADR-0031)"))
 
 
 def installed() -> list[dict[str, str]]:

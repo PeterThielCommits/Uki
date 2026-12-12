@@ -16,6 +16,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from uki.core.types import Record
+from uki.lang.kk_stem import kk_stem
+from uki.lang.langid import detect_one
 from uki.lang.translit import informal_latn_to_cyrl, latn_to_cyrl
 from uki.pii.detect import SECRET_TYPES, detect_spans
 from uki.rag.chunk import Chunk, chunk_record
@@ -59,6 +61,12 @@ _STOP = frozenset(
         "осы",
     ]
 )
+# Kazakh question words and postpositions (ADR-0031): every question has one, so they match half the index and
+# push the content words down. Checked after folding and transliteration, so "qai", "kai" and "кай" go as well.
+_KK_QUESTION = frozenset(
+    ["қай", "қайсы", "қандай", "кім", "не", "неше", "нешінші", "қашан", "қалай", "қанша", "неге", "неліктен",
+     "қайда", "қайдан", "па", "пе", "үшін", "туралы", "бойынша", "сияқты"]
+)  # fmt: skip
 _MAX_TERMS, _MAX_QUERY_CHARS, _MAX_TERM_CHARS, _MIN_TERM_CHARS = 32, 1024, 64, 2
 _SCHEMA = (
     "CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5("
@@ -92,6 +100,11 @@ def kk_fold(text: str) -> str:
     return text.lower().translate(_KK_FOLD)
 
 
+_KK_QUESTION_FOLDED = frozenset(
+    f for w in _KK_QUESTION for f in (kk_fold(w), kk_fold(w).replace("й", "и"))
+)  # Latin "qai" reads back as "қаи"
+
+
 def _stem(term: str) -> str:
     return term if len(term) <= 4 else term[: max(4, len(term) - 3)]
 
@@ -103,6 +116,7 @@ class QueryConfig:
     stem: bool = True
     fold: bool = True
     translit: bool = True
+    kk_morph: bool = True  # Kazakh queries: also the root after peeling suffixes (ADR-0031)
 
 
 def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # noqa: B008 - frozen, immutable
@@ -113,6 +127,7 @@ def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # 
         for t in _TERM.findall(unicodedata.normalize("NFC", query[:_MAX_QUERY_CHARS]).lower())
         if len(t) >= _MIN_TERM_CHARS and t not in _STOP
     ]
+    kazakh = cfg.kk_morph and detect_one(query[:_MAX_QUERY_CHARS]).primary == "kk"
     for raw in raws[:_MAX_TERMS]:
         variants = {raw}
         if cfg.translit and (raw.isascii() or any(c in "äğñöūüşı" for c in raw)):
@@ -120,7 +135,17 @@ def build_match(query: str, cfg: QueryConfig = QueryConfig()) -> str | None:  # 
             if raw.isascii():
                 variants.add(informal_latn_to_cyrl(raw))  # keyboard translit: sh/ch/zh/kh/ya, Kazakh without diacritics
         folded = {kk_fold(v) if cfg.fold else v for v in variants}
-        terms.extend(f'"{_stem(v)}"*' if cfg.stem else f'"{v}"' for v in sorted(folded) if v and "_" not in v)
+        if kazakh and folded & _KK_QUESTION_FOLDED:
+            continue
+        for v in sorted(folded):
+            if not v or "_" in v:
+                continue
+            if not cfg.stem:
+                terms.append(f'"{v}"')
+                continue
+            terms.append(f'"{_stem(v)}"*')
+            if kazakh:  # the root reaches the other case forms; the M7 prefix above keeps exact forms ranked first
+                terms.append(f'"{kk_stem(v)}"*')
     return " OR ".join(dict.fromkeys(terms)) or None
 
 
