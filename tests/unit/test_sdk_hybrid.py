@@ -188,3 +188,20 @@ def test_embedder_calls_are_batched(tmp_path: Path, n_files: int, monkeypatch: p
     passage_calls = [ts for k, ts in emb.calls if k == "passage"]
     assert len(passage_calls) == rep.chunks_embedded and all(len(ts) == 1 for ts in passage_calls)
 
+
+def test_dense_index_is_read_once_per_change_not_once_per_question(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(tmp_path, Topics())
+    import_files(cfg, NOTES[:2])
+    loads: list[Path] = []
+    real = DenseIndex.load
+
+    def counting(path: Path) -> DenseIndex:
+        loads.append(path)
+        return real(path)
+
+    monkeypatch.setattr(DenseIndex, "load", staticmethod(counting))
+    for q in ("футбол", "книги", "матч"):
+        ask(cfg, q)
+    assert len(loads) <= 1
+    import_files(cfg, NOTES[2:])  # rewrites the index: the next question sees the new vectors
+    assert "суп" in ask(cfg, "обед суп", k=1)[0].text
