@@ -71,6 +71,13 @@ CANDIDATES: tuple[Candidate, ...] = (
 
 BELEBELE_REVISION = "c8e56b6fb6e58e7000e648ffb8828375ac7c059b"
 
+# Sentence embedders for the hybrid RAG (ADR-0024, ADR-0032): (model id, pinned revision), both MIT.
+EMBEDDERS: dict[str, tuple[str, str]] = {
+    "e5-small": ("intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),  # 118M, dim 384
+    "e5-base": ("intfloat/multilingual-e5-base", "d128750597153bb5987e10b1c3493a34e5a4502a"),  # 278M, dim 768
+}
+DEFAULT_EMBEDDER = "e5-base"  # ADR-0032: better on native Kazakh questions, not worse on Belebele (PREREG H4)
+
 
 def tokenizer_reps() -> tuple[Candidate, ...]:
     """One representative per family (tokenizer is shared within a family)."""

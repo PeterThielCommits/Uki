@@ -37,3 +37,4 @@
 | dataset (eval-only, not redistributed, not trained on) | facebook/belebele | - | CC-BY-SA-4.0 | yellow |
 | dataset (lab training after audit (ADR-0027), not redistributed) | OpenAssistant/oasst2 | - | Apache-2.0 | yellow |
 | dataset (audited only, not trained on (ADR-0027)) | Den4ikAI/russian_dialogues | - | MIT (card) | yellow |
+| dataset (eval-only, not redistributed, not trained on (ADR-0031)) | Tim2190/kaz-rag-search-benchmark | - | CC-BY-SA-4.0 | yellow |

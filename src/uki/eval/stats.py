@@ -46,3 +46,14 @@ def rule_of_three(n: int) -> float:
     if n <= 0:
         raise ValueError("n must be positive")
     return 3.0 / n
+
+
+def paired_bootstrap(a: Sequence[float], b: Sequence[float], seed: int, n_boot: int = 10_000) -> dict[str, object]:
+    """Mean per-item difference a - b with a percentile 95% interval; items (queries) resampled with replacement."""
+    if len(a) != len(b) or not a:
+        raise ValueError("paired samples must be non-empty and of equal length")
+    d = np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    means = d[rng.integers(0, len(d), size=(n_boot, len(d)))].mean(axis=1)
+    lo, hi = np.percentile(means, [2.5, 97.5])
+    return {"diff": round(float(d.mean()), 4), "ci95": [round(float(lo), 4), round(float(hi), 4)]}
