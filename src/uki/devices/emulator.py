@@ -100,9 +100,9 @@ def emulate_night(busy_min: float, duty: float, env: Environment, rc: ThermalRC 
                         key=lambda x: x[0])  # fmt: skip
     ran = min(wall, stop_at)
     done = stop_at >= wall
-    charge = 0.0 if code == UNPLUGGED and not done else env.charge_pct_h
     drain = env.drain_pct_h * duty / 0.5
-    morning = max(0.0, min(100.0, env.start_pct + (charge - drain) * ran / 60))
+    # the charger is attached for all `ran` minutes: an unplug abort ends the run exactly at the unplug moment
+    morning = max(0.0, min(100.0, env.start_pct + (env.charge_pct_h - drain) * ran / 60))
     return NightOutcome(None if done else code, 1.0 if done else ran / wall, wall, rc.temp_at(amb, duty, ran), morning)
 
 
