@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Literal
 
-from uki.pii.detect import SECRET_TYPES, Span, detect_spans
+from uki.pii.detect import SECRET_TYPES, Span, canonical_name, detect_spans
 from uki.pii.surrogates import surrogate_for
 
 NamePolicy = Literal["surrogate", "label"]
@@ -34,7 +34,9 @@ def _replacement(span: Span, original: str, ctx: ScrubContext) -> str:
     if span.type == "person":
         if ctx.names_policy == "label":
             return "[PERSON]"
-        return surrogate_for(_name_key(original[span.start : span.end]), ctx.salt, ctx.known_other_names)
+        found = original[span.start : span.end]  # "Андрея": key on the contact it names, one surrogate per contact
+        return surrogate_for(_name_key(canonical_name(found, ctx.known_other_names) or found), ctx.salt,
+                             ctx.known_other_names)  # fmt: skip
     return f"[{span.type.upper()}]"
 
 
