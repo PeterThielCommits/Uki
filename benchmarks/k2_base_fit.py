@@ -1,14 +1,17 @@
-"""K2 · base models on the FULL Belebele (n=900 per language) and the price of weight quantization, on a Kaggle GPU.
+"""K2 · which base model and which quantization for Kazakh (docs/ml/REPORTS/K2-PREREG.md). Run on a Kaggle GPU (T4 x2).
 
-Usage: UKI_DEVICE=cuda python benchmarks/k2_base_fit.py --models Qwen/Qwen3-0.6B ... --quant Qwen/Qwen3-0.6B ... --out k2.json
-Per model: Belebele ru/kk acc_norm with Wilson 95% CI, parameters, weight bytes, decode speed and peak memory on the GPU.
-Per --quant model: int8 and nf4 (bitsandbytes) against the same model in fp16: Belebele, mean per-token KL and top-1 agreement
-on 80 general passages. Everything is [MEASURED] on a T4 (relative speed only, never a phone number: I-7).
+Usage: UKI_DEVICE=cuda python benchmarks/k2_base_fit.py --models Qwen/Qwen3-4B ... --out k2.json [--no-quant] [--sharded Qwen/...]
+Per model, fp16 and nf4 (full) and int8 (Belebele only), results saved after every model:
+  Belebele ru/kk n=900 in F1 (M1 template, log-prob) and F2 (5-shot letter answer), per-item hits kept for paired intervals;
+  KazMMLU kk/ru (1000 questions each, few-shot from the subset's dev file); 60 card generations from Kazakh passages with the five
+  automatic checks; decode speed and peak memory (relative, T4: never a phone number, I-7); tokens per 100 words; fit by formula.
+Every decision rule lives in `uki.eval.k2` and runs in `benchmarks/k2_report.py`; this script only measures.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import gc
 import json
 import time
@@ -19,46 +22,141 @@ from typing import Any
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from uki.eval import k2
+from uki.eval.stats import wilson
 from uki.lab.candidates import CANDIDATES
-from uki.lab.data import CACHE, belebele
+from uki.lab.data import CACHE, belebele, kaz_rag, kazmmlu
+from uki.lab.device import model_device
 from uki.lab.lora_lab import load_base
-from uki.lab.mc_eval import belebele_items, score_items
-from uki.lab.stats_basic import wilson
+from uki.lab.mc_eval import _cache_arg, _cache_of, belebele_items, score_items  # same cache handling as the F1 scorer
 
 LANGS = (("ru", "rus_Cyrl"), ("kk", "kaz_Cyrl"))
+GEN_PROMPT = (
+    "Мәтін:\n{passage}\n\nОсы мәтін бойынша 3 флеш-карточка жаса. Тек JSON тізімін қайтар: "
+    '[{{"сұрақ": "...", "жауап": "..."}}, ...]. Сұрақтар мен жауаптар қысқа болсын (жауап 10 сөзден аспасын), жауап мәтіннен алынсын.'
+)
 
 
 def free() -> None:
     gc.collect()
-    torch.cuda.empty_cache()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
-def belebele_scores(model: Any, tok: Any, n: int) -> dict[str, Any]:
+def sync() -> None:
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+
+def letter_ids(tok: Any) -> list[int]:
+    return [tok.encode(" " + L, add_special_tokens=False)[-1] for L in k2.LETTERS]
+
+
+@torch.inference_mode()
+def belebele_f1(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    res = score_items(model, tok, belebele_items(rows))
+    return {"n": res["n"], "acc": res["acc"], "acc_norm": res["acc_norm"], "hits": res["hits"], "hits_norm": res["hits_norm"],
+            "per_item_norm": [int(x[1]) for x in res["per_item"]]}  # fmt: skip
+
+
+@torch.inference_mode()
+def belebele_f2(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """5-shot, letter answer. The shared prefix of each of the two shot sets is encoded once and its KV cache copied per item."""
+    dev, arg, ids = model_device(model), _cache_arg(model), letter_ids(tok)[:4]
+    prefixes, items = k2.belebele_f2(rows)
+    caches = {}
+    for key, text in prefixes.items():
+        out = model(input_ids=tok(text, return_tensors="pt")["input_ids"].to(dev), use_cache=True)
+        caches[key] = _cache_of(out)
+    hits = []
+    for key, suffix, correct in items:
+        sfx = tok(suffix, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
+        out = model(input_ids=sfx, use_cache=True, **{arg: copy.deepcopy(caches[key])})
+        hits.append(int(int(out.logits[0, -1].float()[ids].argmax()) == correct))
+    return {"n": len(hits), "acc": sum(hits) / len(hits), "hits": sum(hits), "per_item": hits}
+
+
+def belebele_all(model: Any, tok: Any, n: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for lang, code in LANGS:
+        rows = belebele(code)[:n]
         t0 = time.time()
-        res = score_items(model, tok, belebele_items(belebele(code)[:n]))
-        lo, hi = wilson(res["hits_norm"], res["n"])
-        out[lang] = {"n": res["n"], "acc": res["acc"], "acc_norm": res["acc_norm"], "acc_norm_ci95": [lo, hi],
-                     "s": round(time.time() - t0, 1), "per_item_norm": [int(x[1]) for x in res["per_item"]]}  # fmt: skip
+        f1, f2 = belebele_f1(model, tok, rows), belebele_f2(model, tok, rows)
+        name, acc, lo, hi = k2.best_format(f1, f2)
+        out[lang] = {"F1": f1, "F2": f2, "decision": {"format": name, "acc": acc, "ci95": [lo, hi]}, "s": round(time.time() - t0, 1)}
     return out
 
 
 @torch.inference_mode()
+def kazmmlu_f2(model: Any, tok: Any, lang: str, n: int) -> dict[str, Any]:
+    test, dev = kazmmlu(lang)
+    rows = k2.pick(test, n, 42)
+    dev_ids, hits = letter_ids(tok), []
+    for r in rows:
+        k = len(k2.mmlu_options(r))
+        prompt = k2.mmlu_prompt(r, dev.get(r["Subset"], []))
+        ids = tok(prompt, return_tensors="pt")["input_ids"].to(model_device(model))
+        logits = model(input_ids=ids).logits[0, -1].float()[dev_ids[:k]]
+        hits.append(int(int(logits.argmax()) == k2.LETTERS.index(r["Answer Key"].strip())))
+    lo, hi = wilson(sum(hits), len(hits))
+    return {"n": len(hits), "acc": sum(hits) / len(hits), "ci95": [lo, hi], "chance": k2.mmlu_chance(rows), "per_item": hits}
+
+
+def gen_passages(n: int) -> list[str]:
+    corpus, _, _ = kaz_rag()
+    texts = [" ".join(str(c["text"]).split()[:120]) for c in corpus if len(str(c["text"]).split()) >= 40]
+    return k2.pick(texts, n, 42)
+
+
+def eos_ids(model: Any, tok: Any) -> set[int]:
+    e = getattr(model.generation_config, "eos_token_id", None)
+    ids = set(e) if isinstance(e, list) else ({e} if e is not None else set())
+    return ids | ({tok.eos_token_id} if tok.eos_token_id is not None else set())
+
+
+def chat_prompt(tok: Any, text: str) -> str:
+    try:
+        return tok.apply_chat_template([{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    except Exception:  # noqa: BLE001 - no chat template: plain prompt
+        return text + "\n"
+
+
+@torch.inference_mode()
+def generate_cards(model: Any, tok: Any, n: int, bs: int = 6) -> dict[str, Any]:
+    passages = gen_passages(n)
+    tok.padding_side = "left"
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    stop, checks, samples = eos_ids(model, tok), [], []
+    for i in range(0, len(passages), bs):
+        chunk = passages[i : i + bs]
+        enc = tok([chat_prompt(tok, GEN_PROMPT.format(passage=p)) for p in chunk], return_tensors="pt", padding=True, add_special_tokens=False)
+        enc = {k: v.to(model_device(model)) for k, v in enc.items()}
+        out = model.generate(**enc, max_new_tokens=k2.GEN_MAX_NEW, do_sample=False, pad_token_id=tok.pad_token_id)
+        for p, row in zip(chunk, out[:, enc["input_ids"].shape[1] :], strict=True):
+            text = tok.decode(row, skip_special_tokens=True)
+            checks.append(k2.gen_checks(text, p, finished=any(t in stop for t in row.tolist())))
+            samples.append({"passage": p, "output": text, "checks": checks[-1]})
+    return {**k2.gen_summary(checks), "samples_for_native_review": samples[:30]}
+
+
+@torch.inference_mode()
 def decode_speed(model: Any, tok: Any, new: int = 96) -> dict[str, float]:
-    ids = tok("Расскажи коротко о погоде в Астане зимой.", return_tensors="pt").to(next(model.parameters()).device)
+    ids = tok("Расскажи коротко о погоде в Астане зимой.", return_tensors="pt").to(model_device(model))
     model.generate(**ids, max_new_tokens=8, do_sample=False)  # warm-up
-    torch.cuda.synchronize()
-    torch.cuda.reset_peak_memory_stats()
+    sync()
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
     out = model.generate(**ids, max_new_tokens=new, min_new_tokens=new, do_sample=False)
-    torch.cuda.synchronize()
+    sync()
     dt = time.time() - t0
-    return {"decode_tok_s": (out.shape[1] - ids["input_ids"].shape[1]) / dt, "peak_gpu_gb": torch.cuda.max_memory_allocated() / 1e9}
+    peak = torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0
+    return {"decode_tok_s": (out.shape[1] - ids["input_ids"].shape[1]) / dt, "peak_gpu_gb": peak}
 
 
 def general_texts(n_per_lang: int) -> list[str]:
-    return [r["flores_passage"][:200] for _, code in LANGS for r in belebele(code)[900 - n_per_lang :]]  # tail: unrelated to the head used above
+    return [r["flores_passage"][:200] for _, code in LANGS for r in belebele(code)[900 - n_per_lang :]]
 
 
 @torch.inference_mode()
@@ -66,73 +164,116 @@ def kl_vs_ref(ref: Any, qm: Any, tok: Any, texts: list[str]) -> dict[str, float]
     kls, agree, n = 0.0, 0, 0
     for t in texts:
         ids = tok(t, return_tensors="pt")["input_ids"]
-        lr = torch.log_softmax(ref(input_ids=ids.to(next(ref.parameters()).device)).logits[0].float(), -1)
-        lq = torch.log_softmax(qm(input_ids=ids.to(next(qm.parameters()).device)).logits[0].float().to(lr.device), -1)
+        lr = torch.log_softmax(ref(input_ids=ids.to(model_device(ref))).logits[0].float(), -1)
+        lq = torch.log_softmax(qm(input_ids=ids.to(model_device(qm))).logits[0].float().to(lr.device), -1)
         kls += float((lr.exp() * (lr - lq)).sum())
         agree += int((lr.argmax(-1) == lq.argmax(-1)).sum())
         n += lr.shape[0]
     return {"mean_kl": kls / n, "top1_agree": agree / n, "tokens": n}
 
 
+def config_dims(model: Any) -> dict[str, int] | None:
+    c = model.config
+    c = getattr(c, "text_config", c)
+    try:
+        heads = c.num_attention_heads
+        return {"layers": c.num_hidden_layers, "hidden": c.hidden_size, "intermediate": c.intermediate_size, "vocab": c.vocab_size,
+                "heads": heads, "kv_heads": getattr(c, "num_key_value_heads", heads), "head_dim": getattr(c, "head_dim", None) or c.hidden_size // heads}  # fmt: skip
+    except AttributeError:
+        return None
+
+
+def evaluate(model: Any, tok: Any, args: argparse.Namespace, full: bool) -> dict[str, Any]:
+    entry: dict[str, Any] = {"belebele": belebele_all(model, tok, args.n)}
+    if full:
+        entry["kazmmlu"] = {lang: kazmmlu_f2(model, tok, lang, args.kazmmlu_n) for lang in ("kk", "ru")}
+        entry["generation"] = generate_cards(model, tok, args.n_gen)
+        entry |= decode_speed(model, tok)
+    return entry
+
+
+def token_stats(tok: Any) -> dict[str, float]:
+    corpus, _, _ = kaz_rag()
+    kk = " ".join(str(c["text"]) for c in corpus[:50]).split()[:1000]
+    ru = " ".join(r["flores_passage"] for r in belebele("rus_Cyrl")[:30]).split()[:1000]
+
+    def count(s: str) -> int:
+        return len(tok(s, add_special_tokens=False)["input_ids"])
+
+    return {"kk": k2.tokens_per_100_words(count, kk), "ru": k2.tokens_per_100_words(count, ru)}
+
+
+def quantized(mid: str, rev: str, cfg: Any, dtype: Any) -> Any:
+    return AutoModelForCausalLM.from_pretrained(mid, revision=rev, cache_dir=CACHE, quantization_config=cfg, device_map={"": 0}, dtype=dtype).eval()
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", nargs="*", default=[])
-    ap.add_argument("--quant", nargs="*", default=[])
+    ap.add_argument("--models", nargs="+", required=True)
+    ap.add_argument("--sharded", nargs="*", default=[], help="models loaded across both GPUs (fp16 only, no quantization)")
+    ap.add_argument("--no-quant", action="store_true")
+    ap.add_argument("--dtype", default="float16", choices=("float16", "float32"), help="float32 only for a CPU smoke test")
     ap.add_argument("--n", type=int, default=900)
+    ap.add_argument("--kazmmlu-n", type=int, default=1000)
+    ap.add_argument("--n-gen", type=int, default=60)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     by_id = {c.model_id: c for c in CANDIDATES}
-    res: dict[str, Any] = {"gpu": torch.cuda.get_device_name(0), "torch": torch.__version__, "models": {}, "quant": {}}
+    dtype = getattr(torch, args.dtype)
+    res: dict[str, Any] = {"gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None, "torch": torch.__version__,
+                           "args": {k: str(v) for k, v in vars(args).items()}, "models": {}}  # fmt: skip
 
     def save() -> None:
         args.out.write_text(json.dumps(res, ensure_ascii=False, indent=1))
 
     for mid in args.models:
         c = by_id[mid]
+        entry: dict[str, Any] = {"revision": c.revision, "tier": c.ladder_step, "license": c.license}
+        res["models"][mid] = entry
+        t_model, model = time.time(), None
         try:
             tok = AutoTokenizer.from_pretrained(mid, revision=c.revision, cache_dir=CACHE)
-            t0 = time.time()
-            model = load_base(mid, c.revision, torch.float16).eval()
-            n_params = sum(p.numel() for p in model.parameters())
-            probe = model(input_ids=tok("Hello", return_tensors="pt")["input_ids"].to("cuda")).logits
-            if not torch.isfinite(probe).all():
+            entry["tokens_per_100_words"] = token_stats(tok)
+            if mid in args.sharded:
+                model = AutoModelForCausalLM.from_pretrained(mid, revision=c.revision, cache_dir=CACHE, dtype=dtype, device_map="balanced")
+            else:
+                model = load_base(mid, c.revision, dtype)
+            model.eval()
+            entry["params"] = sum(p.numel() for p in model.parameters())
+            entry["fp16_gb"] = entry["params"] * 2 / 1e9
+            if not torch.isfinite(model(input_ids=tok("Hello", return_tensors="pt")["input_ids"].to(model_device(model))).logits).all():
                 raise FloatingPointError("non-finite logits in fp16")
-            entry = {"revision": c.revision, "params": n_params, "fp16_gb": n_params * 2 / 1e9, "load_s": time.time() - t0,
-                     "belebele": belebele_scores(model, tok, args.n), **decode_speed(model, tok)}  # fmt: skip
-            res["models"][mid] = entry
-            print(mid, {k: entry["belebele"][k]["acc_norm"] for k in ("ru", "kk")}, f"{entry['decode_tok_s']:.1f} tok/s", flush=True)
+            entry["config_dims"] = config_dims(model)
+            entry["fp16"] = evaluate(model, tok, args, full=True)
+            print(mid, "fp16", {k: round(entry["fp16"]["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")},
+                  "gen", entry["fp16"]["generation"]["pass_all"], flush=True)  # fmt: skip
+            save()
+            if not (args.no_quant or mid in args.sharded):
+                from transformers import BitsAndBytesConfig
+
+                texts = general_texts(40)
+                nf4 = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True)
+                for name, cfg in (("int8", BitsAndBytesConfig(load_in_8bit=True)), ("nf4", nf4)):
+                    try:
+                        qm = quantized(mid, c.revision, cfg, dtype)
+                        q = evaluate(qm, tok, args, full=name == "nf4")
+                        q |= {"weights_gb": qm.get_memory_footprint() / 1e9, **kl_vs_ref(model, qm, tok, texts)}
+                        entry[name] = q
+                        print(mid, name, {k: round(q["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")}, f"KL {q['mean_kl']:.4f}", flush=True)
+                    except Exception as e:  # noqa: BLE001 - a quantization that does not run is a result, not a crash
+                        entry[name] = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
+                        print(mid, name, "FAILED", entry[name]["error"], flush=True)
+                    qm = None  # noqa: F841
+                    free()
+                    save()
         except Exception as e:  # noqa: BLE001 - a model that does not run is a result, not a crash
-            res["models"][mid] = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
-            print(mid, "FAILED", res["models"][mid]["error"], flush=True)
-        model = None  # noqa: F841
+            entry["error"] = f"{type(e).__name__}: {e}"
+            entry["trace"] = traceback.format_exc()[-1500:]
+            print(mid, "FAILED", entry["error"], flush=True)
+        entry["wall_s"] = round(time.time() - t_model, 1)
+        model = None
         free()
         save()
-
-    from transformers import BitsAndBytesConfig
-
-    for mid in args.quant:
-        c = by_id[mid]
-        tok = AutoTokenizer.from_pretrained(mid, revision=c.revision, cache_dir=CACHE)
-        ref = load_base(mid, c.revision, torch.float16).eval()
-        texts = general_texts(40)
-        res["quant"][mid] = {}
-        for name, cfg in (("int8", BitsAndBytesConfig(load_in_8bit=True)),
-                          ("nf4", BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True))):  # fmt: skip
-            try:
-                qm = AutoModelForCausalLM.from_pretrained(mid, revision=c.revision, cache_dir=CACHE, quantization_config=cfg, device_map={"": 0}, dtype=torch.float16).eval()  # fmt: skip
-                entry = {"weights_gb": qm.get_memory_footprint() / 1e9, "belebele": belebele_scores(qm, tok, args.n),
-                         **kl_vs_ref(ref, qm, tok, texts), **decode_speed(qm, tok)}  # fmt: skip
-                res["quant"][mid][name] = entry
-                print(mid, name, {k: entry["belebele"][k]["acc_norm"] for k in ("ru", "kk")}, f"KL {entry['mean_kl']:.4f}", flush=True)
-            except Exception as e:  # noqa: BLE001
-                res["quant"][mid][name] = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
-                print(mid, name, "FAILED", res["quant"][mid][name]["error"], flush=True)
-            qm = None  # noqa: F841
-            free()
-            save()
-        del ref
-        free()
-    save()
 
 
 if __name__ == "__main__":
