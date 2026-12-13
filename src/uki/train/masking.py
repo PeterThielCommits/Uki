@@ -17,9 +17,16 @@ from dataclasses import dataclass
 from typing import Literal
 
 from uki.dataset.types import Example
+from uki.lang.tokprep import canonical_for_model
 
 IGNORE = -100
 Encode = Callable[[str], list[int]]
+
+
+def canonical_encode(encode: Encode) -> Encode:
+    """`encode` behind `uki.lang.tokprep.canonical_for_model`: mixed-script words and invisible characters no longer
+    shatter into byte pieces. Use the same wrapper for training and for generation (train/serve parity)."""
+    return lambda text: encode(canonical_for_model(text))
 
 
 @dataclass(frozen=True)
