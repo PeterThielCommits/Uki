@@ -52,6 +52,33 @@ def letter_ids(tok: Any) -> list[int]:
     return [tok.encode(" " + L, add_special_tokens=False)[-1] for L in k2.LETTERS]
 
 
+CHUNK = 1024
+
+
+@torch.inference_mode()
+def prefill_cache(model: Any, ids: Any, arg: str, chunk: int = CHUNK) -> Any:
+    """KV cache of a long shared prefix, built in chunks (see last_logits)."""
+    cache = None
+    for i in range(0, ids.shape[1], chunk):
+        out = model(input_ids=ids[:, i : i + chunk], use_cache=True, **({} if cache is None else {arg: cache}))
+        cache = _cache_of(out)
+    return cache
+
+
+@torch.inference_mode()
+def last_logits(model: Any, ids: Any, chunk: int = CHUNK) -> Any:
+    """Logits of the last position. A long prompt is prefilled in chunks through the KV cache: the same numbers as one
+    forward pass, but attention memory grows with chunk x length instead of length squared (a T4 ran out of memory on
+    8k-token 3-shot prompts of the larger models)."""
+    if ids.shape[1] <= chunk:
+        return model(input_ids=ids).logits[0, -1]
+    arg, cache, out = _cache_arg(model), None, None
+    for i in range(0, ids.shape[1], chunk):
+        out = model(input_ids=ids[:, i : i + chunk], use_cache=True, **({} if cache is None else {arg: cache}))
+        cache = _cache_of(out)
+    return out.logits[0, -1]
+
+
 @torch.inference_mode()
 def belebele_f1(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, Any]:
     res = score_items(model, tok, belebele_items(rows))
@@ -66,8 +93,7 @@ def belebele_f2(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, A
     prefixes, items = k2.belebele_f2(rows)
     caches = {}
     for key, text in prefixes.items():
-        out = model(input_ids=tok(text, return_tensors="pt")["input_ids"].to(dev), use_cache=True)
-        caches[key] = _cache_of(out)
+        caches[key] = prefill_cache(model, tok(text, return_tensors="pt")["input_ids"].to(dev), arg)
     hits = []
     for key, suffix, correct in items:
         sfx = tok(suffix, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
@@ -96,7 +122,7 @@ def kazmmlu_f2(model: Any, tok: Any, lang: str, n: int) -> dict[str, Any]:
         k = len(k2.mmlu_options(r))
         prompt = k2.mmlu_prompt(r, dev.get(r["Subset"], []))
         ids = tok(prompt, return_tensors="pt")["input_ids"].to(model_device(model))
-        logits = model(input_ids=ids).logits[0, -1].float()[dev_ids[:k]]
+        logits = last_logits(model, ids).float()[dev_ids[:k]]
         hits.append(int(int(logits.argmax()) == k2.LETTERS.index(r["Answer Key"].strip())))
     lo, hi = wilson(sum(hits), len(hits))
     return {"n": len(hits), "acc": sum(hits) / len(hits), "ci95": [lo, hi], "chance": k2.mmlu_chance(rows), "per_item": hits}
@@ -228,7 +254,6 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--models", nargs="+", required=True)
     ap.add_argument("--sharded", nargs="*", default=[], help="models whose fp16 reference is loaded across both GPUs; int8/nf4 copies still load on GPU 0")
     ap.add_argument("--no-quant", action="store_true")
-    ap.add_argument("--no-math-sdp", action="store_true", help="forbid the O(L^2)-memory attention fallback (long KazMMLU 3-shot prompts ran out of memory on a T4)")
     ap.add_argument("--dtype", default="float16", choices=("float16", "bfloat16", "float32"), help="bfloat16 for checkpoints that dequantize to bf16 (Ministral FP8); float32 only for a CPU smoke test")
     ap.add_argument("--n", type=int, default=900)
     ap.add_argument("--kazmmlu-n", type=int, default=1000)
@@ -237,8 +262,6 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     by_id = {c.model_id: c for c in CANDIDATES}
     dtype = getattr(torch, args.dtype)
-    if args.no_math_sdp:
-        torch.backends.cuda.enable_math_sdp(False)
     res: dict[str, Any] = {"gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None, "torch": torch.__version__,
                            "args": {k: str(v) for k, v in vars(args).items()}, "models": {}}  # fmt: skip
 
