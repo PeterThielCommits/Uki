@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     ap.add_argument("--steps", type=int, default=60)
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--max-len", type=int, default=256)
+    ap.add_argument("--micro-batch", type=int, default=2, choices=(1, 2, 4, 8), help="divides the 8 examples of a step; same gradient, less memory")
     ap.add_argument("--n-train", type=int, default=480, help="training examples per arm (equal in every arm)")
     ap.add_argument("--n-test", type=int, default=160)
     ap.add_argument("--general-n", type=int, default=40, help="Belebele passages per language")
@@ -159,7 +160,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     for arm in ARMS:
         for k in range(args.seeds):
             recipe = LoraRecipe.legacy(
-                seed=args.seed + k, max_len=args.max_len, micro_batch=2, grad_accum=4, max_steps=args.steps, epochs=3
+                seed=args.seed + k, max_len=args.max_len, micro_batch=args.micro_batch, grad_accum=8 // args.micro_batch, max_steps=args.steps, epochs=3
             )
             t1 = time.time()
             res = train_lora(load_base(args.model, cand.revision, torch.float32), train[arm], enc, tpl, recipe, pad)
