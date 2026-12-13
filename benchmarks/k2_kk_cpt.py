@@ -7,7 +7,14 @@ Phases (each writes `.cache/kk/run/<phase>.json`, so a dropped session resumes a
   report paired deltas with bootstrap intervals -> reports/<run_id>/
 Everything measured here is a lab number on a 0.6B model; it is not a Gate result (docs/ml/GATES.md).
 
+Vocabulary extension (ADR-0038): `--new-tokens K` appends K Kazakh BPE tokens (uki.lab.kk_vocab) learnt from the
+training files only; their embedding rows start as the mean of the base pieces they replace and are trained together
+with LoRA (PEFT `trainable_token_indices`; Qwen3 ties `lm_head` to the embedding). A new tokenizer cuts the same text into
+fewer tokens, so NLL per token is no longer comparable: such runs must score whole texts (`--eval-max-tokens 1024`) and
+are compared on nats per character. `--device auto` uses CUDA when present; nothing else changes on a GPU.
+
 Usage: PYTHONHASHSEED=42 python benchmarks/k2_kk_cpt.py --phase all --seed 42
+       PYTHONHASHSEED=42 python benchmarks/k2_kk_cpt.py --seed 42 --new-tokens 8000 --eval-max-tokens 1024 --run-dir .cache/kk/run_vocab
 """
 
 from __future__ import annotations
@@ -36,6 +43,7 @@ CORPUS = Path(".cache/kk")
 RUN = CORPUS / "run"
 EVAL_SETS = ("eval_wiki_kk", "eval_web_kk", "eval_abai", "eval_web_ru")
 SEQ = 256
+EVAL_MAX = 256  # tokens of each eval text scored; --eval-max-tokens
 
 
 def _read(name: str) -> list[str]:
@@ -50,11 +58,11 @@ def _ci(xs: list[float], seed: int, n: int = 4000) -> tuple[float, float, float]
 
 @torch.inference_mode()
 def nll_per_text(model: Any, tok: Any, texts: list[str]) -> dict[str, list[float]]:
-    """Mean NLL per token of each text (first SEQ tokens), and the nats per character of the scored span."""
+    """Mean NLL per token of each text (first EVAL_MAX tokens), and the nats per character of the scored span."""
     model.eval()
     nll, per_char = [], []
     for t in texts:
-        ids = tok(t, add_special_tokens=False)["input_ids"][:SEQ]
+        ids = tok(t, add_special_tokens=False)["input_ids"][:EVAL_MAX]
         loss, n = batch_loss(model, [(ids, ids)], 0)
         nll.append(float(loss) / n)
         per_char.append(float(loss) / max(len(tok.decode(ids[1:])), 1))
@@ -64,7 +72,7 @@ def nll_per_text(model: Any, tok: Any, texts: list[str]) -> dict[str, list[float
 def measure(model: Any, tok: Any, args: argparse.Namespace) -> dict[str, Any]:
     out: dict[str, Any] = {"nll": {}}
     for name in EVAL_SETS:
-        out["nll"][name] = nll_per_text(model, tok, _read(name))
+        out["nll"][name] = nll_per_text(model, tok, _read(name)[: args.eval_limit or None])
     rng = random.Random(args.seed)  # noqa: S311
     out["mc"] = {}
     for lang, code in (("kk", "kaz_Cyrl"), ("ru", "rus_Cyrl")):
@@ -99,10 +107,53 @@ def _blocks(tok: Any, args: argparse.Namespace) -> tuple[list[list[int]], dict[s
     return blocks, stats
 
 
-def train(model: Any, tok: Any, args: argparse.Namespace) -> dict[str, Any]:
+def prepare_tokenizer(base_tok: Any, args: argparse.Namespace) -> tuple[Any, Any]:
+    """The base tokenizer, or (new_tokens > 0) the extended one saved in RUN/tokenizer and checked; and the extension."""
+    if not args.new_tokens:
+        return base_tok, None
+    from tokenizers import Tokenizer
+
+    from uki.lab.kk_vocab import Extension, check_extension, extend_bpe
+
+    base_json = base_tok.backend_tokenizer.to_str()
+    tdir = RUN / "tokenizer"
+    meta = RUN / "extension.json"
+    if meta.exists():  # resume: the extension is a pure function of the files, but reuse the checked one
+        e = json.loads(meta.read_text(encoding="utf-8"))
+        ext = Extension((tdir / "tokenizer.json").read_text(encoding="utf-8"), tuple(e["new_tokens"]), e["first_id"])
+    else:
+        ext = extend_bpe(base_json, _read("train_kk") + _read("train_abai"), args.new_tokens)
+        check_extension(base_json, ext, [t for n in EVAL_SETS for t in _read(n)])
+        base_tok.save_pretrained(tdir)
+        (tdir / "tokenizer.json").write_text(ext.json, encoding="utf-8")
+        Tokenizer.from_str(ext.json)  # parses
+        meta.write_text(json.dumps({"new_tokens": list(ext.new_tokens), "first_id": ext.first_id}), encoding="utf-8")
+    tok = AutoTokenizer.from_pretrained(tdir)
+    if len(tok) != ext.first_id + len(ext.new_tokens) or tok.eos_token_id != base_tok.eos_token_id:
+        raise SystemExit(f"extended tokenizer reloads wrong: len {len(tok)}, eos {tok.eos_token_id}")
+    return tok, ext
+
+
+@torch.no_grad()
+def grow_embeddings(model: Any, base_tok: Any, ext: Any) -> None:
+    """Room for the new ids; each new row = mean of the base rows of the pieces it replaces (lm_head is tied)."""
+    from uki.lab.kk_vocab import init_pieces
+
+    need = ext.first_id + len(ext.new_tokens)
+    if model.get_input_embeddings().weight.shape[0] < need:
+        model.resize_token_embeddings(need, mean_resizing=False)
+    emb = model.get_input_embeddings().weight
+    for i, ids in enumerate(init_pieces(base_tok.backend_tokenizer.to_str(), ext)):
+        emb[ext.first_id + i] = emb[ids].float().mean(0).to(emb.dtype)
+    if model.config.tie_word_embeddings and model.get_output_embeddings().weight.data_ptr() != emb.data_ptr():
+        raise SystemExit("lm_head is no longer tied to the embedding after resizing")
+
+
+def train(model: Any, tok: Any, args: argparse.Namespace, ext: Any = None) -> dict[str, Any]:
     seed_everything(args.seed)
+    extra = {"trainable_token_indices": list(range(ext.first_id, ext.first_id + len(ext.new_tokens)))} if ext else {}
     cfg = LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.0, task_type="CAUSAL_LM",
-                     target_modules=list(lora_targets(linear_module_names(model)).modules))  # fmt: skip
+                     target_modules=list(lora_targets(linear_module_names(model)).modules), **extra)  # fmt: skip
     pm = get_peft_model(model, cfg)
     params = [p for p in pm.parameters() if p.requires_grad]
     for p in params:
@@ -128,6 +179,8 @@ def train(model: Any, tok: Any, args: argparse.Namespace) -> dict[str, Any]:
         for i in range(0, per_step, args.micro):
             rows = [(b, b) for b in chunk[i : i + args.micro]]
             loss, n = batch_loss(pm, rows, 0)
+            if not torch.isfinite(loss):
+                raise SystemExit(f"non-finite loss at step {step}: stop before the checkpoint is overwritten")
             (loss / (per_step * (SEQ - 1))).backward()
             step_loss += float(loss.detach())
         torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -185,7 +238,7 @@ def report(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    global RUN  # noqa: PLW0603 - one process-wide output folder, set once from --run-dir
+    global RUN, CORPUS, EVAL_MAX  # noqa: PLW0603 - process-wide settings, set once from the command line
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", choices=["base", "train", "tuned", "report", "all"], default="all")
     ap.add_argument("--seed", type=int, default=42)
@@ -198,12 +251,21 @@ def main() -> None:
     ap.add_argument("--mc-n", type=int, default=200)
     ap.add_argument("--ckpt-every", type=int, default=20)
     ap.add_argument("--run-dir", default=str(RUN))
+    ap.add_argument("--corpus", default=str(CORPUS), help="folder written by k1_kk_corpus.py")
+    ap.add_argument("--new-tokens", type=int, default=0, help="Kazakh BPE tokens to add to the vocabulary (0: none)")
+    ap.add_argument("--eval-max-tokens", type=int, default=EVAL_MAX)
+    ap.add_argument("--device", default="cpu", help="cpu | cuda | auto")
+    ap.add_argument("--eval-limit", type=int, default=0, help="texts per eval set (0: all); for smoke runs only")
     args = ap.parse_args()
-    RUN = Path(args.run_dir)
+    RUN, CORPUS, EVAL_MAX = Path(args.run_dir), Path(args.corpus), args.eval_max_tokens
+    if args.new_tokens and EVAL_MAX < 1024:
+        raise SystemExit("--new-tokens needs --eval-max-tokens >= 1024: whole texts, or nats/char compares different spans")
     RUN.mkdir(parents=True, exist_ok=True)
+    device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
     torch.set_num_threads(4)
     cand = next(c for c in CANDIDATES if c.model_id == "Qwen/Qwen3-0.6B")
-    tok = AutoTokenizer.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=".cache/hf")
+    base_tok = AutoTokenizer.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=".cache/hf")
+    tok, ext = prepare_tokenizer(base_tok, args)
     phases = ["base", "train", "tuned", "report"] if args.phase == "all" else [args.phase]
     for ph in phases:
         done = RUN / f"{ph}.json"
@@ -213,15 +275,18 @@ def main() -> None:
         if done.exists():
             print(f"{ph}: done already", flush=True)  # noqa: T201
             continue
-        model = load_base(cand.model_id, cand.revision, torch.bfloat16)
+        model = load_base(cand.model_id, cand.revision, torch.bfloat16).to(device)
         if ph == "base":
-            res = measure(model, tok, args)
-        elif ph == "train":
-            res = train(model, tok, args)
+            res = measure(model, base_tok, args)  # the untouched model with its own tokenizer
         else:
-            from peft import PeftModel
+            if ext is not None:
+                grow_embeddings(model, base_tok, ext)
+            if ph == "train":
+                res = train(model, tok, args, ext)
+            else:
+                from peft import PeftModel
 
-            res = measure(PeftModel.from_pretrained(model, RUN / "adapter"), tok, args)
+                res = measure(PeftModel.from_pretrained(model, RUN / "adapter"), tok, args)
         done.write_text(json.dumps(res), encoding="utf-8")
         print(f"{ph}: written", flush=True)  # noqa: T201
         del model

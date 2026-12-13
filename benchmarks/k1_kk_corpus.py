@@ -28,6 +28,9 @@ FINEWEB = ("HuggingFaceFW/fineweb-2", "af9c13333eb981300149d5ca60a8e9d659b276b9"
 WIKI = ("wikimedia/wikipedia", "b04c8d1ceb2f5cd4588862100d08de323dccfbaa")  # CC-BY-SA-3.0 + GFDL, eval only
 ABAI = ("yeshpanovrustem/abai", "82071293cf6955329e2c7b8d886b37ce6900ff64")  # the author died in 1904: public domain
 OUT = Path(".cache/kk")
+KK_SHARDS = ("data/kaz_Cyrl/train/000_00000.parquet", "data/kaz_Cyrl/train/001_00000.parquet")
+RU_SHARDS = ("data/rus_Cyrl/train/000_00000.parquet",)
+EVAL_GROUPS = {KK_SHARDS[0]: range(2000, 2060), RU_SHARDS[0]: range(900, 960)}  # never read for training
 EVAL_CHARS = 600  # one eval passage, about 250 Qwen3 tokens of Kazakh
 DOC_CAP = 8000
 
@@ -48,12 +51,33 @@ def _doc(text: str) -> str:
     return passages(text, DOC_CAP, min_chars=1)[0]  # the first whole-sentence chunk of a long page
 
 
+def _sha(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def _write(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     OUT.mkdir(parents=True, exist_ok=True)
     p = OUT / name
     p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     chars = sum(len(r["text"]) for r in rows)
-    return {"file": name, "rows": len(rows), "chars": chars, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+    return {"file": name, "rows": len(rows), "chars": chars, "sha256": _sha(p)}
+
+
+def _native_eval_texts() -> list[str]:
+    """ENT, Constitution, Dastur, KazMMLU-kk (ADR-0038): a corpus for training must not contain them either."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from k3_kk_native_eval import load_all
+
+    from uki.lab.kk_eval import texts_for_barrier
+
+    sets, _ = load_all()
+    return [t for items in sets.values() for t in texts_for_barrier(items)]
 
 
 def _eval_passages(fs: HfFileSystem, repo: tuple[str, str], path: str, groups: range, n: int, q: Quality,
@@ -75,12 +99,17 @@ def _eval_passages(fs: HfFileSystem, repo: tuple[str, str], path: str, groups: r
 
 
 def main() -> None:
+    global OUT  # noqa: PLW0603 - one output folder per process, set once from --out
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--kk-chars", type=int, default=1_500_000)
     ap.add_argument("--ru-chars", type=int, default=300_000)
     ap.add_argument("--eval-n", type=int, default=150)
+    ap.add_argument("--out", default=str(OUT), help="output folder; a large corpus belongs in its own (.cache/kk_v2)")
+    ap.add_argument("--no-native-barrier", action="store_true",
+                    help="leave ENT/KazMMLU/Constitution/Dastur out of the leak barrier: only to rebuild corpus v1")  # fmt: skip
     args = ap.parse_args()
+    OUT = Path(args.out)
     fs = HfFileSystem()
     q_kk = Quality()
     q_ru = Quality(min_kk_special=0.0)
@@ -98,6 +127,11 @@ def main() -> None:
         index.add(c.get("text", ""))
     for qy in queries:
         index.add(qy.get("text", ""))
+    native = 0
+    if not args.no_native_barrier:
+        for t in _native_eval_texts():
+            index.add(t)
+            native += 1
     base_shingles = len(index)
 
     # 2. Abai (public domain, original Kazakh only: the Russian translations have their own translators)
@@ -122,36 +156,47 @@ def main() -> None:
     files["eval_web_kk"] = _write("eval_web_kk.jsonl", web)
     files["eval_web_ru"] = _write("eval_web_ru.jsonl", ru)
 
-    # 4. training text: FineWeb-2 (ODC-BY), documents disjoint from every eval document and 6-gram
-    def collect(path: str, q: Quality, target: int, kk: bool) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        total = 0
-        for r in _rows(fs, *FINEWEB, path, range(0, 1500), ["text", "id", "language_score", "minhash_cluster_size"]):
-            if r["language_score"] < 0.95 or (r["minhash_cluster_size"] or 1) > 3:
-                reject["fineweb_filter"] += 1
-                continue
-            doc = _doc(r["text"])
-            why = reject_reason(doc, q)
-            if why is None and not kk and sum(c in "әғқңөұүһӘҒҚҢӨҰҮҺ" for c in doc) / max(len(doc), 1) > 0.002:
-                why = "kazakh_in_ru"
-            if why is None and doc_hash(doc) in seen:
-                why = "dup"
-            if why is None and index.hits(doc):
-                why = "eval_overlap"
-            if why:
-                reject[f"{'kk' if kk else 'ru'}:{why}"] += 1
-                continue
-            seen.add(doc_hash(doc))
-            out.append({"text": doc, "src": f"fineweb-2:{r['id']}"})
-            total += len(doc)
-            if total >= target:
-                break
-        return out
+    # 4. training text: FineWeb-2 (ODC-BY), documents disjoint from every eval document and 6-gram; written as read,
+    #    so a corpus of billions of tokens never sits in memory; the eval row groups are never read for training
+    def stream(shards: tuple[str, ...]) -> Any:
+        cols = ["text", "id", "language_score", "minhash_cluster_size"]
+        for path in shards:
+            skip = EVAL_GROUPS.get(path, range(0))
+            for start, stop in ((0, skip.start or 0), (skip.stop, 10**7)) if skip else ((0, 10**7),):
+                yield from _rows(fs, *FINEWEB, path, range(start, stop), cols)
 
-    kk_rows = collect("data/kaz_Cyrl/train/000_00000.parquet", q_kk, args.kk_chars, True)
-    ru_rows = collect("data/rus_Cyrl/train/000_00000.parquet", q_ru, args.ru_chars, False)
-    files["train_kk"] = _write("train_kk.jsonl", kk_rows)
-    files["train_ru"] = _write("train_ru.jsonl", ru_rows)
+    def collect(name: str, shards: tuple[str, ...], q: Quality, target: int, kk: bool) -> dict[str, Any]:
+        OUT.mkdir(parents=True, exist_ok=True)
+        p = OUT / name
+        rows = total = 0
+        with p.open("w", encoding="utf-8") as f:
+            for r in stream(shards):
+                if total >= target:
+                    break
+                if r["language_score"] < 0.95 or (r["minhash_cluster_size"] or 1) > 3:
+                    reject["fineweb_filter"] += 1
+                    continue
+                doc = _doc(r["text"])
+                why = reject_reason(doc, q)
+                if why is None and not kk and sum(c in "әғқңөұүһӘҒҚҢӨҰҮҺ" for c in doc) / max(len(doc), 1) > 0.002:
+                    why = "kazakh_in_ru"
+                if why is None and doc_hash(doc) in seen:
+                    why = "dup"
+                if why is None and index.hits(doc):
+                    why = "eval_overlap"
+                if why:
+                    reject[f"{'kk' if kk else 'ru'}:{why}"] += 1
+                    continue
+                seen.add(doc_hash(doc))
+                f.write(json.dumps({"text": doc, "src": f"fineweb-2:{r['id']}"}, ensure_ascii=False) + "\n")
+                rows += 1
+                total += len(doc)
+        if total < target:
+            print(f"warning: {name} has {total} of {target} chars: the shards ran out", flush=True)  # noqa: T201
+        return {"file": name, "rows": rows, "chars": total, "sha256": _sha(p)}
+
+    files["train_kk"] = collect("train_kk.jsonl", KK_SHARDS, q_kk, args.kk_chars, True)
+    files["train_ru"] = collect("train_ru.jsonl", RU_SHARDS, q_ru, args.ru_chars, False)
 
     sources = {
         "train_kk": {"id": FINEWEB[0], "rev": FINEWEB[1], "config": "kaz_Cyrl", "license": "ODC-BY"},
@@ -162,9 +207,10 @@ def main() -> None:
         "eval_abai": {"id": ABAI[0], "rev": ABAI[1], "license": "public domain (author d. 1904)"},
     }  # fmt: skip
     cfg = {"seed": args.seed, "kk_chars": args.kk_chars, "ru_chars": args.ru_chars, "eval_n": args.eval_n,
-           "quality": q_kk.__dict__, "shingle_n": 6, "eval_chars": EVAL_CHARS}  # fmt: skip
+           "quality": q_kk.__dict__, "shingle_n": 6, "eval_chars": EVAL_CHARS,
+           "native_barrier": not args.no_native_barrier, "out": str(OUT)}  # fmt: skip
     metrics = {"files": files, "sources": sources, "reject": dict(sorted(reject.items())),
-               "leak_index_shingles_before_eval_text": base_shingles, "leak_index_shingles": len(index),
+               "native_eval_texts_in_barrier": native, "leak_index_shingles_before_eval_text": base_shingles, "leak_index_shingles": len(index),
                "abai_poems": {"train": len(abai_train), "test": len(abai_test)}}  # fmt: skip
     lines = ["| file | rows | chars | sha256 |", "|---|---:|---:|---|"]
     lines += [f"| {v['file']} | {v['rows']} | {v['chars']} | `{v['sha256'][:16]}` |" for v in files.values()]

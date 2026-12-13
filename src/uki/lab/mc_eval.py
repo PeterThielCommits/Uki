@@ -47,13 +47,14 @@ def _cache_of(out: Any) -> Any:
 
 @torch.inference_mode()
 def option_logprobs(model: Any, tok: Any, item: McItem) -> list[float]:
-    prefix_ids = tok(item.prefix, return_tensors="pt", add_special_tokens=True)["input_ids"]
+    dev = next(model.parameters()).device
+    prefix_ids = tok(item.prefix, return_tensors="pt", add_special_tokens=True)["input_ids"].to(dev)
     arg = _cache_arg(model)
     out = model(input_ids=prefix_ids, use_cache=True)
     last_logits = out.logits[0, -1].float()
     scores = []
     for opt in item.options:
-        ids = tok(" " + opt, return_tensors="pt", add_special_tokens=False)["input_ids"]
+        ids = tok(" " + opt, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
         cont = model(input_ids=ids, use_cache=True, **{arg: copy.deepcopy(_cache_of(out))})
         logits = torch.cat([last_logits[None], cont.logits[0, :-1].float()], dim=0)
         logp = torch.log_softmax(logits, dim=-1).gather(1, ids[0][:, None]).sum().item()
