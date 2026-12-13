@@ -1,4 +1,4 @@
-"""K2 · continued LoRA pre-training of Qwen3-0.6B on open-licence Kazakh text, before/after on held-out data (CPU).
+"""K2 · continued LoRA pre-training of a candidate base (default Qwen3-0.6B) on open-licence Kazakh text, before/after.
 
 Phases (each writes `.cache/kk/run/<phase>.json`, so a dropped session resumes at the first missing one):
   base   held-out NLL and Belebele multiple choice of the untouched model
@@ -13,7 +13,11 @@ with LoRA (PEFT `trainable_token_indices`; Qwen3 ties `lm_head` to the embedding
 fewer tokens, so NLL per token is no longer comparable: such runs must score whole texts (`--eval-max-tokens 1024`) and
 are compared on nats per character. `--device auto` uses CUDA when present; nothing else changes on a GPU.
 
+Other bases: `--model microsoft/Phi-4-mini-instruct` (any model_id in uki.lab.candidates, pinned revision). On 15 GB of RAM a 3.8B model needs `--micro 1 --accum 16`
+(the same 16-block step: blocks are equal length, so the gradient is the same up to float rounding).
+
 Usage: PYTHONHASHSEED=42 python benchmarks/k2_kk_cpt.py --phase all --seed 42
+       PYTHONHASHSEED=42 python benchmarks/k2_kk_cpt.py --seed 42 --model microsoft/Phi-4-mini-instruct --micro 1 --accum 16 --run-dir .cache/kk/run_phi4
        PYTHONHASHSEED=42 python benchmarks/k2_kk_cpt.py --seed 42 --new-tokens 8000 --eval-max-tokens 1024 --run-dir .cache/kk/run_vocab
 """
 
@@ -221,7 +225,8 @@ def report(args: argparse.Namespace) -> None:
     m["train_loss_first5"] = statistics.fmean(tr["losses"][:5])
     m["train_loss_last5"] = statistics.fmean(tr["losses"][-5:])
     cfg = {k: v for k, v in vars(args).items() if k != "phase"}
-    cfg["model"] = "Qwen/Qwen3-0.6B"
+    cand = next(c for c in CANDIDATES if c.model_id == args.model)
+    cfg["model"], cfg["revision"] = cand.model_id, cand.revision
     lines = ["Held-out NLL per token (lower is better); gain = base - tuned, paired bootstrap 95% CI over texts.", "",
              "| set | base | tuned | gain | 95% CI |", "|---|---:|---:|---:|---|"]  # fmt: skip
     for name in EVAL_SETS:
@@ -242,6 +247,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--phase", choices=["base", "train", "tuned", "report", "all"], default="all")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--model", default="Qwen/Qwen3-0.6B", help="model_id in uki.lab.candidates")
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--micro", type=int, default=4)
@@ -263,7 +269,11 @@ def main() -> None:
     RUN.mkdir(parents=True, exist_ok=True)
     device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
     torch.set_num_threads(4)
-    cand = next(c for c in CANDIDATES if c.model_id == "Qwen/Qwen3-0.6B")
+    cand = next((c for c in CANDIDATES if c.model_id == args.model), None)
+    if cand is None:
+        raise SystemExit(f"unknown --model {args.model}; known: {[c.model_id for c in CANDIDATES]}")
+    if args.new_tokens and not cand.model_id.startswith("Qwen/Qwen3-"):
+        raise SystemExit("--new-tokens is implemented for the Qwen3 byte-level BPE only (uki.lab.kk_vocab)")
     base_tok = AutoTokenizer.from_pretrained(cand.model_id, revision=cand.revision, cache_dir=".cache/hf")
     tok, ext = prepare_tokenizer(base_tok, args)
     phases = ["base", "train", "tuned", "report"] if args.phase == "all" else [args.phase]
