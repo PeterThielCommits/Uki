@@ -83,6 +83,6 @@ def test_abai_split_is_disjoint_deterministic_and_seeded() -> None:
 def test_benches_are_registered_and_explicit() -> None:
     from uki import cli
 
-    for suite in ("kk-corpus", "kk-cpt"):
+    for suite in ("kk-corpus", "kk-cpt", "kk-native", "kk-tokenizer"):
         assert (cli.ROOT / "benchmarks" / cli.SUITES[suite]).is_file()
         assert suite not in cli.ALL  # they download corpora (and kk-cpt needs torch and an hour of CPU)
