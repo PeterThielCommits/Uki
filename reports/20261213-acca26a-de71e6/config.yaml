@@ -1,0 +1,16 @@
+eval_chars: 600
+eval_n: 150
+kk_chars: 1500000
+quality:
+  max_avg_word_len: 9.5
+  max_chars: 20000
+  max_digit_share: 0.08
+  max_word_len: 40
+  min_chars: 400
+  min_cyr_share: 0.92
+  min_kk_special: 0.025
+  min_unique_lines: 0.7
+  min_word_len_avg: 3.0
+ru_chars: 300000
+seed: 42
+shingle_n: 6

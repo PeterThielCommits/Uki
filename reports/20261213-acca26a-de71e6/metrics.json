@@ -1,0 +1,103 @@
+{
+  "abai_poems": {
+    "test": 51,
+    "train": 119
+  },
+  "files": {
+    "eval_abai": {
+      "chars": 36348,
+      "file": "eval_abai.jsonl",
+      "rows": 51,
+      "sha256": "388f7ae1958761e5d4605297b4a09a47f13046667fca8e807775121bb5973a08"
+    },
+    "eval_web_kk": {
+      "chars": 80052,
+      "file": "eval_web_kk.jsonl",
+      "rows": 150,
+      "sha256": "31c716018e6a815de6faf8fb216dfec0278c365fc6f95ad80c99cb0bcb6c3897"
+    },
+    "eval_web_ru": {
+      "chars": 79829,
+      "file": "eval_web_ru.jsonl",
+      "rows": 150,
+      "sha256": "955f642ec06315edae1eb62ad21708e552bc6883870e204204acac7a0561d4d9"
+    },
+    "eval_wiki_kk": {
+      "chars": 66145,
+      "file": "eval_wiki_kk.jsonl",
+      "rows": 150,
+      "sha256": "16873b56e4a0f68bb9a5a411d916a47ee18928bfc563f1a99834867cfbe3ea7b"
+    },
+    "train_abai": {
+      "chars": 92643,
+      "file": "train_abai.jsonl",
+      "rows": 119,
+      "sha256": "4f26b06a510b6478b07f261249564a14efb82730bb8eceb2814bb768c11493a3"
+    },
+    "train_kk": {
+      "chars": 1500060,
+      "file": "train_kk.jsonl",
+      "rows": 573,
+      "sha256": "2c7884115abff296b47fe561fb0a887b87e604eb54734d47add68816ac045f72"
+    },
+    "train_ru": {
+      "chars": 300855,
+      "file": "train_ru.jsonl",
+      "rows": 128,
+      "sha256": "60be37b1dccf1ec496bb6b364bbb403363ea3f2071a5e6b44e021822304c1fb4"
+    }
+  },
+  "leak_index_shingles": 838020,
+  "leak_index_shingles_before_eval_text": 811129,
+  "reject": {
+    "fineweb_filter": 4530,
+    "kk:digits": 1,
+    "kk:eval_overlap": 50,
+    "kk:long_word": 3,
+    "kk:not_cyrillic": 29,
+    "kk:not_kazakh": 4,
+    "kk:pii": 49,
+    "kk:repeated_lines": 1,
+    "kk:too_short": 1,
+    "ru:eval_overlap": 1,
+    "ru:not_cyrillic": 55,
+    "ru:pii": 13,
+    "ru:repetitive": 1,
+    "ru:too_short": 10
+  },
+  "sources": {
+    "eval_abai": {
+      "id": "yeshpanovrustem/abai",
+      "license": "public domain (author d. 1904)",
+      "rev": "82071293cf6955329e2c7b8d886b37ce6900ff64"
+    },
+    "eval_web_kk": {
+      "id": "HuggingFaceFW/fineweb-2",
+      "license": "ODC-BY",
+      "rev": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+    },
+    "eval_wiki_kk": {
+      "config": "20231101.kk",
+      "id": "wikimedia/wikipedia",
+      "license": "CC-BY-SA-3.0 + GFDL, eval only",
+      "rev": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
+    },
+    "train_abai": {
+      "id": "yeshpanovrustem/abai",
+      "license": "public domain (author d. 1904)",
+      "rev": "82071293cf6955329e2c7b8d886b37ce6900ff64"
+    },
+    "train_kk": {
+      "config": "kaz_Cyrl",
+      "id": "HuggingFaceFW/fineweb-2",
+      "license": "ODC-BY",
+      "rev": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+    },
+    "train_ru": {
+      "config": "rus_Cyrl",
+      "id": "HuggingFaceFW/fineweb-2",
+      "license": "ODC-BY",
+      "rev": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+    }
+  }
+}
