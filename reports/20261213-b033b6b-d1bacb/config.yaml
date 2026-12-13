@@ -1,0 +1,16 @@
+accum: 4
+ckpt_every: 10
+corpus: .cache/kk
+device: cpu
+eval_limit: 0
+eval_max_tokens: 1024
+lr: 0.0002
+max_steps: 0
+mc_n: 300
+micro: 4
+model: Qwen/Qwen3-0.6B
+new_tokens: 8000
+rank: 32
+ru_share: 0.15
+run_dir: .cache/kk/run_vocab
+seed: 42
