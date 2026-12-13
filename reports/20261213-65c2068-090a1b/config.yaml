@@ -1,0 +1,20 @@
+baseline: microsoft/Phi-4-mini-instruct
+models:
+- microsoft/Phi-4-mini-instruct
+- microsoft/Phi-4-mini-instruct+.cache/kk/run_phi4/adapter
+n: 200
+primary: acc_norm
+seed: 42
+sources:
+  constitution:
+  - kz-transformers/kazakh-constitution-mc
+  - dd87a1e1f6c88d749409e7ea9f71909e243738e6
+  dastur:
+  - kz-transformers/kazakh-dastur-mc
+  - edd3458ba6ea88bd93be7e1b0a72beb3d3348188
+  ent:
+  - kz-transformers/kazakh-unified-national-testing-mc
+  - 017d1f7d1c3d88159660cdd8964c8f9751a0ce3d
+  kazmmlu:
+  - MBZUAI/KazMMLU
+  - 567b9e3fea223afc7d7ea98f7255c4c5b140f91a

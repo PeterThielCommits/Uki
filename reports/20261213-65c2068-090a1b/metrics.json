@@ -1,0 +1,111 @@
+{
+  "chance": {
+    "constitution": 0.25,
+    "dastur": 0.25,
+    "ent": 0.1944,
+    "kazmmlu": 0.2485
+  },
+  "dropped_as_in_training_files": {
+    "constitution": 12,
+    "dastur": 21,
+    "ent": 20,
+    "kazmmlu": 15
+  },
+  "load": {
+    "constitution": 411,
+    "dastur": 962,
+    "ent_raw": 9078,
+    "ent_unique": 7315,
+    "kazmmlu_dropped_as_ent_or_repeat": 2098,
+    "kazmmlu_kk_raw": 9492
+  },
+  "models": {
+    "microsoft/Phi-4-mini-instruct": {
+      "constitution": {
+        "above_chance": true,
+        "acc": 0.75,
+        "acc_norm": 0.765,
+        "hi": 0.8184256662258015,
+        "lo": 0.7015863106396482,
+        "seconds": 503.2
+      },
+      "dastur": {
+        "above_chance": true,
+        "acc": 0.65,
+        "acc_norm": 0.795,
+        "hi": 0.8451382383109382,
+        "lo": 0.7337430189543738,
+        "seconds": 531.6
+      },
+      "ent": {
+        "above_chance": false,
+        "acc": 0.255,
+        "acc_norm": 0.235,
+        "hi": 0.2984136893603518,
+        "lo": 0.18157433377419852,
+        "seconds": 318.2
+      },
+      "kazmmlu": {
+        "above_chance": true,
+        "acc": 0.3,
+        "acc_norm": 0.315,
+        "hi": 0.3823495614069917,
+        "lo": 0.2546232094605245,
+        "seconds": 312.1
+      }
+    },
+    "microsoft/Phi-4-mini-instruct+.cache/kk/run_phi4/adapter": {
+      "constitution": {
+        "above_chance": true,
+        "acc": 0.74,
+        "acc_norm": 0.755,
+        "hi": 0.8094313194967101,
+        "lo": 0.6909575639021187,
+        "seconds": 503.7,
+        "vs_baseline": -0.01,
+        "vs_hi": 0.03,
+        "vs_lo": -0.05
+      },
+      "dastur": {
+        "above_chance": true,
+        "acc": 0.645,
+        "acc_norm": 0.775,
+        "hi": 0.8273763032179636,
+        "lo": 0.7122587671141068,
+        "seconds": 547.1,
+        "vs_baseline": -0.02,
+        "vs_hi": 0.02,
+        "vs_lo": -0.06
+      },
+      "ent": {
+        "above_chance": true,
+        "acc": 0.275,
+        "acc_norm": 0.27,
+        "hi": 0.33543435252902,
+        "lo": 0.21323449773870293,
+        "seconds": 323.1,
+        "vs_baseline": 0.035,
+        "vs_hi": 0.085,
+        "vs_lo": -0.015
+      },
+      "kazmmlu": {
+        "above_chance": false,
+        "acc": 0.265,
+        "acc_norm": 0.285,
+        "hi": 0.3511534608414313,
+        "lo": 0.22695002962622268,
+        "seconds": 320.7,
+        "vs_baseline": -0.03,
+        "vs_hi": 0.025,
+        "vs_lo": -0.085
+      }
+    }
+  },
+  "n": {
+    "constitution": 200,
+    "dastur": 200,
+    "ent": 200,
+    "kazmmlu": 200
+  },
+  "training_shingles": 235764
+}

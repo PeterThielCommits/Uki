@@ -1,0 +1,17 @@
+accum: 16
+ckpt_every: 10
+corpus: .cache/kk
+device: cpu
+eval_limit: 0
+eval_max_tokens: 256
+lr: 0.0002
+max_steps: 0
+mc_n: 200
+micro: 1
+model: microsoft/Phi-4-mini-instruct
+new_tokens: 0
+rank: 32
+revision: cfbefacb99257ffa30c83adab238a50856ac3083
+ru_share: 0.15
+run_dir: .cache/kk/run_phi4
+seed: 42
