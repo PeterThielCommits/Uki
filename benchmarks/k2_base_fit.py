@@ -179,7 +179,7 @@ def config_dims(model: Any) -> dict[str, int] | None:
         heads = c.num_attention_heads
         return {"layers": c.num_hidden_layers, "hidden": c.hidden_size, "intermediate": c.intermediate_size, "vocab": c.vocab_size,
                 "heads": heads, "kv_heads": getattr(c, "num_key_value_heads", heads), "head_dim": getattr(c, "head_dim", None) or c.hidden_size // heads}  # fmt: skip
-    except AttributeError:
+    except Exception:  # noqa: BLE001 - heterogeneous configs (Gemma 4) raise their own error type for global attributes
         return None
 
 
@@ -203,8 +203,24 @@ def token_stats(tok: Any) -> dict[str, float]:
     return {"kk": k2.tokens_per_100_words(count, kk), "ru": k2.tokens_per_100_words(count, ru)}
 
 
+def load_sharded(mid: str, rev: str, dtype: Any) -> Any:
+    from transformers import AutoModelForImageTextToText
+
+    kw: dict[str, Any] = {"revision": rev, "cache_dir": CACHE, "dtype": dtype, "device_map": "balanced"}
+    try:
+        return AutoModelForCausalLM.from_pretrained(mid, **kw)
+    except (ValueError, KeyError):  # multimodal checkpoints, as in load_base
+        return AutoModelForImageTextToText.from_pretrained(mid, **kw)
+
+
 def quantized(mid: str, rev: str, cfg: Any, dtype: Any) -> Any:
-    return AutoModelForCausalLM.from_pretrained(mid, revision=rev, cache_dir=CACHE, quantization_config=cfg, device_map={"": 0}, dtype=dtype).eval()
+    from transformers import AutoModelForImageTextToText
+
+    kw: dict[str, Any] = {"revision": rev, "cache_dir": CACHE, "quantization_config": cfg, "device_map": {"": 0}, "dtype": dtype}
+    try:
+        return AutoModelForCausalLM.from_pretrained(mid, **kw).eval()
+    except (ValueError, KeyError):
+        return AutoModelForImageTextToText.from_pretrained(mid, **kw).eval()
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -212,6 +228,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--models", nargs="+", required=True)
     ap.add_argument("--sharded", nargs="*", default=[], help="models whose fp16 reference is loaded across both GPUs; int8/nf4 copies still load on GPU 0")
     ap.add_argument("--no-quant", action="store_true")
+    ap.add_argument("--no-math-sdp", action="store_true", help="forbid the O(L^2)-memory attention fallback (long KazMMLU 3-shot prompts ran out of memory on a T4)")
     ap.add_argument("--dtype", default="float16", choices=("float16", "bfloat16", "float32"), help="bfloat16 for checkpoints that dequantize to bf16 (Ministral FP8); float32 only for a CPU smoke test")
     ap.add_argument("--n", type=int, default=900)
     ap.add_argument("--kazmmlu-n", type=int, default=1000)
@@ -220,6 +237,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     by_id = {c.model_id: c for c in CANDIDATES}
     dtype = getattr(torch, args.dtype)
+    if args.no_math_sdp:
+        torch.backends.cuda.enable_math_sdp(False)
     res: dict[str, Any] = {"gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None, "torch": torch.__version__,
                            "args": {k: str(v) for k, v in vars(args).items()}, "models": {}}  # fmt: skip
 
@@ -234,10 +253,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             tok = AutoTokenizer.from_pretrained(mid, revision=c.revision, cache_dir=CACHE)
             entry["tokens_per_100_words"] = token_stats(tok)
-            if mid in args.sharded:
-                model = AutoModelForCausalLM.from_pretrained(mid, revision=c.revision, cache_dir=CACHE, dtype=dtype, device_map="balanced")
-            else:
-                model = load_base(mid, c.revision, dtype)
+            model = load_sharded(mid, c.revision, dtype) if mid in args.sharded else load_base(mid, c.revision, dtype)
             model.eval()
             entry["params"] = sum(p.numel() for p in model.parameters())
             entry["fp16_gb"] = entry["params"] * 2 / 1e9
