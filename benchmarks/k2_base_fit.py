@@ -210,9 +210,9 @@ def quantized(mid: str, rev: str, cfg: Any, dtype: Any) -> Any:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", required=True)
-    ap.add_argument("--sharded", nargs="*", default=[], help="models loaded across both GPUs (fp16 only, no quantization)")
+    ap.add_argument("--sharded", nargs="*", default=[], help="models whose fp16 reference is loaded across both GPUs; int8/nf4 copies still load on GPU 0")
     ap.add_argument("--no-quant", action="store_true")
-    ap.add_argument("--dtype", default="float16", choices=("float16", "float32"), help="float32 only for a CPU smoke test")
+    ap.add_argument("--dtype", default="float16", choices=("float16", "bfloat16", "float32"), help="bfloat16 for checkpoints that dequantize to bf16 (Ministral FP8); float32 only for a CPU smoke test")
     ap.add_argument("--n", type=int, default=900)
     ap.add_argument("--kazmmlu-n", type=int, default=1000)
     ap.add_argument("--n-gen", type=int, default=60)
@@ -248,11 +248,11 @@ def main(argv: list[str] | None = None) -> None:
             print(mid, "fp16", {k: round(entry["fp16"]["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")},
                   "gen", entry["fp16"]["generation"]["pass_all"], flush=True)  # fmt: skip
             save()
-            if not (args.no_quant or mid in args.sharded):
+            if not args.no_quant:
                 from transformers import BitsAndBytesConfig
 
                 texts = general_texts(40)
-                nf4 = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True)
+                nf4 = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)
                 for name, cfg in (("int8", BitsAndBytesConfig(load_in_8bit=True)), ("nf4", nf4)):
                     try:
                         qm = quantized(mid, c.revision, cfg, dtype)
