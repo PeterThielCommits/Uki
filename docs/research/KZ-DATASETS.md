@@ -55,6 +55,8 @@
 | **Til-Corpus** `TilQazyna/Til-Corpus@4abc0b8` | 38 млн kk-документов (HPLT 2.0, mC4, CulturaX, MADLAD-400…), без перекрёстной дедупликации | веб | Apache-2.0, `gated: manual` | только если FineWeb-2 мало; лицензии исходных корпусов разные |
 | **KazParC** `issai/kazparc@41df65b` | параллельный kk–ru–en–tr | люди + ISSAI | CC-BY-4.0 по статье; в карточке пусто; `gated: auto` | кандидат для replay «перевод kk↔ru» — частая задача в смешанных чатах |
 | **KazSAnDRA** `issai/kazsandra@a39e478` | ~180 тыс. отзывов `[PAPER]` | **люди, неформальный kk**, транслит, вставки ru | CC-BY-4.0, `gated: auto` | **ближайшее к живой переписке**: replay неформального регистра, тест langid/транслита |
+| **KazCulture** `issai/KazCulture` (ревизия `[VERIFY]`) | 16 137 троек «отрывок → вопрос → ответ» | **люди**, культура и история Казахстана | CC-BY-4.0 (карточка) `[VERIFY]` | **кандидат №1 для казахских инструкций** в D1 вместо kazakh-ift: написано людьми, без генерации закрытой моделью; перед обучением — закрепить ревизию, `audit(lang="kk")`, дедупликация против KazMMLU и ЕНТ |
+| **Kazakh Human Curated Instruction Dataset** (farabi-lab, КазНУ) | ~5 000 пар `[PAPER]`, совпадение со статьёй не подтверждено | люди | лицензия не найдена; по статье не опубликован | недоступен; запросить у авторов |
 | **kazakh-ift** `nurkhan5l/kazakh-ift@16ad073` (ACL 2025) | 10 600 инструкций: госуслуги, право, культура | GPT-4o + ручная правка носителями | Apache-2.0, `gated: manual` | **жёлтый**: генерация закрытой моделью (Q9); только после решения владельца |
 | **kazakh-instruction-v2** `AmanMussa/…@c641407` | 10K–100K | машинный перевод Alpaca | MIT | отклонён: переводной язык, ошибки MT учат модель ошибкам |
 | **Sherkala IFT** (статья, 3,5 млн) | — | перевод + генерация | данные не опубликованы | недоступен |
@@ -103,7 +105,7 @@
 **D1 · KZ-Replay-v1** (R3). Пакет для ночного replay, 2–5 тыс. примеров (бюджет ночи на телефоне):
 40 % чистый казахский веб (FineWeb-2 `kaz_Cyrl`, фильтр качества как в SozKZ), 20 % неформальный казахский
 (KazSAnDRA, только тексты, без меток), 15 % русские диалоги (oasst2, уже есть), 15 % kk↔ru перевод (KazParC),
-10 % казахские инструкции (kazakh-ift — только после решения по Q9). Цель — общий тест kk в Guard не ниже базы
+10 % казахские инструкции (KazCulture — написано людьми; kazakh-ift — только после решения по Q9). Цель — общий тест kk в Guard не ниже базы
 при replay 20 % (сейчас replay из ru-текстов не закрыл забывание на kk, ADR-0023).
 
 **D2 · KZ-Guard-Eval** (R1). Нативный тест общих навыков: ЕНТ / Конституция / ПДД (Apache-2.0) + kk-часть
@@ -155,6 +157,7 @@ R@5 0,923 — лучше BM25 и гибрида с e5-small с непересе�
 - KRCS — https://arxiv.org/abs/2503.20007
 - Kazakh–Russian code-switching identification — https://arxiv.org/abs/2608.00581
 - KazNERD — https://arxiv.org/abs/2111.13419
+- KazCulture — https://huggingface.co/datasets/issai/KazCulture
 - ISSAI datasets — https://issai.nu.edu.kz/kazllm/
 - KazTEB leaderboard — https://batyrme-kazteb.hf.space
 - Закон РК 94-V, поправки 2026 — https://www.bakermckenzie.com/en/insight/publications/2026/07/kazakhstan-new-amendments-to-personal-data-legislation ·
