@@ -26,10 +26,10 @@ from uki.train.masking import IGNORE, ChatTemplate, Encode, batch_pad, encode_ex
 
 @dataclass(frozen=True)
 class LoraRecipe:
-    """K1 recipe (ADR-0037): all projections, rank 8, alpha 2*rank, lr 3e-4. `legacy()` is the pre-K1 rank 16 / lr 1e-4."""
+    """K1 recipe (ADR-0038): all projections, rank 16, alpha 2*rank, lr 3e-4. `legacy()` is the pre-K1 lr 1e-4 (same rank 16)."""
 
-    rank: int = 8
-    alpha: int = 16
+    rank: int = 16
+    alpha: int = 32
     dropout: float = 0.05
     lr: float = 3e-4
     epochs: int = 1

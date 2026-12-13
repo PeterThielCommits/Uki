@@ -41,3 +41,32 @@ def kaz_rag() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, str
         if int(score) > 0:
             qrels[qid] = cid
     return corpus, queries, qrels
+
+
+KAZMMLU = ("MBZUAI/KazMMLU", "567b9e3fea223afc7d7ea98f7255c4c5b140f91a")  # CC-BY-NC-4.0: evaluation only, never trained on
+
+
+def kazmmlu(lang: str) -> tuple[list[dict[str, str]], dict[str, list[dict[str, str]]]]:
+    """KazMMLU exam questions of one language: (test rows, dev rows by subset). `kk` = subsets "(... in kaz)", `ru` = "(... in rus)".
+    Every test row carries its `Subset` so the few-shot examples come from the same subject's dev file (K2-PREREG, 3B)."""
+    import csv
+
+    from huggingface_hub import HfApi
+
+    marker = {"kk": "in kaz)", "ru": "in rus)"}[lang]
+    files = HfApi().list_repo_files(KAZMMLU[0], repo_type="dataset", revision=KAZMMLU[1])
+    test: list[dict[str, str]] = []
+    dev: dict[str, list[dict[str, str]]] = {}
+    for f in sorted(files):
+        if marker not in f or not f.endswith((".csv",)):
+            continue
+        subset, split = f.rsplit("/", 1)[0], f.rsplit("/", 1)[1].removesuffix(".csv")
+        path = hf_hub_download(KAZMMLU[0], f, repo_type="dataset", revision=KAZMMLU[1], cache_dir=CACHE)
+        rows = list(csv.DictReader(Path(path).read_text(encoding="utf-8-sig").splitlines()))
+        if split == "test":
+            test += [{**r, "Subset": subset} for r in rows]
+        elif split == "dev":
+            dev[subset] = [{**r, "Subset": subset} for r in rows]
+    if not test:
+        raise ValueError(f"no KazMMLU test rows for {lang!r}")
+    return test, dev

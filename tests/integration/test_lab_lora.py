@@ -180,9 +180,9 @@ def test_on_step_sees_every_optimizer_step():
 
 
 def test_k1_defaults_and_legacy_recipe() -> None:
-    """ADR-0037: the default is the K1 winner (all projections, r8, alpha 2r, lr 3e-4); legacy() is the pre-K1 recipe."""
+    """ADR-0038: the default is the K1b-GPU winner (all projections, r16, alpha 2r, lr 3e-4); legacy() is the pre-K1 lr 1e-4."""
     k1, old = LoraRecipe(), LoraRecipe.legacy()
-    assert (k1.rank, k1.alpha, k1.lr) == (8, 16, 3e-4)
+    assert (k1.rank, k1.alpha, k1.lr) == (16, 32, 3e-4)
     assert (old.rank, old.alpha, old.lr) == (16, 32, 1e-4)
     assert LoraRecipe.legacy(lr=5e-5, seed=3).lr == 5e-5  # explicit fields win over the legacy defaults
-    assert old.max_len == k1.max_len and old.targets == k1.targets == ()  # only rank / alpha / lr differ
+    assert old.max_len == k1.max_len and old.targets == k1.targets == ()  # only the learning rate differs
