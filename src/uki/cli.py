@@ -29,6 +29,8 @@ SUITES = {
     "kk-restore": "m9_kk_restore.py",
     "kk-corpus": "k1_kk_corpus.py",
     "kk-cpt": "k2_kk_cpt.py",
+    "kk-native": "k3_kk_native_eval.py",
+    "kk-tokenizer": "k4_kk_tokenizer.py",
     "s3-phone-emu": "s3_phone_emu.py",
     "s5-adb-probe": "s5_adb_probe.py",
     "real-export": "w6_real_export.py",
@@ -40,7 +42,7 @@ SUITES = {
     "style-cv": "w7_style_cv.py",
 }
 # cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
-# before-after, rag-hybrid, kz-rag, s3-phone-emu, chat-datasets, chat-lora, style-cv, real-chat, kk-restore, kk-corpus, kk-cpt) are explicit;
+# before-after, rag-hybrid, kz-rag, s3-phone-emu, chat-datasets, chat-lora, style-cv, real-chat, kk-restore, kk-corpus, kk-cpt, kk-native, kk-tokenizer) are explicit;
 # s5-adb-probe needs a real phone on adb
 ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
        "s3-resilience-sim", "gate3-analyze", "chat-ingest")
