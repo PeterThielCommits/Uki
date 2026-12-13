@@ -85,13 +85,19 @@ def _tensors(
     return torch.tensor(ids), torch.tensor(labels), torch.tensor(mask)
 
 
+def model_device(model: Any) -> torch.device:
+    """Where the model's weights live (CPU in the lab, CUDA on a GPU box); inputs are moved there."""
+    return next(model.parameters()).device
+
+
 def batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id: int) -> tuple[torch.Tensor, int]:
     """Summed next-token cross-entropy over target tokens and their count.
 
     Only the positions that predict a target token are projected through the LM head and upcast to fp32 (HF
     `logits_to_keep`): with a 150k vocabulary the full fp32 logits of a 512-token row are ~300 MB, most of them
     for the prompt, which carries no loss. The loss is the same sum as over the full logits."""
-    ids, labels, mask = _tensors(rows, pad_id)
+    dev = model_device(model)
+    ids, labels, mask = (t.to(dev) for t in _tensors(rows, pad_id))
     target = labels[:, 1:]
     scored = (target != IGNORE).any(dim=0).nonzero().squeeze(1)  # position t predicts token t + 1
     n = int((target != IGNORE).sum())

@@ -1,0 +1,116 @@
+{
+  "candidates": {
+    "HuggingFaceTB/SmolLM3-3B": {
+      "ent_questions": 5.366,
+      "eval_abai": 4.613,
+      "eval_web_kk": 5.011,
+      "eval_web_ru": 2.371,
+      "eval_wiki_kk": 5.142,
+      "family": "smollm3",
+      "vocab": 128256
+    },
+    "Qwen/Qwen3-0.6B": {
+      "ent_questions": 5.265,
+      "eval_abai": 4.433,
+      "eval_web_kk": 4.994,
+      "eval_web_ru": 2.583,
+      "eval_wiki_kk": 5.377,
+      "family": "qwen3",
+      "vocab": 151669
+    },
+    "Qwen/Qwen3.5-0.8B": {
+      "ent_questions": 4.05,
+      "eval_abai": 3.689,
+      "eval_web_kk": 3.647,
+      "eval_web_ru": 1.959,
+      "eval_wiki_kk": 4.036,
+      "family": "qwen3.5",
+      "vocab": 248077
+    },
+    "google/gemma-4-E2B-it": {
+      "ent_questions": 3.786,
+      "eval_abai": 3.475,
+      "eval_web_kk": 3.386,
+      "eval_web_ru": 1.99,
+      "eval_wiki_kk": 3.706,
+      "family": "gemma4",
+      "vocab": 262144
+    },
+    "ibm-granite/granite-4.2-3b": {
+      "ent_questions": 6.539,
+      "eval_abai": 5.778,
+      "eval_web_kk": 6.178,
+      "eval_web_ru": 3.526,
+      "eval_wiki_kk": 6.35,
+      "family": "granite4",
+      "vocab": 100352
+    },
+    "microsoft/Phi-4-mini-instruct": {
+      "ent_questions": 3.232,
+      "eval_abai": 2.789,
+      "eval_web_kk": 2.539,
+      "eval_web_ru": 2.022,
+      "eval_wiki_kk": 3.102,
+      "family": "phi4",
+      "vocab": 200029
+    },
+    "mistralai/Ministral-3-3B-Instruct-2512": {
+      "ent_questions": 3.871,
+      "eval_abai": 3.395,
+      "eval_web_kk": 3.5,
+      "eval_web_ru": 2.334,
+      "eval_wiki_kk": 3.76,
+      "family": "ministral3",
+      "vocab": 131072
+    }
+  },
+  "qwen3_extension": {
+    "0": {
+      "ent_questions": 5.265,
+      "eval_abai": 4.433,
+      "eval_web_kk": 4.994,
+      "eval_web_ru": 2.583,
+      "eval_wiki_kk": 5.377,
+      "round_trip_ok": true,
+      "vocab": 151669
+    },
+    "1000": {
+      "ent_questions": 3.839,
+      "eval_abai": 3.106,
+      "eval_web_kk": 3.273,
+      "eval_web_ru": 2.573,
+      "eval_wiki_kk": 3.866,
+      "round_trip_ok": true,
+      "vocab": 152669
+    },
+    "16000": {
+      "ent_questions": 3.096,
+      "eval_abai": 2.471,
+      "eval_web_kk": 2.629,
+      "eval_web_ru": 2.471,
+      "eval_wiki_kk": 3.279,
+      "round_trip_ok": true,
+      "vocab": 167669
+    },
+    "4000": {
+      "ent_questions": 3.441,
+      "eval_abai": 2.772,
+      "eval_web_kk": 2.889,
+      "eval_web_ru": 2.541,
+      "eval_wiki_kk": 3.554,
+      "round_trip_ok": true,
+      "vocab": 155669
+    },
+    "8000": {
+      "ent_questions": 3.258,
+      "eval_abai": 2.62,
+      "eval_web_kk": 2.743,
+      "eval_web_ru": 2.511,
+      "eval_wiki_kk": 3.397,
+      "round_trip_ok": true,
+      "vocab": 159669
+    }
+  },
+  "qwen3_extension_max_ru_increase": 0.0,
+  "skipped": {}
+}
