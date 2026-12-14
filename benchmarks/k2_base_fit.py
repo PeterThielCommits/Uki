@@ -52,6 +52,33 @@ def letter_ids(tok: Any) -> list[int]:
     return [tok.encode(" " + L, add_special_tokens=False)[-1] for L in k2.LETTERS]
 
 
+CHUNK = 1024
+
+
+@torch.inference_mode()
+def prefill_cache(model: Any, ids: Any, arg: str, chunk: int = CHUNK) -> Any:
+    """KV cache of a long shared prefix, built in chunks (see last_logits)."""
+    cache = None
+    for i in range(0, ids.shape[1], chunk):
+        out = model(input_ids=ids[:, i : i + chunk], use_cache=True, **({} if cache is None else {arg: cache}))
+        cache = _cache_of(out)
+    return cache
+
+
+@torch.inference_mode()
+def last_logits(model: Any, ids: Any, chunk: int = CHUNK) -> Any:
+    """Logits of the last position. A long prompt is prefilled in chunks through the KV cache: the same numbers as one
+    forward pass, but attention memory grows with chunk x length instead of length squared (a T4 ran out of memory on
+    8k-token 3-shot prompts of the larger models)."""
+    if ids.shape[1] <= chunk:
+        return model(input_ids=ids).logits[0, -1]
+    arg, cache, out = _cache_arg(model), None, None
+    for i in range(0, ids.shape[1], chunk):
+        out = model(input_ids=ids[:, i : i + chunk], use_cache=True, **({} if cache is None else {arg: cache}))
+        cache = _cache_of(out)
+    return out.logits[0, -1]
+
+
 @torch.inference_mode()
 def belebele_f1(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, Any]:
     res = score_items(model, tok, belebele_items(rows))
@@ -66,8 +93,7 @@ def belebele_f2(model: Any, tok: Any, rows: list[dict[str, Any]]) -> dict[str, A
     prefixes, items = k2.belebele_f2(rows)
     caches = {}
     for key, text in prefixes.items():
-        out = model(input_ids=tok(text, return_tensors="pt")["input_ids"].to(dev), use_cache=True)
-        caches[key] = _cache_of(out)
+        caches[key] = prefill_cache(model, tok(text, return_tensors="pt")["input_ids"].to(dev), arg)
     hits = []
     for key, suffix, correct in items:
         sfx = tok(suffix, return_tensors="pt", add_special_tokens=False)["input_ids"].to(dev)
@@ -96,7 +122,7 @@ def kazmmlu_f2(model: Any, tok: Any, lang: str, n: int) -> dict[str, Any]:
         k = len(k2.mmlu_options(r))
         prompt = k2.mmlu_prompt(r, dev.get(r["Subset"], []))
         ids = tok(prompt, return_tensors="pt")["input_ids"].to(model_device(model))
-        logits = model(input_ids=ids).logits[0, -1].float()[dev_ids[:k]]
+        logits = last_logits(model, ids).float()[dev_ids[:k]]
         hits.append(int(int(logits.argmax()) == k2.LETTERS.index(r["Answer Key"].strip())))
     lo, hi = wilson(sum(hits), len(hits))
     return {"n": len(hits), "acc": sum(hits) / len(hits), "ci95": [lo, hi], "chance": k2.mmlu_chance(rows), "per_item": hits}
@@ -160,12 +186,22 @@ def general_texts(n_per_lang: int) -> list[str]:
 
 
 @torch.inference_mode()
-def kl_vs_ref(ref: Any, qm: Any, tok: Any, texts: list[str]) -> dict[str, float]:
-    kls, agree, n = 0.0, 0, 0
+def ref_logprobs(ref: Any, tok: Any, texts: list[str]) -> list[Any]:
+    """Log-probabilities of the reference model for every text, kept on the CPU so that the reference can be freed
+    (Gemma 4 and the quantized copy do not fit on the GPUs together)."""
+    out = []
     for t in texts:
         ids = tok(t, return_tensors="pt")["input_ids"]
-        lr = torch.log_softmax(ref(input_ids=ids.to(model_device(ref))).logits[0].float(), -1)
-        lq = torch.log_softmax(qm(input_ids=ids.to(model_device(qm))).logits[0].float().to(lr.device), -1)
+        out.append(torch.log_softmax(ref(input_ids=ids.to(model_device(ref))).logits[0].float(), -1).cpu())
+    return out
+
+
+@torch.inference_mode()
+def kl_vs_cache(ref_lp: list[Any], qm: Any, tok: Any, texts: list[str]) -> dict[str, float]:
+    kls, agree, n = 0.0, 0, 0
+    for t, lr in zip(texts, ref_lp, strict=True):
+        ids = tok(t, return_tensors="pt")["input_ids"]
+        lq = torch.log_softmax(qm(input_ids=ids.to(model_device(qm))).logits[0].float().cpu(), -1)
         kls += float((lr.exp() * (lr - lq)).sum())
         agree += int((lr.argmax(-1) == lq.argmax(-1)).sum())
         n += lr.shape[0]
@@ -179,7 +215,7 @@ def config_dims(model: Any) -> dict[str, int] | None:
         heads = c.num_attention_heads
         return {"layers": c.num_hidden_layers, "hidden": c.hidden_size, "intermediate": c.intermediate_size, "vocab": c.vocab_size,
                 "heads": heads, "kv_heads": getattr(c, "num_key_value_heads", heads), "head_dim": getattr(c, "head_dim", None) or c.hidden_size // heads}  # fmt: skip
-    except AttributeError:
+    except Exception:  # noqa: BLE001 - heterogeneous configs (Gemma 4) raise their own error type for global attributes
         return None
 
 
@@ -203,16 +239,55 @@ def token_stats(tok: Any) -> dict[str, float]:
     return {"kk": k2.tokens_per_100_words(count, kk), "ru": k2.tokens_per_100_words(count, ru)}
 
 
-def quantized(mid: str, rev: str, cfg: Any, dtype: Any) -> Any:
-    return AutoModelForCausalLM.from_pretrained(mid, revision=rev, cache_dir=CACHE, quantization_config=cfg, device_map={"": 0}, dtype=dtype).eval()
+def save_dequantized(model: Any, out: Path) -> None:
+    """Write the dequantized weights as plain tensors. save_pretrained() re-quantizes an FP8 checkpoint on the way out
+    (1 byte per weight plus weight_scale_inv), which bitsandbytes then reads as bf16: garbage (K2f2)."""
+    from safetensors.torch import save_file
+
+    out.mkdir(parents=True, exist_ok=True)
+    weights = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items() if "weight_scale_inv" not in k}
+    if any(v.dtype.itemsize < 2 for v in weights.values() if v.is_floating_point()):
+        raise ValueError("the reference still holds 8-bit weights: not a dequantized model")
+    if model.config.tie_word_embeddings if hasattr(model.config, "tie_word_embeddings") else False:
+        weights.pop("lm_head.weight", None)
+    save_file(weights, str(out / "model.safetensors"), metadata={"format": "pt"})
+    cfg = copy.deepcopy(model.config)
+    for obj in (cfg, getattr(cfg, "text_config", None)):
+        if obj is not None and hasattr(obj, "quantization_config"):
+            delattr(obj, "quantization_config")
+    cfg.save_pretrained(out)
+
+
+def load_sharded(mid: str, rev: str, dtype: Any) -> Any:
+    from transformers import AutoModelForImageTextToText
+
+    kw: dict[str, Any] = {"revision": rev, "cache_dir": CACHE, "dtype": dtype, "device_map": "balanced"}
+    try:
+        return AutoModelForCausalLM.from_pretrained(mid, **kw)
+    except (ValueError, KeyError):  # multimodal checkpoints, as in load_base
+        return AutoModelForImageTextToText.from_pretrained(mid, **kw)
+
+
+def quantized(mid: str, rev: str | None, cfg: Any, dtype: Any) -> Any:
+    from transformers import AutoModelForImageTextToText
+
+    kw: dict[str, Any] = {"revision": rev, "cache_dir": CACHE, "quantization_config": cfg, "device_map": {"": 0}, "dtype": dtype}
+    try:
+        return AutoModelForCausalLM.from_pretrained(mid, **kw).eval()
+    except (ValueError, KeyError):
+        return AutoModelForImageTextToText.from_pretrained(mid, **kw).eval()
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", required=True)
-    ap.add_argument("--sharded", nargs="*", default=[], help="models loaded across both GPUs (fp16 only, no quantization)")
+    ap.add_argument("--sharded", nargs="*", default=[], help="models whose fp16 reference is loaded across both GPUs; int8/nf4 copies still load on GPU 0")
     ap.add_argument("--no-quant", action="store_true")
-    ap.add_argument("--dtype", default="float16", choices=("float16", "float32"), help="float32 only for a CPU smoke test")
+    ap.add_argument("--quants", nargs="*", default=["int8", "nf4"], choices=("int8", "nf4"))
+    ap.add_argument("--skip-fp16-eval", action="store_true", help="the fp16 results exist already (another run): load the reference for the KL only")
+    ap.add_argument("--free-ref", action="store_true", help="free the fp16 reference before loading the quantized copy")
+    ap.add_argument("--dequantized-dir", type=Path, help="save the dequantized reference here and quantize from it (FP8 checkpoints refuse a bitsandbytes config)")
+    ap.add_argument("--dtype", default="float16", choices=("float16", "bfloat16", "float32"), help="bfloat16 for checkpoints that dequantize to bf16 (Ministral FP8); float32 only for a CPU smoke test")
     ap.add_argument("--n", type=int, default=900)
     ap.add_argument("--kazmmlu-n", type=int, default=1000)
     ap.add_argument("--n-gen", type=int, default=60)
@@ -234,30 +309,38 @@ def main(argv: list[str] | None = None) -> None:
         try:
             tok = AutoTokenizer.from_pretrained(mid, revision=c.revision, cache_dir=CACHE)
             entry["tokens_per_100_words"] = token_stats(tok)
-            if mid in args.sharded:
-                model = AutoModelForCausalLM.from_pretrained(mid, revision=c.revision, cache_dir=CACHE, dtype=dtype, device_map="balanced")
-            else:
-                model = load_base(mid, c.revision, dtype)
+            model = load_sharded(mid, c.revision, dtype) if mid in args.sharded else load_base(mid, c.revision, dtype)
             model.eval()
             entry["params"] = sum(p.numel() for p in model.parameters())
             entry["fp16_gb"] = entry["params"] * 2 / 1e9
             if not torch.isfinite(model(input_ids=tok("Hello", return_tensors="pt")["input_ids"].to(model_device(model))).logits).all():
                 raise FloatingPointError("non-finite logits in fp16")
             entry["config_dims"] = config_dims(model)
-            entry["fp16"] = evaluate(model, tok, args, full=True)
-            print(mid, "fp16", {k: round(entry["fp16"]["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")},
-                  "gen", entry["fp16"]["generation"]["pass_all"], flush=True)  # fmt: skip
+            if not args.skip_fp16_eval:
+                entry["fp16"] = evaluate(model, tok, args, full=True)
+                print(mid, "fp16", {k: round(entry["fp16"]["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")},
+                      "gen", entry["fp16"]["generation"]["pass_all"], flush=True)  # fmt: skip
             save()
-            if not (args.no_quant or mid in args.sharded):
+            if not args.no_quant:
                 from transformers import BitsAndBytesConfig
 
                 texts = general_texts(40)
-                nf4 = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True)
+                ref_lp = ref_logprobs(model, tok, texts)
+                src, src_rev = mid, c.revision
+                if args.dequantized_dir:
+                    save_dequantized(model, args.dequantized_dir)
+                    src, src_rev = str(args.dequantized_dir), None
+                if args.free_ref:
+                    model = None
+                    free()
+                nf4 = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)
                 for name, cfg in (("int8", BitsAndBytesConfig(load_in_8bit=True)), ("nf4", nf4)):
+                    if name not in args.quants:
+                        continue
                     try:
-                        qm = quantized(mid, c.revision, cfg, dtype)
+                        qm = quantized(src, src_rev, cfg, dtype)
                         q = evaluate(qm, tok, args, full=name == "nf4")
-                        q |= {"weights_gb": qm.get_memory_footprint() / 1e9, **kl_vs_ref(model, qm, tok, texts)}
+                        q |= {"weights_gb": qm.get_memory_footprint() / 1e9, **kl_vs_cache(ref_lp, qm, tok, texts)}
                         entry[name] = q
                         print(mid, name, {k: round(q["belebele"][k]["decision"]["acc"], 3) for k in ("ru", "kk")}, f"KL {q['mean_kl']:.4f}", flush=True)
                     except Exception as e:  # noqa: BLE001 - a quantization that does not run is a result, not a crash

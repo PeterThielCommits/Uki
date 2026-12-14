@@ -26,12 +26,29 @@ def cell(x: dict[str, Any] | None, *path: str) -> str:
     return f"{x:.3f}" if isinstance(x, float) else str(x)
 
 
+def merge_entry(old: dict[str, Any] | None, new: dict[str, Any]) -> dict[str, Any]:
+    """Runs of the same model complement each other (a re-run after an out-of-memory, a quantization-only run).
+    A failure never overwrites an existing key; a later success replaces an earlier one."""
+    if old is None:
+        return dict(new)
+    out = dict(old)
+    for k, v in new.items():
+        failed = k in ("error", "trace") or (isinstance(v, dict) and "error" in v)
+        if not (failed and k in out):
+            out[k] = v
+    if any("belebele" in (out.get(q) or {}) for q in ("fp16", "nf4")):
+        out.pop("error", None)
+        out.pop("trace", None)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+", type=Path)
     models: dict[str, dict[str, Any]] = {}
     for f in ap.parse_args().files:
-        models |= json.loads(f.read_text())["models"]
+        for mid, new in json.loads(f.read_text())["models"].items():
+            models[mid] = merge_entry(models.get(mid), new)
     print(
         "| модель | ступень | параметры | Belebele ru F1 / F2 (fp16) | Belebele kk F1 / F2 (fp16) | токенов/100 слов kk · ru | tok/s T4 |"
     )
