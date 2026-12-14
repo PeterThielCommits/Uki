@@ -239,6 +239,25 @@ def token_stats(tok: Any) -> dict[str, float]:
     return {"kk": k2.tokens_per_100_words(count, kk), "ru": k2.tokens_per_100_words(count, ru)}
 
 
+def save_dequantized(model: Any, out: Path) -> None:
+    """Write the dequantized weights as plain tensors. save_pretrained() re-quantizes an FP8 checkpoint on the way out
+    (1 byte per weight plus weight_scale_inv), which bitsandbytes then reads as bf16: garbage (K2f2)."""
+    from safetensors.torch import save_file
+
+    out.mkdir(parents=True, exist_ok=True)
+    weights = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items() if "weight_scale_inv" not in k}
+    if any(v.dtype.itemsize < 2 for v in weights.values() if v.is_floating_point()):
+        raise ValueError("the reference still holds 8-bit weights: not a dequantized model")
+    if model.config.tie_word_embeddings if hasattr(model.config, "tie_word_embeddings") else False:
+        weights.pop("lm_head.weight", None)
+    save_file(weights, str(out / "model.safetensors"), metadata={"format": "pt"})
+    cfg = copy.deepcopy(model.config)
+    for obj in (cfg, getattr(cfg, "text_config", None)):
+        if obj is not None and hasattr(obj, "quantization_config"):
+            delattr(obj, "quantization_config")
+    cfg.save_pretrained(out)
+
+
 def load_sharded(mid: str, rev: str, dtype: Any) -> Any:
     from transformers import AutoModelForImageTextToText
 
@@ -309,10 +328,7 @@ def main(argv: list[str] | None = None) -> None:
                 ref_lp = ref_logprobs(model, tok, texts)
                 src, src_rev = mid, c.revision
                 if args.dequantized_dir:
-                    for cfg_obj in (model.config, getattr(model.config, "text_config", None)):
-                        if cfg_obj is not None and hasattr(cfg_obj, "quantization_config"):
-                            delattr(cfg_obj, "quantization_config")
-                    model.save_pretrained(args.dequantized_dir)
+                    save_dequantized(model, args.dequantized_dir)
                     src, src_rev = str(args.dequantized_dir), None
                 if args.free_ref:
                     model = None
