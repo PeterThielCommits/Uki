@@ -26,6 +26,11 @@ def _zero_width(m: re.Match[str]) -> str:
     return ""
 
 
+def drop_zero_width(text: str) -> str:
+    """Remove zero-width characters (an emoji-joining ZWJ stays); nothing else is touched."""
+    return _ZERO_WIDTH.sub(_zero_width, text)
+
+
 def normalize_text(text: str) -> str:
     out = unicodedata.normalize("NFC", text)
     out = _ZERO_WIDTH.sub(_zero_width, out).replace("\r\n", "\n").replace("\r", "\n")

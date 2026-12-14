@@ -13,6 +13,7 @@ Every folded character keeps the [start, end) range of the original text it came
 
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -65,6 +66,8 @@ def _is_iin(run: str) -> bool:
 
 
 def _is_digit(ch: str) -> bool:
+    if ch.isascii():  # fast path (the bulk of a chat): only 0-9 are ASCII digits, and NFKC leaves ASCII alone
+        return "0" <= ch <= "9"
     return unicodedata.decimal(ch, None) is not None or unicodedata.normalize("NFKC", ch)[:1].isdigit()
 
 
@@ -73,6 +76,9 @@ def _dropped(text: str) -> frozenset[int]:
     out: set[int] = set()
     after_digit = False
     for i, ch in enumerate(text):
+        if ch.isascii():  # no ASCII char is a mark (Mn/Me) or a format char (Cf): it only decides `after_digit`
+            after_digit = "0" <= ch <= "9"
+            continue
         cat = unicodedata.category(ch)
         if cat in _MARKS and after_digit:
             out.add(i)
@@ -83,7 +89,10 @@ def _dropped(text: str) -> frozenset[int]:
     return frozenset(out)
 
 
+@functools.lru_cache(maxsize=8192)  # pure function of (char, flag); non-ASCII folds are the costly ones
 def _fold_char(ch: str, is_homo: bool) -> str | None:
+    if ch.isascii():  # ASCII is never Cf, never a non-ASCII digit, and fold_punct / NFKC leave it unchanged
+        return _HOMO[ch] if is_homo else ch
     if unicodedata.category(ch) == "Cf":
         return None
     if is_homo:

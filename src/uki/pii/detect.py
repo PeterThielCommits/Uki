@@ -324,6 +324,7 @@ _ENDINGS_KK = ("га", "ге", "ка", "на", "не", "нын", "нин", "ды
 _VOWELS = frozenset("аеиоуыэюя")
 
 
+@functools.lru_cache(maxsize=8192)  # pure per-character fold; a night sees a few hundred distinct characters
 def _name_char(ch: str) -> str:
     base = unicodedata.normalize("NFD", ch)[:1] or ch
     return base.translate(_NAME_FOLD).translate(_LATIN_LOOKALIKE)
