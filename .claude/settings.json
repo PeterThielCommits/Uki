@@ -1,0 +1,18 @@
+{
+  "extraKnownMarketplaces": {
+    "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } },
+    "impeccable": { "source": { "source": "github", "repo": "pbakaus/impeccable" } },
+    "addy-agent-skills": { "source": { "source": "github", "repo": "addyosmani/agent-skills" } },
+    "hyperframes": { "source": { "source": "github", "repo": "heygen-com/hyperframes" } },
+    "gstack": { "source": { "source": "github", "repo": "garrytan/gstack" } },
+    "ffmpeg-skill": { "source": { "source": "github", "repo": "kajisho5/ffmpeg-skill" } }
+  },
+  "enabledPlugins": {
+    "ponytail@ponytail": true,
+    "impeccable@impeccable": true,
+    "agent-skills@addy-agent-skills": true,
+    "hyperframes@hyperframes": true,
+    "gstack@gstack": true,
+    "ffmpeg-skill@ffmpeg-skill": true
+  }
+}
