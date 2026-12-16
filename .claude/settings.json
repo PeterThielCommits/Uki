@@ -5,7 +5,8 @@
     "addy-agent-skills": { "source": { "source": "github", "repo": "addyosmani/agent-skills" } },
     "hyperframes": { "source": { "source": "github", "repo": "heygen-com/hyperframes" } },
     "gstack": { "source": { "source": "github", "repo": "garrytan/gstack" } },
-    "ffmpeg-skill": { "source": { "source": "github", "repo": "kajisho5/ffmpeg-skill" } }
+    "ffmpeg-skill": { "source": { "source": "github", "repo": "kajisho5/ffmpeg-skill" } },
+    "ecc": { "source": { "source": "github", "repo": "affaan-m/ecc" } }
   },
   "enabledPlugins": {
     "ponytail@ponytail": true,
@@ -13,6 +14,7 @@
     "agent-skills@addy-agent-skills": true,
     "hyperframes@hyperframes": true,
     "gstack@gstack": true,
-    "ffmpeg-skill@ffmpeg-skill": true
+    "ffmpeg-skill@ffmpeg-skill": true,
+    "ecc@ecc": true
   }
 }
