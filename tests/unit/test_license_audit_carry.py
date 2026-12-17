@@ -44,3 +44,13 @@ def test_missing_runtime_package_is_never_carried() -> None:
 def test_render_round_trips() -> None:
     rows, _ = build_rows({}, parse_rows(PREV))
     assert parse_rows(render(rows))[("lab only", "torch")] == rows[[r[1] for r in rows].index("torch")]
+
+
+def test_cut_license_keeps_the_deciding_alternative() -> None:
+    long = "License agreement for matplotlib versions 1.3.0 and later " + "=" * 60 + " 1. This LICENSE AGREEMENT ..."
+    pkgs = {"matplotlib": _pkg("matplotlib", "3.11.2", f"{long}; Python Software Foundation License")}
+    rows, _ = build_rows(pkgs, {})
+    row = next(r for r in rows if r[1] == "matplotlib")
+    assert row[4] == "green" and len(row[3]) <= 80
+    carried, _ = build_rows({}, parse_rows(render(rows)))
+    assert next(r for r in carried if r[1] == "matplotlib") == row
