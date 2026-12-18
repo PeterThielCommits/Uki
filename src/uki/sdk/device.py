@@ -243,12 +243,15 @@ def ask(cfg: DeviceConfig, query: str, k: int = 5) -> tuple[Answer, ...]:
         return tuple(Answer(h.record_id, h.text, h.score) for h in hits)
 
 
+def _inbox_names(cfg: DeviceConfig) -> list[str]:
+    if not cfg.inbox.is_dir():
+        return []
+    return sorted(p.name for p in cfg.inbox.iterdir() if _INBOX_NAME.fullmatch(p.name))
+
+
 def night_inbox(cfg: DeviceConfig) -> tuple[tuple[str, bytes], ...]:
     """Snapshot of the inbox for `NightDeps.inbox` (sorted, so the night is reproducible)."""
-    if not cfg.inbox.is_dir():
-        return ()
-    names = sorted(p.name for p in cfg.inbox.iterdir() if _INBOX_NAME.fullmatch(p.name))
-    return tuple((n, read_capped(cfg.inbox / n, cfg.limits.max_file_bytes)) for n in names)
+    return tuple((n, read_capped(cfg.inbox / n, cfg.limits.max_file_bytes)) for n in _inbox_names(cfg))
 
 
 def purge_inbox(cfg: DeviceConfig, report: Mapping[str, Any], snapshot: Sequence[tuple[str, bytes]]) -> int:
@@ -274,7 +277,7 @@ def status(cfg: DeviceConfig) -> dict[str, Any]:
             chunks = rag.count()
     dense = _load_dense(cfg)
     vectors = 0 if dense is None else len(dense.ids)
-    inbox = len(night_inbox(cfg))
+    inbox = len(_inbox_names(cfg))
     last: dict[str, Any] | None = None
     if (cfg.root / "morning.json").exists():
         m = io.read_json(cfg.root / "morning.json")

@@ -190,3 +190,15 @@ def test_whatsapp_export_imports_with_owner_names_and_keeps_contacts_out_of_rag(
     assert stored.suffix == ".txt" and "WhatsApp" not in stored.name
     no_owner = import_files(_cfg(tmp_path / "b"), (("chat.txt", wa.text.encode()),))
     assert no_owner.records == len(wa.expected) and no_owner.issues == {"E_OWNER_UNKNOWN": 1}
+
+
+def test_status_counts_files_without_reading_raw_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, NOTES[:1])
+    (cfg.inbox / "unrelated").touch()
+
+    def unexpected_read(*args):
+        pytest.fail("status must not load the raw inbox")
+
+    monkeypatch.setattr("uki.sdk.device.read_capped", unexpected_read)
+    assert status(cfg)["inbox_files"] == 1
