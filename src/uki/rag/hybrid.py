@@ -9,6 +9,7 @@ SQLite index; deleting a record deletes its vectors (right to be forgotten).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -120,20 +121,32 @@ class DenseIndex:
 
     def save(self, path: Path) -> None:
         meta = {"dim": self.dim, "ids": list(self.ids), "records": list(self.records)}
-        atomic_write(path.with_suffix(".json"), json.dumps(meta).encode())
         vecs = np.zeros((0, self.dim), np.float32) if self.vectors is None else self.vectors
-        atomic_write(path.with_suffix(".f32"), vecs.astype("<f4").tobytes())
+        raw = vecs.astype("<f4", copy=False).tobytes()
+        meta["vectors_sha256"] = hashlib.sha256(raw).hexdigest()
+        atomic_write(path.with_suffix(".json"), json.dumps(meta).encode())
+        atomic_write(path.with_suffix(".f32"), raw)
 
     @staticmethod
     def load(path: Path) -> DenseIndex:
         try:
             meta = json.loads(read_capped(path.with_suffix(".json"), 64 * 1024 * 1024))
             raw = read_capped(path.with_suffix(".f32"), _MAX_VECTORS_BYTES)
-            dim, ids, recs = int(meta["dim"]), tuple(meta["ids"]), tuple(meta["records"])
+            dim, chunks, records = meta["dim"], meta["ids"], meta["records"]
+            if (
+                type(dim) is not int or dim <= 0
+                or not isinstance(chunks, list) or not isinstance(records, list)
+                or not all(isinstance(item, str) and item for group in (chunks, records) for item in group)
+                or len(set(chunks)) != len(chunks)
+                or len(records) != len(chunks) or len(raw) != 4 * dim * len(chunks)
+                or ("vectors_sha256" in meta and meta["vectors_sha256"] != hashlib.sha256(raw).hexdigest())
+            ):
+                raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT)
+            ids, recs = tuple(chunks), tuple(records)
             vecs = np.frombuffer(raw, dtype="<f4").astype(np.float32).reshape(len(ids), dim)
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
             raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT) from None
-        if len(recs) != len(ids) or not np.isfinite(vecs).all():
+        if not np.isfinite(vecs).all():
             raise UkiError(ErrorCode.E_CHECKPOINT_CORRUPT)
         return DenseIndex(dim, ids, recs, vecs if ids else None)
 

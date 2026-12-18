@@ -39,7 +39,7 @@ _STANDARD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict
 
 
 def _redact(value: str, kind: str = "str") -> str:
-    digest = hmac.new(_KEY, value.encode("utf-8"), hashlib.sha256).hexdigest()[:8]
+    digest = hmac.new(_KEY, value.encode("utf-8", errors="surrogatepass"), hashlib.sha256).hexdigest()[:8]
     return f"<{kind}:len={len(value)},h={digest}>"
 
 
@@ -88,7 +88,9 @@ def _scrub_extras(record: logging.LogRecord) -> None:
 
 def _scrub_record(record: logging.LogRecord, trusted: frozenset[str]) -> None:
     if getattr(record, "_uki_scrubbed", None) == (record.msg, record.args):
-        return  # scrubbed and unchanged since; a changed msg/args is scrubbed again
+        # A later filter may attach diagnostics without touching the message.
+        record.exc_info = record.exc_text = record.stack_info = None
+        return
     msg = record.msg if isinstance(record.msg, str) else _redact(str(record.msg), "obj")
     args: tuple[Any, ...]
     if msg in trusted:

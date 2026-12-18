@@ -321,3 +321,16 @@ def test_zip_member_with_wrong_crc_is_a_parse_failure() -> None:
     blob[pos] ^= 0xFF  # flip one byte of the stored data: the header's CRC no longer matches
     res = import_bytes("x.zip", bytes(blob), CTX)
     assert res.records == () and res.issues[0].code is ErrorCode.E_PARSE_FAILED
+
+
+@pytest.mark.parametrize("hour", ["00", "13", "25"])
+def test_invalid_twelve_hour_time_does_not_wrap(hour: str) -> None:
+    res, _ = _parse(f"12/31/25, {hour}:00 PM - Айгерим: invalid\n12/31/25, 12:01 PM - Айгерим: ok")
+    assert [r.ts for r in res.records] == ["2025-12-31T12:01:00"]
+    assert [i.index for i in res.issues] == [0]
+
+
+def test_invalid_day_does_not_switch_the_whole_export_to_year_first() -> None:
+    res, _ = _parse("32.12.25, 12:00 - Айгерим: invalid\n31.12.25, 12:01 - Айгерим: ok")
+    assert [r.text for r in res.records] == ["ok"]
+    assert [i.index for i in res.issues] == [0]

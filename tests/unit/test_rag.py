@@ -187,3 +187,12 @@ def test_chunk_ids_and_texts_follow_insertion_order_and_forget_deleted_records(r
     assert list(idx.iter_texts()) == [h.text for c, _ in ids for h in idx.get([c])]
     idx.delete_record(ru.id)
     assert {r for _, r in idx.chunk_ids()} == {kk.id} and all("Спрос" not in t for t in idx.iter_texts())
+
+
+def test_overlapping_chunks_remain_excluded_until_the_secret_ends(rag) -> None:
+    idx = rag()
+    text = "alpha beta gamma delta 4111 1111 1111 1111 apple pear lemon plum"
+    rec = _rec(text)
+    report = idx.add_record(rec, max_tokens=4, overlap=0.75)
+    assert report.added == 2 and report.skipped_secret == 7
+    assert set(idx.iter_texts()) == {"alpha beta gamma delta", "apple pear lemon plum"}

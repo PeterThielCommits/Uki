@@ -190,3 +190,38 @@ def test_whatsapp_export_imports_with_owner_names_and_keeps_contacts_out_of_rag(
     assert stored.suffix == ".txt" and "WhatsApp" not in stored.name
     no_owner = import_files(_cfg(tmp_path / "b"), (("chat.txt", wa.text.encode()),))
     assert no_owner.records == len(wa.expected) and no_owner.issues == {"E_OWNER_UNKNOWN": 1}
+
+
+def test_status_counts_files_without_reading_raw_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, NOTES[:1])
+    (cfg.inbox / "unrelated").touch()
+
+    def unexpected_read(*args):
+        pytest.fail("status must not load the raw inbox")
+
+    monkeypatch.setattr("uki.sdk.device.read_capped", unexpected_read)
+    assert status(cfg)["inbox_files"] == 1
+
+
+def test_purge_skips_file_replaced_with_symlink(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, NOTES[:1])
+    snapshot = night_inbox(cfg)
+    name, data = snapshot[0]
+    original = cfg.inbox / name
+    target = tmp_path / "external"
+    target.write_bytes(data)
+    original.unlink()
+    original.symlink_to(target)
+    assert purge_inbox(cfg, {"completed": list(PHASES)}, snapshot) == 0
+    assert original.is_symlink()
+
+
+def test_bridge_accepts_integer_valued_json_number_for_k(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, [("note.txt", b"offline retrieval")])
+    req = _req("ask", {"query": "offline", "k": 1.0})
+    assert is_valid("sdk_request.v1", json.loads(req))
+    out = json.loads(Bridge(cfg).handle(req))
+    assert out["ok"] and len(out["result"]["hits"]) == 1

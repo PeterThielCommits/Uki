@@ -157,8 +157,13 @@ def _load_dense(cfg: DeviceConfig) -> DenseIndex | None:
     meta, vecs, model = (cfg.dense_path.with_suffix(s) for s in (".json", ".f32", ".model"))
     if cfg.embedder is None or not meta.exists() or not vecs.exists():
         return None
-    if cfg.embedder_id is not None and (not model.exists() or model.read_text("utf-8") != cfg.embedder_id):
-        return None
+    if cfg.embedder_id is not None:
+        expected = cfg.embedder_id.encode()
+        try:
+            if read_capped(model, len(expected)) != expected:
+                return None
+        except UkiError:
+            return None
     m, v = meta.stat(), vecs.stat()
     stamp = (m.st_ino, m.st_mtime_ns, m.st_size, v.st_ino, v.st_mtime_ns, v.st_size)  # atomic_write: new inode
     cached = _DENSE.get(str(cfg.dense_path))
@@ -243,12 +248,15 @@ def ask(cfg: DeviceConfig, query: str, k: int = 5) -> tuple[Answer, ...]:
         return tuple(Answer(h.record_id, h.text, h.score) for h in hits)
 
 
+def _inbox_names(cfg: DeviceConfig) -> list[str]:
+    if not cfg.inbox.is_dir():
+        return []
+    return sorted(p.name for p in cfg.inbox.iterdir() if _INBOX_NAME.fullmatch(p.name))
+
+
 def night_inbox(cfg: DeviceConfig) -> tuple[tuple[str, bytes], ...]:
     """Snapshot of the inbox for `NightDeps.inbox` (sorted, so the night is reproducible)."""
-    if not cfg.inbox.is_dir():
-        return ()
-    names = sorted(p.name for p in cfg.inbox.iterdir() if _INBOX_NAME.fullmatch(p.name))
-    return tuple((n, read_capped(cfg.inbox / n, cfg.limits.max_file_bytes)) for n in names)
+    return tuple((n, read_capped(cfg.inbox / n, cfg.limits.max_file_bytes)) for n in _inbox_names(cfg))
 
 
 def purge_inbox(cfg: DeviceConfig, report: Mapping[str, Any], snapshot: Sequence[tuple[str, bytes]]) -> int:
@@ -259,8 +267,13 @@ def purge_inbox(cfg: DeviceConfig, report: Mapping[str, Any], snapshot: Sequence
     removed = 0
     for name, data in snapshot:
         path = cfg.inbox / name
-        if _INBOX_NAME.fullmatch(name) and path.is_file() and hashlib.sha256(path.read_bytes()).digest() == \
-                hashlib.sha256(data).digest():  # fmt: skip
+        if not _INBOX_NAME.fullmatch(name):
+            continue
+        try:
+            current = read_capped(path, len(data))
+        except UkiError:  # removed, replaced or no longer a regular file
+            continue
+        if current == data:
             path.unlink()
             removed += 1
     return removed
@@ -274,7 +287,7 @@ def status(cfg: DeviceConfig) -> dict[str, Any]:
             chunks = rag.count()
     dense = _load_dense(cfg)
     vectors = 0 if dense is None else len(dense.ids)
-    inbox = len(night_inbox(cfg))
+    inbox = len(_inbox_names(cfg))
     last: dict[str, Any] | None = None
     if (cfg.root / "morning.json").exists():
         m = io.read_json(cfg.root / "morning.json")

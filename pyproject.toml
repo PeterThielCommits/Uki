@@ -56,3 +56,6 @@ strict = true
 ignore_missing_imports = true
 files = ["src/uki"]
 exclude = ["src/uki/lab/"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "uki/schemas"

@@ -63,7 +63,7 @@ class Bridge:
         return asdict(device.import_files(self._cfg, files))
 
     def _ask(self, params: dict[str, Any]) -> dict[str, Any]:
-        hits = device.ask(self._cfg, params["query"], params.get("k", 5))
+        hits = device.ask(self._cfg, params["query"], int(params.get("k", 5)))
         return {"hits": [asdict(h) for h in hits]}
 
     def _status(self, _params: dict[str, Any]) -> dict[str, Any]:

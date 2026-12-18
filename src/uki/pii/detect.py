@@ -10,6 +10,7 @@ import functools
 import math
 import re
 import unicodedata
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ _DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,{_RUN_MAX_DIGITS - 1}}}")
 _RUN_OVERLAP = 19  # longest card: a number cut by the cap of one match lies wholly inside the next one
 _HG = "[OoОоlI|З]"  # letter look-alikes of 0/1/3 (fold.py digitizes them only *inside* a number)
 _HG_DIGIT = {"O": "0", "o": "0", "О": "0", "о": "0", "l": "1", "I": "1", "|": "1", "З": "3"}
+_LOOKALIKE = re.compile(_HG)
 _EDGE_EXT = re.compile(
     rf"(?<![^\W\d_])(?P<lead>(?:{_HG}{SEP}{{0,3}}){{0,4}})"
     rf"(?P<core>\d(?:{SEP}{{0,3}}(?:\d|{_HG}(?=(?:{SEP}{{0,3}}{_HG}){{0,2}}{SEP}{{0,3}}\d))){{2,40}})"
@@ -153,7 +155,14 @@ def _window_hits(digits: str, text: str, pos: list[int]) -> list[tuple[int, int,
 
     hits = [(s, s + length, "card") for length in _CARD_WINDOWS for s in range(n - length + 1)
             if digits[s] in "23456" and luhn_ok(digits[s : s + length])]  # fmt: skip
-    hits += [(s, s + 12, "iin") for s in range(n - 11) if iin_ok(digits[s : s + 12])]
+    # Repeated windows need only one checksum. Keep the cache local to this bounded run.
+    valid_iin: dict[str, bool] = {}
+    for s in range(n - 11):
+        candidate = digits[s : s + 12]
+        if candidate not in valid_iin:
+            valid_iin[candidate] = iin_ok(candidate)
+        if valid_iin[candidate]:
+            hits.append((s, s + 12, "iin"))
     hits += [(s, s + 11, "phone") for s in range(n - 10) if digits[s] in "78" and bounded(s, s + 10)]
     return hits
 
@@ -222,7 +231,11 @@ def _edge_spans(view: FoldedView) -> Iterable[Span]:
     outranks a preposition, but an OTP has no checksum, so `смс о 300` stays text.
     """
     text = view.folded
+    if not _LOOKALIKE.search(text):
+        return
     for m in _EDGE_EXT.finditer(text):
+        if not _LOOKALIKE.search(text, m.start(), m.end()):
+            continue  # the plain number pass already covered this entire match
         lead, tail = m.group("lead"), m.group("tail")
         g0 = m.start("core") - _split_glued(lead, glued_at_end=True)
         g1 = m.end("core") + _split_glued(tail, glued_at_end=False)
@@ -376,8 +389,10 @@ def canonical_name(found: str, names: Iterable[str]) -> str | None:
 
 
 def _name_spans(view: FoldedView, names: Iterable[str]) -> Iterable[Span]:
-    text, keep = _name_view(view.folded)
     patterns = {rx for rx in (_name_regex(n) for n in names) if rx is not None}
+    if not patterns:
+        return
+    text, keep = _name_view(view.folded)
     for pat in sorted(patterns, key=lambda rx: len(rx.pattern), reverse=True):
         for m in pat.finditer(text):
             a, b = keep[m.start()], keep[m.end() - 1] + 1
@@ -409,9 +424,11 @@ def _merge(spans: list[Span]) -> list[Span]:
 def _subtract(span: Span, cuts: list[Span], text: str) -> list[Span]:
     """`span` minus the (sorted, disjoint) `cuts`; whitespace-only remainders are not worth a label."""
     pieces, pos = [], span.start
-    for c in cuts:
-        if c.end <= pos or c.start >= span.end:
-            continue
+    first = bisect_right(cuts, pos, key=lambda cut: cut.end)
+    for index in range(first, len(cuts)):
+        c = cuts[index]
+        if c.start >= span.end:
+            break
         if c.start > pos:
             pieces.append(Span(pos, c.start, span.type, span.detector, span.merged))
         pos = max(pos, c.end)
