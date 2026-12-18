@@ -30,7 +30,7 @@ class Bridge:
         self._cfg = cfg
         self._methods: dict[str, Callable[[dict[str, Any]], Any]] = {
             "import": self._import, "ask": self._ask, "status": self._status, "forget": self._forget,
-            "undo": self._undo,
+            "undo": self._undo, "preview": self._preview,
         }  # fmt: skip
 
     def handle(self, request: str) -> str:
@@ -53,14 +53,22 @@ class Bridge:
             out = {"v": SDK_VERSION, "id": req_id, "ok": False, "error": ErrorCode.E_BACKEND_ERROR.value}
         return json.dumps(out, ensure_ascii=False, sort_keys=True)
 
-    def _import(self, params: dict[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    def _decode_files(params: dict[str, Any]) -> list[tuple[str, bytes]]:
         files = []
         for f in params["files"]:
             try:
                 files.append((f["name"], base64.b64decode(f["data_b64"], validate=True)))
             except (binascii.Error, ValueError):
                 raise UkiError(ErrorCode.E_SCHEMA_INVALID) from None
-        return asdict(device.import_files(self._cfg, files))
+        return files
+
+    def _preview(self, params: dict[str, Any]) -> dict[str, Any]:
+        previews = device.preview_files(self._cfg, self._decode_files(params))
+        return {"files": [asdict(item) for item in previews]}
+
+    def _import(self, params: dict[str, Any]) -> dict[str, Any]:
+        return asdict(device.import_files(self._cfg, self._decode_files(params)))
 
     def _ask(self, params: dict[str, Any]) -> dict[str, Any]:
         hits = device.ask(self._cfg, params["query"], int(params.get("k", 5)))
