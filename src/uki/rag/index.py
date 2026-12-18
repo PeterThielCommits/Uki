@@ -182,7 +182,14 @@ class RagIndex:
         split by a chunk boundary still removes every chunk that touches it."""
         secrets = [s for s in detect_spans(record.text) if s.type in SECRET_TYPES]
         chunks = chunk_record(record, max_tokens=max_tokens, overlap=overlap)
-        keep = [c for c in chunks if not any(s.start < c.end and c.start < s.end for s in secrets)]
+        # Both lists are in source order. A secret can intersect several overlapping chunks.
+        keep = []
+        first = 0
+        for chunk in chunks:
+            while first < len(secrets) and secrets[first].end <= chunk.start:
+                first += 1
+            if first == len(secrets) or secrets[first].start >= chunk.end:
+                keep.append(chunk)
         report = self._add_chunks(keep)
         return AddReport(report.added, report.skipped_secret + len(chunks) - len(keep), report.duplicates)
 
