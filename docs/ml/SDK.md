@@ -14,6 +14,11 @@ sequenceDiagram
     participant B as Bridge (ядро Uki)
     participant N as Ночь (NightRunner)
     U->>A: выбирает экспорт Telegram, заметки
+    opt Проверка перед импортом
+        A->>B: preview {files}
+        B-->>A: число записей, категории данных и судьба оригинала для каждого файла
+        U->>A: подтверждает выбор файлов или отменяет импорт
+    end
     A->>B: import {files: [{name, data_b64}]}
     B-->>A: счётчики: records, chunks_indexed, files_kept
     U->>A: «когда встреча с куратором?»
@@ -32,6 +37,7 @@ sequenceDiagram
 
 | method | params | result |
 |---|---|---|
+| `preview` | те же `files`, что для `import` | `files` — отчёты в порядке запроса, без имён файлов и текста |
 | `import` | `files`: 1–64 объектов `{name, data_b64}` (`.json` экспорт Telegram, `.txt`, `.md`, `.pdf`, `.docx`) | `files`, `files_kept`, `records`, `records_dropped_secrets`, `chunks_indexed`, `chunks_skipped_secret`, `issues` (код → число), `chunks_embedded` (новые плотные векторы; 0 без эмбеддера) |
 | `ask` | `query` 1–1024 символа, `k` 1–20 (по умолчанию 5) | `hits`: `[{record_id, text, score}]` |
 | `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`: как рантайм приложения декодирует ответ, ADR-0029), `retrieval` (`hybrid` / `bm25`), `dense_chunks` |
@@ -41,6 +47,32 @@ sequenceDiagram
 Ответ всегда содержит `v` = 1 и `id` из запроса. Успех: `ok: true` и `result`; ошибка: `ok: false` и `error` — один из
 закрытых кодов `E_*` (`uki.core.errors.ErrorCode`). Текста ошибки нет намеренно: показывайте пользователю свою
 локализованную строку по коду.
+
+## Проверка приватности до импорта
+
+Вызовите `preview` перед сохранением. В Python тот же отчёт возвращает `uki.sdk.preview_files(cfg, files)`.
+Проверка работает локально, не создаёт очередь ночного обучения, не меняет индекс и не вызывает эмбеддер.
+Приложение сопоставляет отчёты с файлами по позиции. Для `id` используйте нейтральный идентификатор, так как мост возвращает его в ответе.
+
+```json
+{"v":1,"id":"p1","method":"preview","params":{"files":[{"name":"note.txt","data_b64":"YWxleEBleGFtcGxlLm9yZw=="}]}}
+```
+
+```json
+{"v":1,"id":"p1","ok":true,"result":{"files":[{"records":1,"records_dropped_secrets":0,"would_keep_original":true,"detections":{"email":1},"issues":{}}]}}
+```
+
+В примере детектор нашёл адрес электронной почты. При импорте в поиск попадёт очищенный текст.
+**Если `would_keep_original` равно `true`, Uki сохранит исходный файл целиком для ночной обработки.**
+Так происходит, когда хотя бы одна запись прошла фильтр. Оригинал может содержать и исключённые сообщения.
+После успешной ночи приложение удаляет обработанные оригиналы через `purge_inbox`.
+
+- `records` — число разобранных записей до фильтрации. `records_dropped_secrets` показывает, сколько из них фильтр исключит.
+- `detections` учитывает срабатывания по категориям, включая исключённые записи. Пустой словарь не гарантирует отсутствия личных данных.
+- `issues` содержит коды и число ошибок разбора конкретного файла. При неверном Base64 мост отклоняет весь запрос.
+
+После подтверждения вызовите `import` только для выбранных файлов с теми же байтами и настройками.
+При отмене ничего вызывать не нужно. Импорт повторно проверяет данные. Предпросмотр не оценивает число новых фрагментов с учётом дубликатов.
 
 ## Пример
 
