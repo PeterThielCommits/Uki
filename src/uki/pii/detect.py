@@ -10,6 +10,7 @@ import functools
 import math
 import re
 import unicodedata
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -420,9 +421,11 @@ def _merge(spans: list[Span]) -> list[Span]:
 def _subtract(span: Span, cuts: list[Span], text: str) -> list[Span]:
     """`span` minus the (sorted, disjoint) `cuts`; whitespace-only remainders are not worth a label."""
     pieces, pos = [], span.start
-    for c in cuts:
-        if c.end <= pos or c.start >= span.end:
-            continue
+    first = bisect_right(cuts, pos, key=lambda cut: cut.end)
+    for index in range(first, len(cuts)):
+        c = cuts[index]
+        if c.start >= span.end:
+            break
         if c.start > pos:
             pieces.append(Span(pos, c.start, span.type, span.detector, span.merged))
         pos = max(pos, c.end)
