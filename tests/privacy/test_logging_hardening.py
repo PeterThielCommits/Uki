@@ -63,3 +63,17 @@ def test_static_no_dynamic_log_templates() -> None:
                     if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
                         offenders.append(f"{py.name}:{node.lineno}")
     assert offenders == []
+
+
+def test_filter_drops_diagnostics_attached_after_factory() -> None:
+    record = get_logger("uki.t").makeRecord("uki.t", logging.INFO, "", 0, "ok", (), None)
+    record.exc_text = record.stack_info = "private diagnostics"
+    record.exc_info = (ValueError, ValueError("private"), None)
+    logging_scrub.ScrubFilter().filter(record)
+    assert "private" not in logging.Formatter().format(record)
+
+
+def test_redaction_handles_unpaired_surrogates(stream) -> None:
+    get_logger("uki.t").info("source %s", "private\ud800")
+    assert "private" not in stream.getvalue()
+    assert "<str:" in stream.getvalue()
