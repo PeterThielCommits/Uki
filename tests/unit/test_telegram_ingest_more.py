@@ -53,3 +53,11 @@ def test_chat_over_message_limit_is_skipped_others_kept(tg_export: dict) -> None
 def test_json_without_chats_is_a_parse_failure() -> None:
     res = import_bytes("result.json", b'{"about": "x"}', CTX)
     assert res.issues[0].code is ErrorCode.E_PARSE_FAILED
+
+
+def test_numeric_unix_timestamp_and_platform_range_error_are_local_to_message() -> None:
+    base = {"type": "message", "text": "ok", "from_id": "user1"}
+    messages = [{**base, "id": i, "date_unixtime": ts} for i, ts in enumerate([1700000000, "999999999999999999", True])]
+    res = import_bytes("result.json", json.dumps({"messages": messages}).encode(), CTX)
+    assert [rec.ts for rec in res.records] == ["2023-11-14T22:13:20Z", "1970-01-01T00:00:00Z"]
+    assert [i.index for i in res.issues] == [1]

@@ -38,7 +38,7 @@ def flatten_text(text: Any) -> str:
 
 def _ts(msg: Mapping[str, Any]) -> str:
     unix = msg.get("date_unixtime")
-    if isinstance(unix, str) and unix.isdigit():
+    if type(unix) is int or (isinstance(unix, str) and unix.isdecimal()):
         return dt.datetime.fromtimestamp(int(unix), dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     date = msg.get("date")
     stamp = f"{date}Z" if isinstance(date, str) and len(date) == 19 else ""
@@ -145,7 +145,7 @@ def _parse_chat(
                 source_type="telegram", ctx=ctx, loc={"chat": chat_id, "message": msg.get("id", i)}, text=text,
                 ts=_ts(msg), role="user" if is_owner(from_id, ctx.owner_id) else "other", author_id=from_id or None, meta=meta,
             )  # fmt: skip
-        except (UkiError, TypeError, ValueError, OverflowError):
+        except (UkiError, TypeError, ValueError, OverflowError, OSError):
             issues.append(ImportIssue(ErrorCode.E_PARSE_FAILED, start_index + i))
             continue
         ids_by_msg[mid] = rec.id
