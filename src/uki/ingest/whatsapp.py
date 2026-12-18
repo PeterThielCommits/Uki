@@ -105,6 +105,8 @@ def _clean_line(line: str) -> str:
 def _hour24(hh: int, ampm: str | None) -> int:
     if not ampm:
         return hh
+    if not 1 <= hh <= 12:
+        return 24  # _stamp rejects the invalid hour instead of wrapping it modulo 12
     pm = ampm.strip().lower().startswith("p")
     return (hh % 12) + (12 if pm else 0)
 
@@ -184,12 +186,17 @@ def _backward_steps(msgs: Sequence[WaMessage], order: DateOrder) -> int:
 def date_order(msgs: Sequence[WaMessage], twelve_hour: bool) -> DateOrder:
     """Day-first or month-first for the whole file: a field > 12 decides; else the order whose timeline runs
     forward; a tie (every date has day <= 12) goes to month-first only for 12-hour US-style exports."""
-    if any(m.date[0] > 31 for m in msgs):
-        return "ymd"
-    if any(m.date[0] > 12 for m in msgs):
-        return "dmy"
-    if any(m.date[1] > 12 for m in msgs):
-        return "mdy"
+    votes: Counter[DateOrder] = Counter()
+    for msg in msgs:
+        a, b, _ = msg.date
+        if a >= 1000 and _stamp(msg, "ymd"):
+            votes["ymd"] += 1
+        elif 12 < a <= 31 and _stamp(msg, "dmy"):
+            votes["dmy"] += 1
+        elif 12 < b <= 31 and _stamp(msg, "mdy"):
+            votes["mdy"] += 1
+    if votes:
+        return votes.most_common(1)[0][0]
     dmy, mdy = _backward_steps(msgs, "dmy"), _backward_steps(msgs, "mdy")
     if dmy != mdy:
         return "dmy" if dmy < mdy else "mdy"
