@@ -257,3 +257,24 @@ def test_hybrid_returns_k_hits_even_when_the_dense_index_lists_a_chunk_the_lexic
     with RagIndex(str(tmp_path / "rag.sqlite")) as rag:
         hits = HybridRetriever(rag, orphan, emb).search("футбол", k=3)
     assert len(hits) == 3 and "ghost" not in {h.chunk_id for h in hits}
+
+
+@pytest.mark.parametrize("damage", ["same-size", "duplicate", "invalid-id", "dimension"])
+def test_damaged_dense_index_falls_back_then_rebuilds(tmp_path: Path, damage: str) -> None:
+    cfg = _cfg(tmp_path, Topics())
+    import_files(cfg, NOTES)
+    path = tmp_path / "dense.json"
+    meta = json.loads(path.read_bytes())
+    if damage == "same-size":
+        vectors = tmp_path / "dense.f32"
+        vectors.write_bytes(bytes(vectors.stat().st_size))
+    elif damage == "duplicate":
+        meta["ids"][1] = meta["ids"][0]
+    elif damage == "invalid-id":
+        meta["records"][0] = []
+    else:
+        meta["dim"] = -1
+    path.write_text(json.dumps(meta))
+    assert status(cfg)["retrieval"] == "bm25"
+    assert import_files(cfg, NOTES[:1]).chunks_embedded == len(_lexical_ids(tmp_path))
+    assert status(cfg)["retrieval"] == "hybrid"
