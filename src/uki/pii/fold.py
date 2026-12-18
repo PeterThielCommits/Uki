@@ -43,6 +43,8 @@ class FoldedView:
 
 def _homoglyph_positions(text: str) -> frozenset[int]:
     """Look-alike positions strictly between the first and last real digit of a number-like run."""
+    if not any(c in text for c in _HOMO):
+        return frozenset()
     out: set[int] = set()
     for m in _DIGITISH_RUN.finditer(text):
         run = m.group(0)
@@ -117,6 +119,10 @@ def fold_for_detection(text: str) -> FoldedView:
     homo = _homoglyph_positions(text)
     numbers = number_words(text)
     skip = _dropped(text) | _commas_between_number_words(text, [(n.start, n.end) for n in numbers])
+
+    if text.isascii() and not (homo or numbers or skip):
+        offsets = tuple(range(len(text) + 1))
+        return FoldedView(text, text, offsets[:-1], offsets[1:])
 
     def push(i: int) -> None:
         out = None if i in skip else _fold_char(text[i], i in homo)

@@ -153,7 +153,14 @@ def _window_hits(digits: str, text: str, pos: list[int]) -> list[tuple[int, int,
 
     hits = [(s, s + length, "card") for length in _CARD_WINDOWS for s in range(n - length + 1)
             if digits[s] in "23456" and luhn_ok(digits[s : s + length])]  # fmt: skip
-    hits += [(s, s + 12, "iin") for s in range(n - 11) if iin_ok(digits[s : s + 12])]
+    # Repeated windows need only one checksum. Keep the cache local to this bounded run.
+    valid_iin: dict[str, bool] = {}
+    for s in range(n - 11):
+        candidate = digits[s : s + 12]
+        if candidate not in valid_iin:
+            valid_iin[candidate] = iin_ok(candidate)
+        if valid_iin[candidate]:
+            hits.append((s, s + 12, "iin"))
     hits += [(s, s + 11, "phone") for s in range(n - 10) if digits[s] in "78" and bounded(s, s + 10)]
     return hits
 
@@ -222,6 +229,8 @@ def _edge_spans(view: FoldedView) -> Iterable[Span]:
     outranks a preposition, but an OTP has no checksum, so `смс о 300` stays text.
     """
     text = view.folded
+    if not any(c in text for c in _HG_DIGIT):
+        return
     for m in _EDGE_EXT.finditer(text):
         lead, tail = m.group("lead"), m.group("tail")
         g0 = m.start("core") - _split_glued(lead, glued_at_end=True)
@@ -376,8 +385,10 @@ def canonical_name(found: str, names: Iterable[str]) -> str | None:
 
 
 def _name_spans(view: FoldedView, names: Iterable[str]) -> Iterable[Span]:
-    text, keep = _name_view(view.folded)
     patterns = {rx for rx in (_name_regex(n) for n in names) if rx is not None}
+    if not patterns:
+        return
+    text, keep = _name_view(view.folded)
     for pat in sorted(patterns, key=lambda rx: len(rx.pattern), reverse=True):
         for m in pat.finditer(text):
             a, b = keep[m.start()], keep[m.end() - 1] + 1
