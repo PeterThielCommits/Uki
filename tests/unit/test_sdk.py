@@ -202,3 +202,17 @@ def test_status_counts_files_without_reading_raw_contents(tmp_path: Path, monkey
 
     monkeypatch.setattr("uki.sdk.device.read_capped", unexpected_read)
     assert status(cfg)["inbox_files"] == 1
+
+
+def test_purge_skips_file_replaced_with_symlink(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, NOTES[:1])
+    snapshot = night_inbox(cfg)
+    name, data = snapshot[0]
+    original = cfg.inbox / name
+    target = tmp_path / "external"
+    target.write_bytes(data)
+    original.unlink()
+    original.symlink_to(target)
+    assert purge_inbox(cfg, {"completed": list(PHASES)}, snapshot) == 0
+    assert original.is_symlink()

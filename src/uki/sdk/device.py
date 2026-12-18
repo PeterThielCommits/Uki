@@ -262,8 +262,13 @@ def purge_inbox(cfg: DeviceConfig, report: Mapping[str, Any], snapshot: Sequence
     removed = 0
     for name, data in snapshot:
         path = cfg.inbox / name
-        if _INBOX_NAME.fullmatch(name) and path.is_file() and hashlib.sha256(path.read_bytes()).digest() == \
-                hashlib.sha256(data).digest():  # fmt: skip
+        if not _INBOX_NAME.fullmatch(name):
+            continue
+        try:
+            current = read_capped(path, len(data))
+        except UkiError:  # removed, replaced or no longer a regular file
+            continue
+        if current == data:
             path.unlink()
             removed += 1
     return removed
