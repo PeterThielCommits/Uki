@@ -216,3 +216,12 @@ def test_purge_skips_file_replaced_with_symlink(tmp_path: Path) -> None:
     original.symlink_to(target)
     assert purge_inbox(cfg, {"completed": list(PHASES)}, snapshot) == 0
     assert original.is_symlink()
+
+
+def test_bridge_accepts_integer_valued_json_number_for_k(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    import_files(cfg, [("note.txt", b"offline retrieval")])
+    req = _req("ask", {"query": "offline", "k": 1.0})
+    assert is_valid("sdk_request.v1", json.loads(req))
+    out = json.loads(Bridge(cfg).handle(req))
+    assert out["ok"] and len(out["result"]["hits"]) == 1
