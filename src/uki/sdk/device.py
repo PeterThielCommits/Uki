@@ -33,11 +33,11 @@ import numpy as np
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.fsutil import atomic_write, read_capped
 from uki.core.types import Record
-from uki.ingest.base import ImportContext
+from uki.ingest.base import ImportContext, ImportIssue, ImportResult
 from uki.ingest.dispatch import import_bytes
 from uki.ingest.limits import Limits
 from uki.lang.kk_restore import KkRestorer
-from uki.pii.scrub import ScrubContext, scrub
+from uki.pii.scrub import ScrubContext, ScrubResult, scrub
 from uki.rag.hybrid import DenseIndex, Embedder, HybridRetriever
 from uki.rag.index import RagIndex
 from uki.runtime import nightio as io
@@ -100,12 +100,20 @@ class ImportSummary:
     chunks_embedded: int = 0  # new dense vectors written by this import (0 without an embedder)
 
 
-def _scrubbed(rec: Record, cfg: DeviceConfig) -> Record | None:
+@dataclass(frozen=True)
+class FilePreview:
+    """Counts for one input, including detections in records that will be dropped."""
+
+    records: int
+    records_dropped_secrets: int
+    would_keep_original: bool
+    detections: Mapping[str, int]
+    issues: Mapping[str, int]
+
+
+def _scrub_record(rec: Record, cfg: DeviceConfig) -> ScrubResult:
     role = rec.author.role if rec.author.role in ("user", "other") else "unknown"
-    res = scrub(rec.text, ScrubContext(role, known_other_names=cfg.other_names, salt=cfg.salt))
-    if res.dropped:
-        return None
-    return rec if res.text == rec.text else replace(rec, text=res.text, structure=())
+    return scrub(rec.text, ScrubContext(role, known_other_names=cfg.other_names, salt=cfg.salt))
 
 
 def _inbox_name(name: str, data: bytes) -> str:
@@ -115,32 +123,60 @@ def _inbox_name(name: str, data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16] + ext
 
 
-def import_files(cfg: DeviceConfig, files: Sequence[tuple[str, bytes]]) -> ImportSummary:
-    """Parse, scrub and index each file; keep it for tonight's night only if it produced records."""
+def _check_batch(files: Sequence[tuple[str, bytes]]) -> None:
     if not 1 <= len(files) <= MAX_FILES_PER_IMPORT:
         raise UkiError(ErrorCode.E_SCHEMA_INVALID, {"files": len(files)})
+
+
+def _parse_file(cfg: DeviceConfig, name: str, data: bytes) -> tuple[str | None, ImportResult]:
+    try:
+        stored = _inbox_name(name, data)
+    except UkiError as err:
+        return None, ImportResult(issues=(ImportIssue(err.code),))
+    ctx = ImportContext(cfg.owner_id, f"inbox/{stored}", cfg.owner_names)
+    return stored, import_bytes(name, data, ctx, cfg.limits)
+
+
+def _preview_file(cfg: DeviceConfig, name: str, data: bytes) -> FilePreview:
+    _, parsed = _parse_file(cfg, name, data)
+    detections: Counter[str] = Counter()
+    dropped = 0
+    for rec in parsed.records:
+        result = _scrub_record(rec, cfg)
+        detections.update(result.counts)
+        dropped += int(result.dropped)
+    issues = Counter(issue.code.value for issue in parsed.issues)
+    count = len(parsed.records)
+    return FilePreview(count, dropped, count > dropped, dict(sorted(detections.items())), dict(sorted(issues.items())))
+
+
+def preview_files(cfg: DeviceConfig, files: Sequence[tuple[str, bytes]]) -> tuple[FilePreview, ...]:
+    """Preview import decisions in input order without touching storage, the index or the embedder."""
+    _check_batch(files)
+    return tuple(_preview_file(cfg, name, data) for name, data in files)
+
+
+def import_files(cfg: DeviceConfig, files: Sequence[tuple[str, bytes]]) -> ImportSummary:
+    """Parse, scrub and index each file; keep it for tonight's night only if it produced records."""
+    _check_batch(files)
     cfg.inbox.mkdir(parents=True, exist_ok=True)
     issues: Counter[str] = Counter()
     kept = records = dropped = added = skipped = 0
     with RagIndex(str(cfg.rag_path)) as rag:
         for name, data in files:
-            try:
-                stored = _inbox_name(name, data)
-            except UkiError as err:
-                issues[err.code.value] += 1
-                continue
-            res = import_bytes(name, data, ImportContext(cfg.owner_id, f"inbox/{stored}", cfg.owner_names), cfg.limits)
+            stored, res = _parse_file(cfg, name, data)
             issues.update(i.code.value for i in res.issues)
             survived = 0
             for rec in res.records:
-                clean = _scrubbed(rec, cfg)
-                if clean is None:
+                result = _scrub_record(rec, cfg)
+                if result.dropped:
                     dropped += 1
                     continue
+                clean = rec if result.text == rec.text else replace(rec, text=result.text, structure=())
                 rep = rag.add_record(clean)
                 added, skipped, survived = added + rep.added, skipped + rep.skipped_secret, survived + 1
             records += len(res.records)
-            if survived:  # a file whose every record carried secrets is never kept raw on disk
+            if survived and stored is not None:  # a file whose every record carried secrets is never kept raw on disk
                 atomic_write(cfg.inbox / stored, data)
                 kept += 1
         embedded = _sync_dense(cfg, rag)
