@@ -26,6 +26,7 @@ _DIGIT_RUN = re.compile(rf"\+?\d(?:{SEP}{{0,3}}\d){{3,{_RUN_MAX_DIGITS - 1}}}")
 _RUN_OVERLAP = 19  # longest card: a number cut by the cap of one match lies wholly inside the next one
 _HG = "[OoОоlI|З]"  # letter look-alikes of 0/1/3 (fold.py digitizes them only *inside* a number)
 _HG_DIGIT = {"O": "0", "o": "0", "О": "0", "о": "0", "l": "1", "I": "1", "|": "1", "З": "3"}
+_LOOKALIKE = re.compile(_HG)
 _EDGE_EXT = re.compile(
     rf"(?<![^\W\d_])(?P<lead>(?:{_HG}{SEP}{{0,3}}){{0,4}})"
     rf"(?P<core>\d(?:{SEP}{{0,3}}(?:\d|{_HG}(?=(?:{SEP}{{0,3}}{_HG}){{0,2}}{SEP}{{0,3}}\d))){{2,40}})"
@@ -230,9 +231,11 @@ def _edge_spans(view: FoldedView) -> Iterable[Span]:
     outranks a preposition, but an OTP has no checksum, so `смс о 300` stays text.
     """
     text = view.folded
-    if not any(c in text for c in _HG_DIGIT):
+    if not _LOOKALIKE.search(text):
         return
     for m in _EDGE_EXT.finditer(text):
+        if not _LOOKALIKE.search(text, m.start(), m.end()):
+            continue  # the plain number pass already covered this entire match
         lead, tail = m.group("lead"), m.group("tail")
         g0 = m.start("core") - _split_glued(lead, glued_at_end=True)
         g1 = m.end("core") + _split_glued(tail, glued_at_end=False)

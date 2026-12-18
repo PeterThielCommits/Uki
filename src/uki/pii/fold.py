@@ -28,6 +28,8 @@ _DIGITISH_RUN = re.compile(rf"[0-9](?:{SEP}{{0,3}}[0-9OoОоlI|З]){{3,40}}")
 _MARKS = frozenset({"Mn", "Me"})
 _WIDE_SPACE = re.compile(r"(?<!\s)\s{4,6}(?!\s)")  # wider runs are table columns: keep them apart
 _KEEP_SPACES = 3
+# Characters which are unchanged by _fold_char and cannot be combining or format marks.
+_PLAIN = re.compile(r"[\x00-\x7fА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]*")
 
 
 @dataclass(frozen=True)
@@ -118,11 +120,11 @@ def fold_for_detection(text: str) -> FoldedView:
     ends: list[int] = []
     homo = _homoglyph_positions(text)
     numbers = number_words(text)
-    skip = _dropped(text) | _commas_between_number_words(text, [(n.start, n.end) for n in numbers])
-
-    if text.isascii() and not (homo or numbers or skip):
+    if not homo and not numbers and _PLAIN.fullmatch(text) and not _WIDE_SPACE.search(text):
         offsets = tuple(range(len(text) + 1))
         return FoldedView(text, text, offsets[:-1], offsets[1:])
+
+    skip = _dropped(text) | _commas_between_number_words(text, [(n.start, n.end) for n in numbers])
 
     def push(i: int) -> None:
         out = None if i in skip else _fold_char(text[i], i in homo)
