@@ -11,7 +11,10 @@ from jsonschema import Draft202012Validator
 
 from uki.core.errors import ErrorCode, UkiError
 
-SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
+_PACKAGE = Path(__file__).resolve().parents[1]
+SCHEMA_DIR = _PACKAGE / "schemas"
+if not SCHEMA_DIR.is_dir():  # editable install from src/uki
+    SCHEMA_DIR = _PACKAGE.parents[1] / "schemas"
 
 
 @lru_cache(maxsize=16)
