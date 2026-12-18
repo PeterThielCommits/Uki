@@ -8,12 +8,12 @@
   "properties": {
     "v": {"const": 1},
     "id": {"type": "string", "maxLength": 64},
-    "method": {"enum": ["import", "ask", "status", "forget", "undo"]},
+    "method": {"enum": ["import", "preview", "ask", "status", "forget", "undo"]},
     "params": {"type": "object"}
   },
   "allOf": [
     {
-      "if": {"properties": {"method": {"const": "import"}}},
+      "if": {"properties": {"method": {"enum": ["import", "preview"]}}},
       "then": {"properties": {"params": {
         "type": "object", "additionalProperties": false, "required": ["files"],
         "properties": {"files": {"type": "array", "minItems": 1, "maxItems": 64, "items": {
