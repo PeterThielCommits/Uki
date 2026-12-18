@@ -278,3 +278,14 @@ def test_damaged_dense_index_falls_back_then_rebuilds(tmp_path: Path, damage: st
     assert status(cfg)["retrieval"] == "bm25"
     assert import_files(cfg, NOTES[:1]).chunks_embedded == len(_lexical_ids(tmp_path))
     assert status(cfg)["retrieval"] == "hybrid"
+
+
+def test_unreadable_model_marker_triggers_rebuild(tmp_path: Path) -> None:
+    cfg = replace(_cfg(tmp_path, Topics()), embedder_id="model-v1")
+    import_files(cfg, NOTES)
+    marker = tmp_path / "dense.model"
+    marker.write_bytes(b"\xff")
+    assert status(cfg)["retrieval"] == "bm25"
+    assert ask(cfg, "футбол")
+    assert import_files(cfg, NOTES[:1]).chunks_embedded == len(_lexical_ids(tmp_path))
+    assert marker.read_text() == cfg.embedder_id

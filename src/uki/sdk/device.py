@@ -157,8 +157,13 @@ def _load_dense(cfg: DeviceConfig) -> DenseIndex | None:
     meta, vecs, model = (cfg.dense_path.with_suffix(s) for s in (".json", ".f32", ".model"))
     if cfg.embedder is None or not meta.exists() or not vecs.exists():
         return None
-    if cfg.embedder_id is not None and (not model.exists() or model.read_text("utf-8") != cfg.embedder_id):
-        return None
+    if cfg.embedder_id is not None:
+        expected = cfg.embedder_id.encode()
+        try:
+            if read_capped(model, len(expected)) != expected:
+                return None
+        except UkiError:
+            return None
     m, v = meta.stat(), vecs.stat()
     stamp = (m.st_ino, m.st_mtime_ns, m.st_size, v.st_ino, v.st_mtime_ns, v.st_size)  # atomic_write: new inode
     cached = _DENSE.get(str(cfg.dense_path))
