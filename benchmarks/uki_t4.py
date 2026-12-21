@@ -116,7 +116,7 @@ def diagnose(api, ref):
     quota = api.quota_view().gpu_quota
     progress(f"Detail GPU hours left {(quota.total_time_allowed - quota.time_used).total_seconds() / 3600:.2f}")
     with tempfile.TemporaryDirectory() as directory:
-        api.kernels_pull(ref, directory, metadata=True, quiet=True)
+        api.kernels_pull("/".join(ref.split("/")[:2]), directory, metadata=True, quiet=True)
         actual = json.loads((Path(directory) / "kernel-metadata.json").read_text())
         for key in ("is_private", "enable_gpu", "enable_internet", "machine_shape"):
             value = str(actual.get(key))
@@ -204,26 +204,22 @@ def run():
     quota = api.quota_view().gpu_quota
     if not quota or (quota.total_time_allowed - quota.time_used).total_seconds() < 3600:
         raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
-    prior_image = ""
-    with tempfile.TemporaryDirectory() as previous_dir:
-        try:
-            api.kernels_pull(f"{owner}/uki-k1-p0", previous_dir, metadata=True, quiet=True)
-            old = json.loads((Path(previous_dir) / "kernel-metadata.json").read_text())
-            prior_image = old.get("docker_image") or ""
-            progress(
-                f"Detail K1 T4={old.get('machine_shape') == ACC} GPU={old.get('enable_gpu') is True} GPU image={'gpu' in prior_image.lower()}"
-            )
-        except Exception:
-            progress("Detail K1 metadata unavailable")
+    existing = os.environ.get("UKI_NOTEBOOK")
     with tempfile.TemporaryDirectory() as directory:
-        ref = prepare(Path(directory), owner, slug, commit)
-        if re.fullmatch(r"gcr.io/kaggle-images/python-gpu@sha256:[a-f0-9]{64}", prior_image):
+        ref = prepare(Path(directory), owner, existing or slug, commit)
+        if existing:
+            if not re.fullmatch(r"uki-t4-[0-9]+-[0-9]+", existing):
+                raise ValueError("Invalid notebook slug")
+            with tempfile.TemporaryDirectory() as prior:
+                api.kernels_pull(ref, prior, metadata=True, quiet=True)
+                old = json.loads((Path(prior) / "kernel-metadata.json").read_text())
+            if not old["is_private"] or old["id"] != ref or old["kernel_type"] != "notebook":
+                raise ValueError("Unexpected existing notebook")
             meta = Path(directory) / "kernel-metadata.json"
-            metadata = json.loads(meta.read_text())
-            metadata.update(docker_image=prior_image, docker_image_pinning_type="original")
-            meta.write_text(json.dumps(metadata))
-            progress("Detail pinned K1 GPU image")
-        result = api.kernels_push(directory, acc=ACC)
+            settings = json.loads(meta.read_text())
+            settings["id_no"] = int(old["id_no"])
+            meta.write_text(json.dumps(settings))
+        result = api.kernels_push(directory, timeout="3600", acc=ACC)
         if not result or result.error:
             reason = str(getattr(result, "error", "")).lower()
             for term in (
@@ -250,6 +246,7 @@ def run():
                 if term in reason:
                     progress("Detail submission " + term)
             raise SystemExit("Private notebook submission rejected.")
+    ref = f"{ref}/{result.version_number}"
     deadline = time.monotonic() + 4800
     failures = 0
     while time.monotonic() < deadline:

@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DIAGNOSE_RUN: ''
+      UKI_NOTEBOOK: uki-t4-50866900042-1
     timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
