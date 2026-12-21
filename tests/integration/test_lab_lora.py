@@ -186,3 +186,23 @@ def test_k1_defaults_and_legacy_recipe() -> None:
     assert (old.rank, old.alpha, old.lr) == (16, 32, 1e-4)
     assert LoraRecipe.legacy(lr=5e-5, seed=3).lr == 5e-5  # explicit fields win over the legacy defaults
     assert old.max_len == k1.max_len and old.targets == k1.targets == ()  # only the learning rate differs
+
+
+def test_bad_export_preserves_previous_adapter(tmp_path, monkeypatch) -> None:
+    from uki.lab import lora_lab
+
+    path = tmp_path / "nested" / "adapter.safetensors"
+    model = torch.nn.Module()
+    with pytest.raises(ValueError, match="missing"):
+        lora_lab.save_adapter(model, path, {})
+    model.register_buffer("lora_A", torch.ones(2))
+    lora_lab.save_adapter(model, path, {})
+    previous = path.read_bytes()
+    model.lora_A[0] = float("nan")
+    with pytest.raises(ValueError, match="non-finite"):
+        lora_lab.save_adapter(model, path, {})
+    model.lora_A[0] = 2
+    monkeypatch.setattr(lora_lab, "save_file", lambda state, file, metadata: type(path)(file).write_bytes(previous))
+    with pytest.raises(ValueError, match="tensor changed"):
+        lora_lab.save_adapter(model, path, {})
+    assert path.read_bytes() == previous

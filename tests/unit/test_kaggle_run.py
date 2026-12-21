@@ -1,3 +1,5 @@
+import io
+import tarfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -17,6 +19,7 @@ def test_private_kernel_auth(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
             {"files": [{"fileName": "metrics", "url": "https://storage.example.org/signed"}]},
         ]
         download.return_value.__enter__.return_value.content = b"ok"
+        monkeypatch.setattr(run, "pack", lambda root: b"code")
         run.push("test", ["true"], "test", True, tmp_path)
         assert run.status("test") == "complete"
         assert run.fetch("test", tmp_path) == ["metrics"]
@@ -40,3 +43,16 @@ def test_unauthorized(monkeypatch: pytest.MonkeyPatch, token: str) -> None:
         if not token:
             assert api.call_args.kwargs["headers"] == {}
             assert "missing" in str(err.value)
+
+
+def test_archive_contains_committed_code_only() -> None:
+    root = Path(__file__).resolve().parents[2]
+    if not (root / ".git").exists():
+        pytest.skip("requires a git checkout")
+    with tarfile.open(fileobj=io.BytesIO(run.pack(root))) as archive:
+        files = [f.name for f in archive if f.isfile()]
+    assert "src/uki/lab/lora_lab.py" in files and "benchmarks/w3_lab_lora.py" in files
+    assert all(
+        name.startswith(("src/", "benchmarks/", "schemas/", "configs/")) or name == "pyproject.toml" for name in files
+    )
+    assert not any(".private." in name or ".cache/" in name for name in files)

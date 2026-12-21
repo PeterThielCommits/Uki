@@ -5,7 +5,7 @@ Usage:
   python benchmarks/kaggle_run.py wait  --slug uki-k1-p0
   python benchmarks/kaggle_run.py fetch --slug uki-k1-p0 --dest /tmp/out
 
-The kernel gets the working tree (src, benchmarks, schemas, configs, pyproject.toml) as a base64 tar and its SHA-256, runs
+The kernel gets committed Python sources, schemas, configs and pyproject.toml from HEAD as a base64 tar and its SHA-256, runs
 each --cmd with UKI_DEVICE=cuda and PYTHONHASHSEED=42, and leaves logs, results.json and reports/ in /kaggle/working.
 Set KAGGLE_API_TOKEN to the raw token and KAGGLE_USERNAME to the notebook owner.
 Without a token the sandbox proxy can supply credentials. Kernels are private.
@@ -15,12 +15,10 @@ from __future__ import annotations
 
 import argparse
 import base64
-import io
 import json
 import os
 import subprocess  # noqa: S404 - fixed argv
 import sys
-import tarfile
 import time
 from pathlib import Path
 
@@ -45,8 +43,8 @@ def _kernel_request(method: str, action: str, *, timeout: int, **kwargs: object)
     return response
 
 
-INCLUDE = ("src", "benchmarks", "schemas", "configs", "pyproject.toml")
-SKIP = ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache")
+INCLUDE = ("src/*.py", "benchmarks/*.py", "schemas/*.json", "configs/*.yaml", "pyproject.toml")
+
 
 RUNNER = """
 import base64, os, subprocess, shutil, pathlib, time, json, io, tarfile, hashlib
@@ -74,14 +72,13 @@ print(json.dumps(res))
 
 
 def pack(root: Path) -> bytes:
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        for name in INCLUDE:
-            path = root / name
-            if not path.exists():
-                continue
-            tar.add(path, arcname=name, filter=lambda ti: None if any(s in ti.name for s in SKIP) else ti)
-    return buf.getvalue()
+    """Upload only committed project files. Ignore untracked files and local edits, including staged edits."""
+    return subprocess.run(
+        ["git", "archive", "--format=tar.gz", "HEAD", "--", *INCLUDE, ":(exclude)*.private.*"],
+        cwd=root,
+        capture_output=True,
+        check=True,
+    ).stdout
 
 
 def push(slug: str, cmds: list[str], label: str, gpu: bool, root: Path) -> None:
@@ -163,7 +160,6 @@ def main() -> None:
             or subprocess.run(
                 ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, cwd=root
             ).stdout.strip()
-            + "+worktree"
         )  # noqa: S603, S607
         push(a.slug, a.cmd, label, not a.cpu, root)
     elif a.action == "status":

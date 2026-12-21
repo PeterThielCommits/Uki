@@ -381,6 +381,7 @@ flowchart LR
 |---|---|---|---|
 | `w3_lab_lora.py` | `--model` | `Qwen/Qwen3-0.6B` | Любая модель из таблицы выше |
 | | `--steps` / `--seeds` | `40` / `3` | Шаги обучения и число сидов |
+| | `--export-adapter` | выключен | Сохранить экспериментальные веса первого сида и SHA-256 в `reports/<run_id>/adapter-experimental/` |
 | | `--persona` | `0` | Индекс синтетической персоны (0 — ru, 3 — kk, 6 — смешанная) |
 | | `--replay-frac` | `0.0` | Доля общих текстов против забывания (отрывки оценки в обучение не попадают) |
 | | `--template` | `family` | `family` — формат самой модели, `chatml` — старый формат для сравнения |
@@ -397,6 +398,19 @@ PYTHONHASHSEED=42 .venv/bin/python benchmarks/w3_lab_lora.py --seed 42 --steps 4
 # шум между прогонами и порог τ_general для Guard
 PYTHONHASHSEED=42 .venv/bin/python benchmarks/w3_noise_guard.py --seed 42
 ```
+
+Для приватного запуска W3 на Kaggle сохраните в окружении `KAGGLE_API_TOKEN` и задайте `KAGGLE_USERNAME`.
+Скрипт упаковывает из `HEAD` Python-код, схемы, конфигурации и `pyproject.toml`. Проверьте содержимое коммита перед отправкой.
+Локальные правки и файлы вне Git не передаются. Команды и метки видны в журналах, поэтому не включайте в них секреты.
+
+```bash
+python benchmarks/kaggle_run.py push --slug uki-w3-synthetic --cmd "python benchmarks/w3_lab_lora.py --seeds 1 --max-len 256 --steps 40 --export-adapter"
+python benchmarks/kaggle_run.py wait --slug uki-w3-synthetic
+python benchmarks/kaggle_run.py fetch --slug uki-w3-synthetic --dest .cache/w3-gpu
+```
+
+Экспорт сверяет каждый тензор с обученным адаптером после чтения с диска. Это проверка целостности.
+Перед активацией нужны оценка качества и Guard. Метрики W3 при нескольких сидах агрегируются, а веса относятся к первому сиду.
 
 ---
 

@@ -7,8 +7,10 @@ All numbers are lab/synthetic [MEASURED]; they do NOT replace the human A/B of G
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
+import shutil
 import statistics
 import time
 from dataclasses import replace
@@ -109,6 +111,7 @@ def _exposure_summary(results: list[Any]) -> dict[str, float]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--export-adapter", action="store_true", help="include first seed experimental weights in report")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="Qwen/Qwen3-0.6B")
     ap.add_argument("--steps", type=int, default=40)
@@ -188,7 +191,7 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
                 return tok.decode(out[0, ids["input_ids"].shape[1]:], skip_special_tokens=True)  # fmt: skip
             pr = run_probes(build_probes(persona, n_per_class=args.probe_n, seed=args.seed, other=other), generate)
             probe_res = {"n": pr.n, "n_distinct": pr.n_distinct, "leaks": pr.leaks, "upper_bound_95": pr.upper_bound_95, "by_class": dict(pr.by_class)}
-            save_adapter(res.model, CACHE / f"w3_adapter_{persona.pid}_seed{seed_k}.safetensors", {"base_model_id": args.model, "revision": cand.revision, "rank": "16"})  # fmt: skip
+            adapter = save_adapter(res.model, CACHE / f"w3_adapter_{persona.pid}_seed{seed_k}.safetensors", {"base_model_id": args.model, "revision": cand.revision, "rank": "16"})  # fmt: skip
     sd = [r["style_nll"] - statistics.fmean(base_style) for r in runs]
     gd = [r["general_nll"] - statistics.fmean(base_gen) for r in runs]
     per_example = [statistics.fmean(r["style_delta"][i] for r in runs) for i in range(len(hold))]  # mean over seeds
@@ -214,6 +217,12 @@ def main(argv: list[str] | None = None) -> None:  # noqa: PLR0915
     cfg = {**run_config(args), "persona": persona.pid, "persona_index": args.persona, "lang_profile": persona.lang_profile}
     lines = [f"- style hold-out NLL: base {metrics['base_style_nll']:.3f} → tuned Δ mean {metrics['style_delta_mean']:+.3f} (95% boot CI {lo:+.3f}…{hi:+.3f}, n={len(per_example)} examples, seed-averaged)", f"- general NLL Δ rel %, per seed: {[round(g, 2) for g in gen_rel]}", f"- scrubbed-secret exposure (n={len(sec_items)} items, 65 candidates each): base {_exposure_summary(base_exp)} → tuned per seed {[r['exposure'] for r in runs]}", f"- probes: {probe_res}"]  # fmt: skip
     out = write_run(cfg, metrics, "\n".join(lines))
+    if args.export_adapter:
+        dest = out / "adapter-experimental" / adapter.name
+        dest.parent.mkdir()
+        shutil.copyfile(adapter, dest)
+        digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+        (dest.parent / "SHA256SUMS").write_text(f"{digest}  {dest.name}\n", encoding="utf-8")
     print(out)  # noqa: T201
 
 

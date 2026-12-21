@@ -10,10 +10,12 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
+from safetensors import safe_open
 from safetensors.torch import save_file
 
 from uki.core.seeds import seed_everything
@@ -101,14 +103,15 @@ def batch_loss(model: Any, rows: Sequence[tuple[list[int], list[int]]], pad_id: 
     for the prompt, which carries no loss. The loss is the same sum as over the full logits."""
     ids, labels, mask = _tensors(rows, pad_id)
     dev = model_device(model)
-    ids, labels, mask = ids.to(dev), labels.to(dev), mask.to(dev)
+    # Labels are already on CPU. Resolve dynamic indices here to avoid synchronizing CUDA for nonzero and count.
     target = labels[:, 1:]
-    scored = (target != IGNORE).any(dim=0).nonzero().squeeze(1)  # position t predicts token t + 1
-    n = int((target != IGNORE).sum())
+    valid = target != IGNORE
+    n = int(valid.sum())
     if n == 0:
         return torch.zeros((), device=dev, requires_grad=torch.is_grad_enabled()), 0
-    logits = _scored_logits(model, ids, mask, scored)
-    tgt = target[:, scored]
+    scored = valid.any(dim=0).nonzero().squeeze(1)
+    tgt = target.index_select(1, scored).to(dev)
+    logits = _scored_logits(model, ids.to(dev), mask.to(dev), scored.to(dev))
     loss = torch.nn.functional.cross_entropy(
         logits.float().reshape(-1, logits.size(-1)), tgt.reshape(-1), ignore_index=IGNORE, reduction="sum"
     )
@@ -190,17 +193,18 @@ def train_lora(
             chunk = order[s * per_step : (s + 1) * per_step]
             micro = [chunk[i : i + recipe.micro_batch] for i in range(0, len(chunk), recipe.micro_batch)]
             n_tokens = sum(sum(1 for y in rows[i][1][1:] if y != IGNORE) for i in chunk)
-            step_loss = 0.0
+            micro_losses = []
             for mb in micro:
                 loss, _ = batch_loss(peft_model, [rows[i] for i in mb], pad_id)
                 (loss / max(n_tokens, 1)).backward()
-                step_loss += float(loss.detach())
+                micro_losses.append(loss.detach())
             torch.nn.utils.clip_grad_norm_(params, recipe.clip)
             for g in opt.param_groups:
                 g["lr"] = _lr_at(step, total, recipe.lr, recipe.warmup_frac)
             opt.step()
             opt.zero_grad(set_to_none=True)
-            losses.append(step_loss / max(n_tokens, 1))
+            # One device-to-host transfer per optimizer step, preserving Python summation order.
+            losses.append(sum(torch.stack(micro_losses).tolist()) / max(n_tokens, 1))
             tokens += n_tokens
             step += 1
             if on_step is not None:
@@ -246,7 +250,21 @@ def set_adapter_scale(model: Any, scale: float) -> None:
 
 def save_adapter(model: Any, path: Path, header: dict[str, str]) -> Path:
     state = {k: v.detach().contiguous().cpu() for k, v in model.state_dict().items() if "lora_" in k}
-    save_file(state, str(path), metadata={"format_version": "1", **header})
+    if not state or any(not torch.isfinite(t).all() for t in state.values()):
+        raise ValueError("missing or non-finite LoRA weights")
+    metadata = {**header, "format_version": "1"}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as staging:
+        candidate = Path(staging) / "adapter.safetensors"
+        save_file(state, str(candidate), metadata=metadata)
+        with safe_open(candidate, framework="pt", device="cpu") as stored:
+            if stored.metadata() != metadata or set(stored.keys()) != set(state):
+                raise ValueError("adapter metadata or tensor names changed during export")
+            for name, tensor in state.items():
+                restored = stored.get_tensor(name)
+                if restored.dtype != tensor.dtype or not torch.equal(restored, tensor):
+                    raise ValueError("adapter tensor changed during export")
+        candidate.replace(path)
     return path
 
 
