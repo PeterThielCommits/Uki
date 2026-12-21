@@ -1,0 +1,37 @@
+name: Uki private T4
+on:
+  push:
+    branches: [ci/uki-kaggle-t4]
+    paths:
+      - .github/workflows/uki-t4.yml
+      - benchmarks/uki_t4*.py
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: uki-private-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: github.repository == 'PeterThielCommits/Uki' && github.event.repository.private == false && github.ref == 'refs/heads/ci/uki-kaggle-t4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official SDK
+        run: python -m pip install --quiet kaggle==2.2.5 six
+      - name: Check private Kaggle access
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +x
+          test -n "$KAGGLE_API_TOKEN" || { echo "::error::Missing KAGGLE_API_TOKEN"; exit 1; }
+          timeout 90 kaggle kernels list --mine >/dev/null 2>&1 || {
+            echo "::error::Official SDK failed to list owned notebooks"; exit 1;
+          }
