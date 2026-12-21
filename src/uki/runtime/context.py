@@ -13,8 +13,8 @@ Two questions every on-device chat app answers, and the core answered nowhere:
    notes if room remains. What was dropped is reported as counts only (I-2): the app can say "older messages were left
    out", never which ones.
 
-Tokens are counted by the runtime's tokenizer when the app has one (`count`); otherwise `estimate_tokens` gives an
-upper estimate from the measured Qwen3 fertility on Kazakh Cyrillic, the worst of our languages: 4.735 tokens per
+Tokens are counted by the runtime's tokenizer when the app has one (`count`); otherwise `estimate_tokens` gives a
+conservative estimate from the measured Qwen3 fertility on Kazakh Cyrillic, the worst of our languages: 4.735 tokens per
 word on Belebele (M1, run 20261212-b985a1a-5e2a9f), 4.99 on the K2 corpus (`docs/ml/REPORTS/K2.md`).
 Nothing here runs a model or opens a socket.
 """
@@ -37,6 +37,8 @@ QWEN3_MAX_CONTEXT = 32_768  # native window of the Qwen3 ladder (config.json, SO
 KV_BYTES_FP16 = 2.0
 RAM_SHARE_HYPOTHESIS = 0.4  # [HYPOTHESIS] share of RAM an app may hold in the foreground until S-0 measures it
 TOKENS_PER_WORD_UPPER = 5.0  # [MEASURED] Qwen3 kk-Cyrl: 4.735 tok/word (M1), 4.99 (K2); the larger, rounded up
+# [MEASURED] Qwen3 kk-Cyrl 3.0106 bytes/token (M1) = 1.505 Cyrillic letters per token, the fewest of our languages
+CHARS_PER_TOKEN_LOW = 1.5
 MESSAGE_OVERHEAD = 8  # chat-template ids around one message (<|im_start|>role\n ... <|im_end|>\n is 5 in Qwen3)
 DEFAULT_RAG_SHARE = 0.5
 SAFETY_MARGIN = 0.05  # of the prompt budget, against an estimate that undercounts one unusual text
@@ -100,12 +102,20 @@ def fit_context(profile: DeviceProfile, step: ModelStep, *, kv_bytes: float = KV
     )
 
 
+def _word_tokens(word: str) -> int:
+    return min(
+        len(word.encode("utf-8")), max(math.ceil(TOKENS_PER_WORD_UPPER), math.ceil(len(word) / CHARS_PER_TOKEN_LOW))
+    )
+
+
 def estimate_tokens(text: str) -> int:
-    """Upper estimate of Qwen3 tokens: words x TOKENS_PER_WORD_UPPER plus one token per other symbol, never above
-    the UTF-8 byte count (a byte-level BPE never needs more than one token per byte)."""
-    words = len(_WORD.findall(text))
+    """Conservative estimate of Qwen3 tokens, not a bound. Each word costs the worst measured fertility (5 tokens) or,
+    if it is longer, one token per CHARS_PER_TOKEN_LOW letters: a long rare word is many pieces, not the average 5.
+    Every other symbol costs one token. Never above the UTF-8 byte count (a byte-level BPE never needs more than one
+    token per byte). The app's own tokenizer, passed to `pack` as `count`, is exact."""
+    words = sum(_word_tokens(w) for w in _WORD.findall(text))
     symbols = len(_SPACE.sub("", _WORD.sub("", text)))
-    return min(len(text.encode("utf-8")), math.ceil(words * TOKENS_PER_WORD_UPPER) + symbols)
+    return min(len(text.encode("utf-8")), words + symbols)
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from uki.core.schema import is_valid
 from uki.devices.ladder import QWEN3_LADDER, infer_memory_gb
 from uki.devices.profile import load_profile, parse_profile
 from uki.runtime.context import (
+    CHARS_PER_TOKEN_LOW,
     GRANULE,
     MESSAGE_OVERHEAD,
     MIN_CONTEXT,
@@ -105,7 +108,7 @@ def test_bad_model_settings_are_refused() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expect"),
-    [("", 0), ("Сәлем", 5), ("Сәлем, қалың қалай?", 17), ("ok", 2), ("🙂🙂", 2), ("a b c", 5)],
+    [("", 0), ("Сәлем", 5), ("Сәлем, қалың қалай?", 17), ("ok", 2), ("🙂🙂", 2), ("a b c", 3)],
 )
 def test_estimate_is_words_times_fertility_capped_by_bytes(text: str, expect: int) -> None:
     assert estimate_tokens(text) == expect
@@ -116,7 +119,16 @@ def test_estimate_is_words_times_fertility_capped_by_bytes(text: str, expect: in
 def test_estimate_never_exceeds_the_byte_count_and_counts_every_word(text: str) -> None:
     n = estimate_tokens(text)
     assert 0 <= n <= len(text.encode("utf-8"))
-    assert TOKENS_PER_WORD_UPPER >= 4.99  # the measured Qwen3 kk-Cyrl fertility it bounds (M1 4.735, K2 4.99)
+    for w in re.findall(r"[^\W_]+", text):  # every word is charged its length share, unless the byte cap is lower
+        assert estimate_tokens(w) == min(len(w.encode("utf-8")), max(5, math.ceil(len(w) / CHARS_PER_TOKEN_LOW)))
+
+
+def test_a_long_rare_word_is_not_capped_at_the_average_fertility() -> None:
+    """A 34-letter Kazakh word is many BPE pieces, not 5: it is charged one token per 1.5 letters."""
+    word = "мемлекеттендірілмегендіктерімізден"
+    assert estimate_tokens(word) == math.ceil(len(word) / CHARS_PER_TOKEN_LOW) == 23
+    assert estimate_tokens(f"{word} {word}") == 46
+    assert TOKENS_PER_WORD_UPPER >= 4.99 and CHARS_PER_TOKEN_LOW <= 3.0106 / 2  # M1/K2 kk-Cyrl, 2 bytes per letter
 
 
 # ---- what goes into the window ------------------------------------------------------------------------------------
