@@ -31,7 +31,24 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set +x
+          rc=0
+          timeout 90 kaggle kernels list --mine >/dev/null 2>&1 || rc=$?
           test -n "$KAGGLE_API_TOKEN" || { echo "::error::Missing KAGGLE_API_TOKEN"; exit 1; }
-          timeout 90 kaggle kernels list --mine >/dev/null 2>&1 || {
-            echo "::error::Official SDK failed to list owned notebooks"; exit 1;
-          }
+          test "$rc" = 0 || { echo "::error::Official SDK failed to list owned notebooks"; exit 1; }
+      - name: Train on private Kaggle T4 and verify outputs
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python benchmarks/uki_t4.py
+      - name: Save verified experimental adapter and aggregate metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: uki-t4-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            verified/adapter_model.safetensors
+            verified/adapter_config.json
+            verified/config.json
+            verified/metrics.json
+            verified/report.md
+            verified/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,151 @@
+"""GitHub runner side of the private T4 trial. No credentials are put in the notebook."""
+
+import base64
+import contextlib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+FILES = ("adapter_model.safetensors", "adapter_config.json", "config.json", "metrics.json", "report.md")
+ACC = "NvidiaTeslaT4"
+
+BOOT = """
+import base64, io, os, sys, subprocess, tarfile, tempfile, pathlib, torch
+if not torch.cuda.is_available() or "T4" not in torch.cuda.get_device_name(0):
+    raise RuntimeError("Expected T4")
+workspace = pathlib.Path(tempfile.mkdtemp())
+with tarfile.open(fileobj=io.BytesIO(base64.b64decode(PAYLOAD)),mode="r:gz") as bundle:
+    bundle.extractall(workspace, filter="data")
+subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "-q", "torchao"],check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "peft==0.18.0", "transformers==4.57.6",
+                "pydantic>=2.7", "pyyaml", "jsonschema", "scipy", "python-docx", "pypdf"],check=True)
+env = dict(os.environ, UKI_DEVICE="cuda", PYTHONHASHSEED="42", UKI_COMMIT=COMMIT,
+           PYTHONPATH=str(workspace/"src"), HF_HOME=str(workspace/"hf"))
+subprocess.run([sys.executable, "benchmarks/uki_t4_train.py"], cwd=workspace, env=env, check=True)
+"""
+
+
+def prepare(folder, owner, slug, commit):
+    archive = subprocess.check_output(
+        [
+            "git",
+            "archive",
+            "--format=tar.gz",
+            commit,
+            "--",
+            "src/uki/*.py",
+            "schemas/*.json",
+            "benchmarks/uki_t4_train.py",
+            ":(exclude)*.private.*",
+        ]
+    )
+    code = f"PAYLOAD = {base64.b64encode(archive).decode()!r}\nCOMMIT = {commit!r}\n" + BOOT
+    notebook = dict(
+        nbformat=4,
+        nbformat_minor=4,
+        metadata={"kernelspec": {"display_name": "Python 3", "name": "python3", "language": "python"}},
+        cells=[dict(cell_type="code", metadata={}, source=[code], outputs=[], execution_count=None)],
+    )
+    meta = dict(
+        id=f"{owner}/{slug}",
+        title=slug,
+        code_file="uki.ipynb",
+        language="python",
+        kernel_type="notebook",
+        is_private=True,
+        enable_gpu=True,
+        enable_tpu=False,
+        enable_internet=True,
+        machine_shape=ACC,
+        dataset_sources=[],
+        competition_sources=[],
+        kernel_sources=[],
+        model_sources=[],
+    )
+    (folder / "uki.ipynb").write_text(json.dumps(notebook))
+    (folder / "kernel-metadata.json").write_text(json.dumps(meta))
+    return meta["id"]
+
+
+def verify(dest, commit):
+    hashes = (dest / "SHA256SUMS").read_text().splitlines()
+    expected = [f"{hashlib.sha256((dest / name).read_bytes()).hexdigest()}  {name}" for name in FILES]
+    if sorted(hashes) != sorted(expected):
+        raise ValueError("Checksum mismatch")
+    cfg = json.loads((dest / "config.json").read_text())
+    data = json.loads((dest / "metrics.json").read_text())
+    winner = data["scores"][data["winner"]]
+    if cfg["commit"] != commit or "T4" not in cfg["gpu"] or winner["leaks"] or not winner["steps"]:
+        raise ValueError("Invalid result provenance")
+    if abs(data["reloaded_test_nll"] - winner["test_nll"]) > 1e-5 or not data["reread"]["summary"]["cards"]:
+        raise ValueError("Reload or reread validation failed")
+
+
+def run():
+    from kaggle import api
+
+    commit = os.environ["GITHUB_SHA"]
+    slug = f"uki-t4-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    owner = api.get_config_value("username")
+    if not owner:
+        raise RuntimeError("SDK account unavailable")
+    quota = api.quota_view().gpu_quota
+    if not quota or (quota.total_time_allowed - quota.time_used).total_seconds() < 3600:
+        raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
+    with tempfile.TemporaryDirectory() as directory:
+        ref = prepare(Path(directory), owner, slug, commit)
+        result = api.kernels_push(directory, timeout="3600", acc=ACC)
+        if not result or result.error:
+            raise SystemExit("Private notebook submission rejected.")
+    deadline = time.monotonic() + 4800
+    failures = 0
+    while time.monotonic() < deadline:
+        time.sleep(30)
+        try:
+            status = api.kernels_status(ref).status.name.upper()
+            failures = 0
+        except Exception:
+            failures += 1
+            if failures >= 5:
+                raise
+            continue
+        progress(f"Kaggle {status}")
+        if status == "COMPLETE":
+            break
+        if status not in {"QUEUED", "RUNNING", "NEW_SCRIPT"}:
+            raise SystemExit("Notebook stopped before completion.")
+    else:
+        raise SystemExit("Kaggle polling deadline reached.")
+    dest = Path("verified")
+    dest.mkdir()
+    pattern = "^(?:" + "|".join(map(re.escape, (*FILES, "SHA256SUMS"))) + ")$"
+    for retry in range(4):
+        try:
+            api.kernels_output(ref, str(dest), file_pattern=pattern, force=True, quiet=True, page_size=100)
+            verify(dest, commit)
+            return
+        except Exception:
+            if retry == 3:
+                raise
+            time.sleep(15)
+
+
+def progress(message):
+    print(message, file=sys.__stdout__, flush=True)
+
+
+if __name__ == "__main__":
+    # SDK exceptions may contain URLs or credentials. Send only fixed diagnostics to public logs.
+    try:
+        with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            run()
+    except Exception as error:
+        code = getattr(getattr(error, "response", None), "status_code", None)
+        progress(f"Training workflow failed ({type(error).__name__}, HTTP {code}).")
+        sys.exit(1)
