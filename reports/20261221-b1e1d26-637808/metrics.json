@@ -1,0 +1,171 @@
+{
+  "loop_check_cost": {
+    "ms_per_256_token_answer": 1.288,
+    "us_per_check_256_ids": 5.03
+  },
+  "loops": {
+    "cap": 256,
+    "models": 300,
+    "off": {
+      "cap_hits": 294,
+      "ended": 6,
+      "looped": 0,
+      "tokens": 75377
+    },
+    "on": {
+      "cap_hits": 0,
+      "ended": 6,
+      "looped": 294,
+      "tokens": 6749
+    },
+    "penalty": 1.15,
+    "tokens_saved_share": 0.9105
+  },
+  "windows": {
+    "sim-d1-iphone-flagship": {
+      "qwen3-0.6b": {
+        "fp16_kv": {
+          "budget_gb": 3.2,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 21760
+        },
+        "q8_kv_tokens": 32768
+      },
+      "qwen3-1.7b": {
+        "fp16_kv": {
+          "budget_gb": 3.2,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 16384
+        },
+        "q8_kv_tokens": 32768
+      },
+      "qwen3-4b": {
+        "fp16_kv": {
+          "budget_gb": 3.2,
+          "kv_mb_per_1k": 150.995,
+          "measured": false,
+          "tokens": 3840
+        },
+        "q8_kv_tokens": 7936
+      }
+    },
+    "sim-d2-iphone-older": {
+      "qwen3-0.6b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 14848
+        },
+        "q8_kv_tokens": 29696
+      },
+      "qwen3-1.7b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 9216
+        },
+        "q8_kv_tokens": 18688
+      },
+      "qwen3-4b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 150.995,
+          "measured": false,
+          "tokens": 0
+        },
+        "q8_kv_tokens": 0
+      }
+    },
+    "sim-d3-android-flagship": {
+      "qwen3-0.6b": {
+        "fp16_kv": {
+          "budget_gb": 4.8,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 32768
+        },
+        "q8_kv_tokens": 32768
+      },
+      "qwen3-1.7b": {
+        "fp16_kv": {
+          "budget_gb": 4.8,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 30208
+        },
+        "q8_kv_tokens": 32768
+      },
+      "qwen3-4b": {
+        "fp16_kv": {
+          "budget_gb": 4.8,
+          "kv_mb_per_1k": 150.995,
+          "measured": false,
+          "tokens": 14592
+        },
+        "q8_kv_tokens": 29440
+      }
+    },
+    "sim-d4-android-mid-kz": {
+      "qwen3-0.6b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 14848
+        },
+        "q8_kv_tokens": 29696
+      },
+      "qwen3-1.7b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 9216
+        },
+        "q8_kv_tokens": 18688
+      },
+      "qwen3-4b": {
+        "fp16_kv": {
+          "budget_gb": 2.4,
+          "kv_mb_per_1k": 150.995,
+          "measured": false,
+          "tokens": 0
+        },
+        "q8_kv_tokens": 0
+      }
+    },
+    "sim-d5-android-entry-4gb": {
+      "qwen3-0.6b": {
+        "fp16_kv": {
+          "budget_gb": 1.6,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 7936
+        },
+        "q8_kv_tokens": 15872
+      },
+      "qwen3-1.7b": {
+        "fp16_kv": {
+          "budget_gb": 1.6,
+          "kv_mb_per_1k": 117.441,
+          "measured": false,
+          "tokens": 2304
+        },
+        "q8_kv_tokens": 4864
+      },
+      "qwen3-4b": {
+        "fp16_kv": {
+          "budget_gb": 1.6,
+          "kv_mb_per_1k": 150.995,
+          "measured": false,
+          "tokens": 0
+        },
+        "q8_kv_tokens": 0
+      }
+    }
+  }
+}
