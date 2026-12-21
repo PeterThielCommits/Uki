@@ -40,7 +40,8 @@ sequenceDiagram
 | `preview` | те же `files`, что для `import` | `files` — отчёты в порядке запроса, без имён файлов и текста |
 | `import` | `files`: 1–64 объектов `{name, data_b64}` (`.json` экспорт Telegram, `.txt`, `.md`, `.pdf`, `.docx`) | `files`, `files_kept`, `records`, `records_dropped_secrets`, `chunks_indexed`, `chunks_skipped_secret`, `issues` (код → число), `chunks_embedded` (новые плотные векторы; 0 без эмбеддера) |
 | `ask` | `query` 1–1024 символа, `k` 1–20 (по умолчанию 5) | `hits`: `[{record_id, text, score}]` |
-| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`: как рантайм приложения декодирует ответ, ADR-0029), `retrieval` (`hybrid` / `bm25`), `dense_chunks` |
+| `status` | `{}` | `sdk`, `core`, `rag_chunks`, `inbox_files`, `last_night` (`night_id`, `mode`, `decision`, `scale`, `reason`, `adapter_in_service`) или `null`, `decoding` (`strategy`, `repetition_penalty`, `max_new_tokens`, `loop_repeats`, `loop_min_span`: как рантайм приложения декодирует ответ, ADR-0029/0041), `retrieval` (`hybrid` / `bm25`), `dense_chunks` |
+| `context` | `query` 1–1024 символа, `window` 512–131 072 (окно рантайма в токенах), необязательно `k` 1–20, `system` до 16 384 символов, `history` до 512 реплик `{role: "user"\|"assistant", text}` (старые первыми) | `notes` (поместившиеся заметки `{record_id, text, score}`), `chunks` (их ранги), `turns` (индексы оставленных реплик истории), `tokens`, `budget`, `dropped_turns`, `dropped_chunks`; `E_BUDGET_EXCEEDED`, если не помещается сам вопрос (ADR-0042) |
 | `forget` | `{"confirm": "forget-all"}` — без подтверждения не выполняется | `removed` |
 | `undo` | `{"confirm": "undo-last-night"}` — кнопка «отменить прошлую ночь» | `adapter_in_service` (`null` — базовая модель) |
 
@@ -129,3 +130,14 @@ sequenceDiagram
 сгенерированное) `score < 0 → score × penalty`, иначе `score / penalty`; следующий токен — наибольший, при равенстве —
 меньший id; остановка перед токеном конца реплики. Параметры брать из `status.decoding`, не вшивать. Порт проверяется
 по `tests/golden/decoding.json` (выбор и прогоны — точно, оценки — с относительной точностью 1e-6 во float32).
+
+**Остановка цикла (ADR-0041).** После каждого id: для периода `p` от 1 до `min(64, n / loop_repeats)` (`n` —
+сгенерированные id) хвост длиной `max(loop_repeats × p, loop_min_span)` периодичен с периодом `p` → остановиться и
+оставить первые `n − span + p` id (одна копия цикла). Подсказка не проверяется; `loop_repeats = 0` — выключено.
+
+## Контекст ответа (ADR-0042)
+
+Перед генерацией вызовите `context` с окном рантайма: ядро найдёт заметки и скажет, какие из них и какие реплики
+истории помещаются вместе с вопросом и местом под ответ (`decoding.max_new_tokens`). Соберите подсказку из системной
+строки, `notes`, реплик `history[i]` для `i` из `turns` и вопроса. Токены ядро считает с запасом (казахский худший
+случай); если у рантайма есть токенайзер, Python-API `uki.runtime.context.pack` принимает его как `count`.

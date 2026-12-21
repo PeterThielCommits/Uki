@@ -36,12 +36,13 @@ SUITES = {
     "chat-lora": "w6_chat_lora.py",
     "style-metric": "s4_style_metric.py",
     "style-cv": "w7_style_cv.py",
+    "s6-context": "s6_context_fit.py",
 }
 # cheap, network-free after first cache fill; heavy suites (train-lab, base-select, s2-parity, s2-chaos, night-real,
 # before-after, rag-hybrid, kz-rag, s3-phone-emu, chat-datasets, chat-lora, style-cv, real-chat, kk-restore) are explicit;
 # s5-adb-probe needs a real phone on adb
 ALL = ("pii", "base-select-tokenization", "license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room", "s2-night-e2e",
-       "s3-resilience-sim", "gate3-analyze", "chat-ingest")
+       "s3-resilience-sim", "gate3-analyze", "chat-ingest", "s6-context")
 SEEDLESS = frozenset({"license", "s2-night-sim", "gate2-analyze", "s2-soak-dryrun", "s2-hot-room"})  # deterministic scripts without --seed
 ROOT = Path(__file__).resolve().parents[2]
 

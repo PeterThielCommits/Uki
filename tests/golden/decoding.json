@@ -52,6 +52,7 @@
  "decode": [
   {
    "expect": {
+    "looped": false,
     "stopped": false,
     "tokens": [
      1,
@@ -64,6 +65,8 @@
      0
     ]
    },
+   "loop_min_span": 32,
+   "loop_repeats": 4,
    "max_new_tokens": 8,
    "name": "plain_greedy_loops_to_the_cap",
    "prompt": [
@@ -73,11 +76,14 @@
   },
   {
    "expect": {
+    "looped": false,
     "stopped": true,
     "tokens": [
      1
     ]
    },
+   "loop_min_span": 32,
+   "loop_repeats": 4,
    "max_new_tokens": 8,
    "name": "penalty_ends_the_turn",
    "prompt": [
@@ -87,12 +93,15 @@
   },
   {
    "expect": {
+    "looped": false,
     "stopped": true,
     "tokens": [
      0,
      1
     ]
    },
+   "loop_min_span": 32,
+   "loop_repeats": 4,
    "max_new_tokens": 8,
    "name": "penalty_from_another_prompt",
    "prompt": [
@@ -103,6 +112,7 @@
   },
   {
    "expect": {
+    "looped": false,
     "stopped": false,
     "tokens": [
      0,
@@ -119,20 +129,135 @@
      1
     ]
    },
+   "loop_min_span": 32,
+   "loop_repeats": 4,
    "max_new_tokens": 12,
    "name": "too_mild_penalty_still_loops",
    "prompt": [
     4
    ],
    "repetition_penalty": 1.05
+  },
+  {
+   "expect": {
+    "looped": true,
+    "stopped": false,
+    "tokens": [
+     1,
+     0
+    ]
+   },
+   "loop_min_span": 8,
+   "loop_repeats": 4,
+   "max_new_tokens": 40,
+   "name": "loop_stop_keeps_one_cycle",
+   "prompt": [
+    0
+   ],
+   "repetition_penalty": 1.0
+  },
+  {
+   "expect": {
+    "looped": false,
+    "stopped": false,
+    "tokens": [
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0
+    ]
+   },
+   "loop_min_span": 8,
+   "loop_repeats": 0,
+   "max_new_tokens": 40,
+   "name": "loop_stop_off_runs_to_the_cap",
+   "prompt": [
+    0
+   ],
+   "repetition_penalty": 1.0
+  },
+  {
+   "expect": {
+    "looped": true,
+    "stopped": false,
+    "tokens": [
+     0,
+     1
+    ]
+   },
+   "loop_min_span": 32,
+   "loop_repeats": 4,
+   "max_new_tokens": 64,
+   "name": "default_loop_stop_cuts_mild_penalty",
+   "prompt": [
+    4
+   ],
+   "repetition_penalty": 1.05
+  },
+  {
+   "expect": {
+    "looped": true,
+    "stopped": false,
+    "tokens": [
+     1,
+     0
+    ]
+   },
+   "loop_min_span": 12,
+   "loop_repeats": 2,
+   "max_new_tokens": 40,
+   "name": "min_span_waits_for_more_copies",
+   "prompt": [
+    0
+   ],
+   "repetition_penalty": 1.0
   }
  ],
  "default": {
+  "loop_min_span": 32,
+  "loop_repeats": 4,
   "max_new_tokens": 256,
   "repetition_penalty": 1.15,
   "strategy": "greedy"
  },
  "end_id": 5,
+ "loop_rule": "after appending an id: for period p = 1..min(64, n // loop_repeats) (n = generated ids), span = max(loop_repeats*p, loop_min_span); if span <= n and every generated id in the last span-p positions equals the id p places before it, stop and keep the first n-span+p ids (looped); loop_repeats 0 = off",
  "next_token": [
   {
    "context": [

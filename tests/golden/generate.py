@@ -291,6 +291,10 @@ def sdk_bridge() -> list[dict[str, Any]]:
         {"v": 1, "id": "3", "method": "ask", "params": {"query": "когда встреча с куратором", "k": 2}},
         {"v": 1, "id": "4", "method": "ask", "params": {"query": "kitaphana", "k": 2}},
         {"v": 1, "id": "5", "method": "ask", "params": {"query": "пароль от почты", "k": 2}},
+        {"v": 1, "id": "5a", "method": "context", "params": {
+            "query": "когда встреча с куратором", "k": 2, "window": 1024, "system": "Ты Uki.",
+            "history": [{"role": "user", "text": "привет"}, {"role": "assistant", "text": "Сәлем! Чем помочь?"}]}},
+        {"v": 1, "id": "5b", "method": "context", "params": {"query": "когда встреча с куратором", "window": 512}},
         {"v": 1, "id": "6", "method": "forget", "params": {}},
         {"v": 1, "id": "7", "method": "forget", "params": {"confirm": "forget-all"}},
         {"v": 1, "id": "8", "method": "status", "params": {}},
@@ -329,16 +333,29 @@ def decoding() -> dict[str, Any]:
         ("negative_scores_pushed_further_down", [-1.0, -1.1, -3.0], [0], 1.15),
     ]
     step = lambda ids: DEC_BIGRAM[ids[-1]]  # noqa: E731
-    runs = [("plain_greedy_loops_to_the_cap", [0], 1.0, 8), ("penalty_ends_the_turn", [0], 1.15, 8),
-            ("penalty_from_another_prompt", [2, 3], 1.15, 8), ("too_mild_penalty_still_loops", [4], 1.05, 12)]  # fmt: skip
+    d = DecodingConfig()
+    # (name, prompt, penalty, cap, loop_repeats, loop_min_span); ADR-0041 loop stop
+    runs = [("plain_greedy_loops_to_the_cap", [0], 1.0, 8, d.loop_repeats, d.loop_min_span),
+            ("penalty_ends_the_turn", [0], 1.15, 8, d.loop_repeats, d.loop_min_span),
+            ("penalty_from_another_prompt", [2, 3], 1.15, 8, d.loop_repeats, d.loop_min_span),
+            ("too_mild_penalty_still_loops", [4], 1.05, 12, d.loop_repeats, d.loop_min_span),
+            ("loop_stop_keeps_one_cycle", [0], 1.0, 40, 4, 8),
+            ("loop_stop_off_runs_to_the_cap", [0], 1.0, 40, 0, 8),
+            ("default_loop_stop_cuts_mild_penalty", [4], 1.05, 64, d.loop_repeats, d.loop_min_span),
+            ("min_span_waits_for_more_copies", [0], 1.0, 40, 2, 12)]  # fmt: skip
     out_runs = []
-    for name, prompt, p, cap in runs:
-        r = decode(step, prompt, [DEC_END], DecodingConfig(max_new_tokens=cap, repetition_penalty=p))
+    for name, prompt, p, cap, reps, span in runs:
+        cfg = DecodingConfig(max_new_tokens=cap, repetition_penalty=p, loop_repeats=reps, loop_min_span=span)
+        r = decode(step, prompt, [DEC_END], cfg)
         out_runs.append({"name": name, "prompt": prompt, "repetition_penalty": p, "max_new_tokens": cap,
-                         "expect": {"tokens": list(r.tokens), "stopped": r.stopped}})  # fmt: skip
+                         "loop_repeats": reps, "loop_min_span": span,
+                         "expect": {"tokens": list(r.tokens), "stopped": r.stopped, "looped": r.looped}})  # fmt: skip
     return {
         "rule": "for each distinct id in context (prompt + generated): score<0 -> score*penalty, else score/penalty; "
         "next = argmax, lowest id on a tie; stop before emitting an end id; at most max_new_tokens ids",
+        "loop_rule": "after appending an id: for period p = 1..min(64, n // loop_repeats) (n = generated ids), "
+        "span = max(loop_repeats*p, loop_min_span); if span <= n and every generated id in the last span-p positions "
+        "equals the id p places before it, stop and keep the first n-span+p ids (looped); loop_repeats 0 = off",
         "port_tolerance": "penalized scores: relative 1e-6 (float32); chosen ids and runs: exact",
         "default": DecodingConfig().as_dict(),
         "penalize": [{"name": n, "scores": s, "context": c, "penalty": p, "expect": penalize(s, c, p)}
