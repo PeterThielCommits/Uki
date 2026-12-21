@@ -203,12 +203,32 @@ def run():
         raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
     with tempfile.TemporaryDirectory() as directory:
         ref = prepare(Path(directory), owner, slug, commit)
-        # Save the private draft first so the accelerator is set before creating the session.
-        draft = api.kernels_push(directory, acc=ACC, no_run=True)
-        if not draft or draft.error:
-            raise SystemExit("Private notebook draft rejected.")
         result = api.kernels_push(directory, timeout="3600", acc=ACC)
         if not result or result.error:
+            reason = str(getattr(result, "error", "")).lower()
+            for term in (
+                "quota",
+                "accelerator",
+                "gpu",
+                "permission",
+                "verified",
+                "phone",
+                "limit",
+                "version",
+                "already",
+                "conflict",
+                "internet",
+                "invalid",
+                "draft",
+                "docker",
+                "machine",
+                "timeout",
+                "private",
+                "retry",
+                "running",
+            ):
+                if term in reason:
+                    progress("Detail submission " + term)
             raise SystemExit("Private notebook submission rejected.")
     deadline = time.monotonic() + 4800
     failures = 0
