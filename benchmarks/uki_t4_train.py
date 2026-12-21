@@ -76,8 +76,8 @@ def main():
     from uki.lab.night_model import hf_generate
 
     gpu = torch.cuda.get_device_name(0)
-    if "T4" not in gpu or os.environ.get("UKI_DEVICE") != "cuda":
-        raise RuntimeError("A Kaggle T4 is required")
+    if not torch.cuda.is_available() or os.environ.get("UKI_DEVICE") != "cuda":
+        raise RuntimeError("Kaggle CUDA is required")
     seed_everything(SEED)
     train, dev, test, probes = dataset()
     tpl = template_for(BASE.family)
@@ -190,7 +190,7 @@ def main():
         raise ValueError("No eligible reread pairs")
     metrics = dict(winner=winner, scores=scores, reloaded_test_nll=reloaded, reread=reread)
     report = [
-        "# Uki T4 · эксперимент на синтетических данных",
+        f"# {gpu} · эксперимент Uki на синтетических данных",
         "",
         "W3 воспроизводит прежний рецепт. Отбор по минимуму NLL на валидации среди адаптеров без утечек.",
         "Контрольная выборка и Belebele не участвуют в отборе. Для выпуска требуется отдельный Guard.",

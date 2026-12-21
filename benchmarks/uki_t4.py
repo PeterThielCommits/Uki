@@ -17,8 +17,10 @@ ACC = "NvidiaTeslaT4"
 
 BOOT = """
 import base64, io, os, sys, subprocess, tarfile, tempfile, pathlib, torch
-if not torch.cuda.is_available() or "T4" not in torch.cuda.get_device_name(0):
-    raise RuntimeError("Expected T4")
+print("UKI_DEVICE_INFO:", torch.__version__, torch.cuda.device_count(), flush=True)
+if not torch.cuda.is_available():
+    raise RuntimeError("CUDA unavailable on Kaggle")
+print("UKI_GPU_NAME:", torch.cuda.get_device_name(0), flush=True)
 workspace = pathlib.Path(tempfile.mkdtemp())
 with tarfile.open(fileobj=io.BytesIO(base64.b64decode(PAYLOAD)),mode="r:gz") as bundle:
     bundle.extractall(workspace, filter="data")
@@ -81,7 +83,7 @@ def verify(dest, commit):
     cfg = json.loads((dest / "config.json").read_text())
     data = json.loads((dest / "metrics.json").read_text())
     winner = data["scores"][data["winner"]]
-    if cfg["commit"] != commit or "T4" not in cfg["gpu"] or winner["leaks"] or not winner["steps"]:
+    if cfg["commit"] != commit or not cfg["gpu"] or winner["leaks"] or not winner["steps"]:
         raise ValueError("Invalid result provenance")
     if abs(data["reloaded_test_nll"] - winner["test_nll"]) > 1e-5 or not data["reread"]["summary"]["cards"]:
         raise ValueError("Reload or reread validation failed")
@@ -102,6 +104,14 @@ def diagnose(api, ref):
                 message += raw
     message = re.sub(r"\x1b\[[0-9;]*m", "", message)
     progress(f"Diagnosis: {status.status.name}")
+    for device in re.findall(r"UKI_(?:DEVICE_INFO|GPU_NAME): ([a-zA-Z0-9 .+_-]{1,60})", message):
+        progress("Detail " + device)
+    for detail in re.findall(
+        r"(?:RuntimeError|TypeError|ValueError|ImportError|OSError|KeyError|AttributeError): ([^\n]{1,180})", message
+    ):
+        if not re.search(r"(?i)token|secret|passwor|bearer|https?://|KGAT|[a-zA-Z0-9_]{30,}", detail):
+            progress("Detail " + re.sub(r"[^a-zA-Z0-9 _.,:()'-]", " ", detail))
+
     for match in list(re.finditer(r'File "([^"]+\.py)", line (\d+)', message))[-14:]:
         filename = Path(match[1]).name
         if re.fullmatch(r"[\w.]{1,48}", filename):

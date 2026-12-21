@@ -17,7 +17,7 @@ jobs:
     if: github.repository == 'PeterThielCommits/Uki' && github.event.repository.private == false && github.ref == 'refs/heads/ci/uki-kaggle-t4'
     runs-on: ubuntu-latest
     env:
-      DIAGNOSE_RUN: uki-t4-50864700597-1
+      DIAGNOSE_RUN: ''
     timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
