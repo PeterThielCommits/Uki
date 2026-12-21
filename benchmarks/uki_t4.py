@@ -17,6 +17,13 @@ ACC = "NvidiaTeslaT4"
 
 BOOT = """
 import base64, io, os, sys, subprocess, tarfile, tempfile, pathlib, torch
+import shutil
+smi = shutil.which("nvidia-smi")
+print("UKI_DEVICE_INFO:", "nvidia-device" if pathlib.Path("/dev/nvidia0").exists() else "no-nvidia-device", flush=True)
+if smi:
+    cards = subprocess.run([smi, "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True)
+    for card in cards.stdout.splitlines():
+        print("UKI_GPU_NAME:", card, flush=True)
 print("UKI_DEVICE_INFO:", torch.__version__, torch.cuda.device_count(), flush=True)
 if not torch.cuda.is_available():
     raise RuntimeError("CUDA unavailable on Kaggle")
@@ -51,7 +58,18 @@ def prepare(folder, owner, slug, commit):
     notebook = dict(
         nbformat=4,
         nbformat_minor=4,
-        metadata={"kernelspec": {"display_name": "Python 3", "name": "python3", "language": "python"}},
+        metadata={
+            "accelerator": "GPU",
+            "kaggle": {
+                "accelerator": "nvidiaTeslaT4",
+                "isGpuEnabled": True,
+                "isInternetEnabled": True,
+                "language": "python",
+                "sourceType": "notebook",
+                "dataSources": [],
+            },
+            "kernelspec": {"display_name": "Python 3", "name": "python3", "language": "python"},
+        },
         cells=[dict(cell_type="code", metadata={}, source=[code], outputs=[], execution_count=None)],
     )
     meta = dict(
@@ -65,6 +83,7 @@ def prepare(folder, owner, slug, commit):
         enable_tpu=False,
         enable_internet=True,
         machine_shape=ACC,
+        docker_image_pinning_type="latest",
         dataset_sources=[],
         competition_sources=[],
         kernel_sources=[],
@@ -184,6 +203,10 @@ def run():
         raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
     with tempfile.TemporaryDirectory() as directory:
         ref = prepare(Path(directory), owner, slug, commit)
+        # Save the private draft first so the accelerator is set before creating the session.
+        draft = api.kernels_push(directory, acc=ACC, no_run=True)
+        if not draft or draft.error:
+            raise SystemExit("Private notebook draft rejected.")
         result = api.kernels_push(directory, timeout="3600", acc=ACC)
         if not result or result.error:
             raise SystemExit("Private notebook submission rejected.")
