@@ -7,7 +7,8 @@ Usage:
 
 The kernel gets the working tree (src, benchmarks, schemas, configs, pyproject.toml) as a base64 tar and its SHA-256, runs
 each --cmd with UKI_DEVICE=cuda and PYTHONHASHSEED=42, and leaves logs, results.json and reports/ in /kaggle/working.
-Credentials are injected by the sandbox proxy; this script never reads or prints a token. Kernels are private.
+Set KAGGLE_API_TOKEN to the raw token and KAGGLE_USERNAME to the notebook owner.
+Without a token the sandbox proxy can supply credentials. Kernels are private.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import subprocess  # noqa: S404 - fixed argv
 import sys
 import tarfile
@@ -25,11 +27,28 @@ from pathlib import Path
 import requests
 
 API = "https://www.kaggle.com/api/v1"
-USER = "alexkarpos"
+USER = os.environ.get("KAGGLE_USERNAME", "").strip() or "alexkarpos"
+
+
+def _kernel_request(method: str, action: str, *, timeout: int, **kwargs: object) -> requests.Response:
+    """Attach credentials only to Kaggle API calls. Output downloads use separate signed URLs."""
+    token = os.environ.get("KAGGLE_API_TOKEN", "").strip()
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        response = requests.request(method, f"{API}/kernels/{action}", headers=headers, timeout=timeout, **kwargs)
+    except requests.exceptions.ProxyError:
+        sys.exit("Cannot connect through proxy. Check network access to www.kaggle.com.")
+    if response.status_code == 401:
+        if token:
+            sys.exit("Kaggle HTTP 401. Check KAGGLE_API_TOKEN (raw token without Bearer) and its validity.")
+        sys.exit("Kaggle HTTP 401. KAGGLE_API_TOKEN is missing. Configure the secret or proxy authentication.")
+    return response
+
+
 INCLUDE = ("src", "benchmarks", "schemas", "configs", "pyproject.toml")
 SKIP = ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache")
 
-RUNNER = '''
+RUNNER = """
 import base64, os, subprocess, shutil, pathlib, time, json, io, tarfile, hashlib
 OUT = pathlib.Path("/kaggle/working"); ROOT = pathlib.Path("/tmp/uki")
 raw = base64.b64decode("{b64}")
@@ -51,7 +70,7 @@ for i, c in enumerate({cmds!r}):
         shutil.copytree(ROOT / "reports", OUT / "reports", dirs_exist_ok=True)
     (OUT / "results.json").write_text(json.dumps({{"code": CODE, "steps": res}}, indent=1))
 print(json.dumps(res))
-'''
+"""
 
 
 def pack(root: Path) -> bytes:
@@ -73,7 +92,7 @@ def push(slug: str, cmds: list[str], label: str, gpu: bool, root: Path) -> None:
             "competitionDataSources": [], "kernelDataSources": [], "modelDataSources": [], "categoryIds": []}  # fmt: skip
     if gpu:
         body["machineShape"] = "NvidiaTeslaT4"
-    r = requests.post(f"{API}/kernels/push", json=body, timeout=120)
+    r = _kernel_request("POST", "push", json=body, timeout=120)
     r.raise_for_status()
     d = r.json()
     if d.get("error"):
@@ -84,7 +103,7 @@ def push(slug: str, cmds: list[str], label: str, gpu: bool, root: Path) -> None:
 def status(slug: str, tries: int = 6) -> str:
     """Kernel status; a 429/5xx from the API is retried with a growing pause (polling too fast is the usual cause)."""
     for i in range(tries):
-        r = requests.get(f"{API}/kernels/status", params={"userName": USER, "kernelSlug": slug}, timeout=60)
+        r = _kernel_request("GET", "status", params={"userName": USER, "kernelSlug": slug}, timeout=60)
         if r.status_code in (429, 500, 502, 503) and i < tries - 1:
             time.sleep(20 * (i + 1))
             continue
@@ -104,7 +123,7 @@ def wait(slug: str, every: int, limit: int) -> str:
 
 
 def fetch(slug: str, dest: Path) -> list[str]:
-    r = requests.get(f"{API}/kernels/output", params={"userName": USER, "kernelSlug": slug}, timeout=120)
+    r = _kernel_request("GET", "output", params={"userName": USER, "kernelSlug": slug}, timeout=120)
     r.raise_for_status()
     d = r.json()
     dest.mkdir(parents=True, exist_ok=True)
@@ -133,9 +152,19 @@ def main() -> None:
     ap.add_argument("--every", type=int, default=30)
     ap.add_argument("--limit", type=int, default=6 * 3600)
     a = ap.parse_args()
-    root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip())  # noqa: S603, S607
+    root = Path(
+        subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    )  # noqa: S603, S607
     if a.action == "push":
-        label = a.label or subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, cwd=root).stdout.strip() + "+worktree"  # noqa: S603, S607
+        label = (
+            a.label
+            or subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, cwd=root
+            ).stdout.strip()
+            + "+worktree"
+        )  # noqa: S603, S607
         push(a.slug, a.cmd, label, not a.cpu, root)
     elif a.action == "status":
         print(status(a.slug))
