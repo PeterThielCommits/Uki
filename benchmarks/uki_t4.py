@@ -87,6 +87,64 @@ def verify(dest, commit):
         raise ValueError("Reload or reread validation failed")
 
 
+def diagnose(api, ref):
+    """Report only exception types, library names and source locations from private notebook logs."""
+    status = api.kernels_status(ref)
+    message = str(status.failure_message or "")
+    with tempfile.TemporaryDirectory() as tmp:
+        api.kernels_output(ref, tmp, file_pattern=r"(?!)", quiet=True)
+        for log in Path(tmp).glob("*.log"):
+            raw = log.read_text()
+            try:
+                entries = json.loads(raw)
+                message += "\n".join(str(item.get("data", "")) for item in entries)
+            except (TypeError, ValueError, AttributeError):
+                message += raw
+    message = re.sub(r"\x1b\[[0-9;]*m", "", message)
+    progress(f"Diagnosis: {status.status.name}")
+    for match in list(re.finditer(r'File "([^"]+\.py)", line (\d+)', message))[-14:]:
+        filename = Path(match[1]).name
+        if re.fullmatch(r"[\w.]{1,48}", filename):
+            progress(f"Frame {filename}:{match[2]}")
+    errors = re.findall(r"\b[A-Za-z]{1,45}(?:Error|Exception)\b", message)
+    for error in sorted(set(errors)):
+        progress("Exception " + error)
+    for name in re.findall(r"(?:No module named |cannot import name )['\"]([a-zA-Z0-9_.]{1,65})['\"]", message):
+        progress("Missing dependency " + name)
+    for marker in (
+        "Expected T4",
+        "401",
+        "403",
+        "429",
+        "out of memory",
+        "CUDA error",
+        "pip install",
+        "torchao",
+        "unexpected keyword",
+        "No matching distribution",
+        "not found",
+        "No such file",
+        "unsupported",
+        "Failed to import",
+        "HFValidation",
+        "Repository Not Found",
+        "gated repo",
+        "ConnectionError",
+        "not available",
+        "non-finite",
+        "Expected all tensors",
+        "Empty data partition",
+        "Invalid NLL",
+        "No eligible reread",
+        "No finite leak-free",
+        "Bad adapter",
+        "Reload changed",
+        "Incomplete export",
+    ):
+        if marker in message:
+            progress("Marker " + marker)
+
+
 def run():
     from kaggle import api
 
@@ -95,6 +153,12 @@ def run():
     owner = api.get_config_value("username")
     if not owner:
         raise RuntimeError("SDK account unavailable")
+    previous = os.environ.get("DIAGNOSE_RUN")
+    if previous:
+        if not re.fullmatch(r"uki-t4-[0-9]+-[0-9]+", previous):
+            raise ValueError("Invalid trial slug")
+        diagnose(api, f"{owner}/{previous}")
+        return
     quota = api.quota_view().gpu_quota
     if not quota or (quota.total_time_allowed - quota.time_used).total_seconds() < 3600:
         raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
@@ -119,6 +183,7 @@ def run():
         if status == "COMPLETE":
             break
         if status not in {"QUEUED", "RUNNING", "NEW_SCRIPT"}:
+            diagnose(api, ref)
             raise SystemExit("Notebook stopped before completion.")
     else:
         raise SystemExit("Kaggle polling deadline reached.")

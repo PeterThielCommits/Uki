@@ -16,6 +16,8 @@ jobs:
   train:
     if: github.repository == 'PeterThielCommits/Uki' && github.event.repository.private == false && github.ref == 'refs/heads/ci/uki-kaggle-t4'
     runs-on: ubuntu-latest
+    env:
+      DIAGNOSE_RUN: uki-t4-50864700597-1
     timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +42,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.GPUUKI || secrets.KAGGLE_API_TOKEN }}
         run: python benchmarks/uki_t4.py
       - name: Save verified experimental adapter and aggregate metrics
+        if: env.DIAGNOSE_RUN == ''
         uses: actions/upload-artifact@v4
         with:
           name: uki-t4-${{ github.run_id }}-${{ github.run_attempt }}
