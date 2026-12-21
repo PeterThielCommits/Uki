@@ -40,7 +40,7 @@ subprocess.run([sys.executable, "benchmarks/uki_t4_train.py"], cwd=workspace, en
 """
 
 
-def prepare(folder, owner, slug, commit, *, script=False):
+def prepare(folder, owner, slug, commit):
     archive = subprocess.check_output(
         [
             "git",
@@ -88,11 +88,7 @@ def prepare(folder, owner, slug, commit, *, script=False):
         kernel_sources=[],
         model_sources=[],
     )
-    if script:
-        meta.update(kernel_type="script", code_file="uki.py")
-        (folder / "uki.py").write_text(code)
-    else:
-        (folder / "uki.ipynb").write_text(json.dumps(notebook))
+    (folder / "uki.ipynb").write_text(json.dumps(notebook))
     (folder / "kernel-metadata.json").write_text(json.dumps(meta))
     return meta["id"]
 
@@ -138,12 +134,6 @@ def diagnose(api, ref):
     progress(f"Diagnosis: {status.status.name}")
     for device in re.findall(r"UKI_(?:DEVICE_INFO|GPU_NAME): ([a-zA-Z0-9 .+_-]{1,60})", message):
         progress("Detail " + device)
-    for detail in re.findall(
-        r"(?:RuntimeError|TypeError|ValueError|ImportError|OSError|KeyError|AttributeError): ([^\n]{1,180})", message
-    ):
-        if not re.search(r"(?i)token|secret|passwor|bearer|https?://|KGAT|[a-zA-Z0-9_]{30,}", detail):
-            progress("Detail " + re.sub(r"[^a-zA-Z0-9 _.,:()'-]", " ", detail))
-
     for match in list(re.finditer(r'File "([^"]+\.py)", line (\d+)', message))[-14:]:
         filename = Path(match[1]).name
         if re.fullmatch(r"[\w.]{1,48}", filename):
@@ -187,6 +177,31 @@ def diagnose(api, ref):
             progress("Marker " + marker)
 
 
+def save_request(directory, ref, notebook_id):
+    from kagglesdk.kernels.types.kernels_api_service import ApiSaveKernelRequest
+    from kagglesdk.kernels.types.kernels_enums import KernelExecutionType
+
+    request = ApiSaveKernelRequest()
+    if notebook_id is not None:
+        request.id = notebook_id
+    request.slug = ref
+    request.new_title = ref.split("/")[1]
+    request.kernel_type = "notebook"
+    request.language = "python"
+    request.is_private = True
+    request.enable_internet = True
+    request.enable_gpu = True
+    request.enable_tpu = False
+    request.machine_shape = ACC
+    request.kernel_execution_type = KernelExecutionType.SAVE_AND_RUN_ALL
+    request.session_timeout_seconds = 3600
+    notebook = json.loads((Path(directory) / "uki.ipynb").read_text())
+    for cell in notebook["cells"]:
+        cell["source"] = "".join(cell["source"])
+    request.text = json.dumps(notebook)
+    return request
+
+
 def run():
     from kaggle import api
 
@@ -215,11 +230,9 @@ def run():
                 old = json.loads((Path(prior) / "kernel-metadata.json").read_text())
             if not old["is_private"] or old["id"] != ref or old["kernel_type"] != "notebook":
                 raise ValueError("Unexpected existing notebook")
-            meta = Path(directory) / "kernel-metadata.json"
-            settings = json.loads(meta.read_text())
-            settings["id_no"] = int(old["id_no"])
-            meta.write_text(json.dumps(settings))
-        result = api.kernels_push(directory, timeout="3600", acc=ACC)
+        request = save_request(directory, ref, int(old["id_no"]) if existing else None)
+        with api.build_kaggle_client() as client:
+            result = client.kernels.kernels_api_client.save_kernel(request)
         if not result or result.error:
             reason = str(getattr(result, "error", "")).lower()
             for term in (
