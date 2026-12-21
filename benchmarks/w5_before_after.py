@@ -15,6 +15,7 @@ import json
 import tempfile
 import time
 from dataclasses import asdict
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ from uki.lab.data import CACHE
 from uki.lab.families import template_for
 from uki.lab.lora_lab import load_base, set_adapter_scale
 from uki.lab.night_model import LabModelSpec, MaskedLoraBackend, hf_generate, night_backend
+from uki.lab.reread import compare_reread
 from uki.lab.runio import write_run
 from uki.runtime import nightio
 from uki.runtime.adapters import BaseSpec, LoraSpec
@@ -55,7 +57,10 @@ def main() -> None:
     ap.add_argument("--max-len", type=int, default=128)
     ap.add_argument("--max-new", type=int, default=40)
     ap.add_argument("--cards", type=int, default=24)
+    ap.add_argument("--reread", action="store_true", help="compare single vs repeated input on the same adapter")
     args = ap.parse_args()
+    if args.reread and args.max_len <= args.max_new:
+        ap.error("--reread needs --max-len > --max-new")
     seed_everything(args.seed)
     torch.set_num_threads(4)
     t0 = time.time()
@@ -103,14 +108,26 @@ def main() -> None:
 
         return answer
 
-    cards, dropped = build_cards([p for p, _ in pairs], [r for e in hold for r in
-                                 (m.content for m in e.messages if m.train)], at(0.0), at(1.0))  # fmt: skip
+    prompts = [p for p, _ in pairs]
+    replies = [m.content for e in hold for m in e.messages if m.train]
+    tuned = cache(at(1.0)) if args.reread else at(1.0)
+    cards, dropped = build_cards(prompts, replies, at(0.0), tuned)
+    reread = None
+    if args.reread:
+        reread = compare_reread(
+            prompts,
+            replies,
+            tuned,
+            lambda p: len(spec.encode(tpl.prompt(p))),
+            budget=args.max_len - args.max_new,
+            seed=args.seed,
+        )
     summ = summarize(cards, dropped, seed=args.seed)
     metrics = {"model": args.model, "night": rep, "summary": asdict(summ), "n_holdout": len(hold),
                "cards": [{**asdict(c), "style_delta": c.style_delta} for c in cards], "wall_s": round(time.time() - t0)}  # fmt: skip
     show = sorted(cards, key=lambda c: -c.style_delta)[:3]
     md = "\n".join([
-        f"[LAB] before/after on {args.model}, persona p{args.persona:02d} (synthetic), {args.steps} steps, CPU.", "",
+        f"[LAB] before/after on {args.model}, persona p{args.persona:02d} (synthetic), {args.steps} steps, {next(model.parameters()).device}.", "",
         f"Cards {summ.cards} (dropped for secrets {summ.dropped_pii}); personal answer closer to the owner's style in "
         f"{summ.tuned_closer}/{summ.cards}; mean Δ style cosine {summ.mean_delta} [bootstrap 95% CI {summ.ci95}].",
         f"Distinct answers among {summ.cards} cards: base {summ.distinct_base}, Uki {summ.distinct_tuned} "
@@ -119,6 +136,15 @@ def main() -> None:
         *[f"- prompt: {c.prompt!r}\n  - base: {c.base!r} (style {c.style_base:.3f})\n  - Uki: {c.tuned!r} "
           f"(style {c.style_tuned:.3f})" for c in show],
     ])  # fmt: skip
+    if reread is not None:
+        metrics["reread"] = reread
+        stats = reread["summary"]
+        md += (
+            f"\n\nRepeated vs single input, same adapter: {stats['cards']} pairs, "
+            f"mean Δ style cosine {stats['mean_delta']} [95% CI {stats['ci95']}]. "
+            f"Input tokens {reread['single_tokens']} → {reread['double_tokens']}. "
+            f"Skipped for budget: {reread['skipped_budget']}, blank: {reread['skipped_blank']}."
+        )
     print(write_run({"suite": "w5_before_after", **vars(args)}, metrics, md))
 
 
