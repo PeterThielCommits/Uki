@@ -40,7 +40,7 @@ subprocess.run([sys.executable, "benchmarks/uki_t4_train.py"], cwd=workspace, en
 """
 
 
-def prepare(folder, owner, slug, commit):
+def prepare(folder, owner, slug, commit, *, script=False):
     archive = subprocess.check_output(
         [
             "git",
@@ -83,13 +83,16 @@ def prepare(folder, owner, slug, commit):
         enable_tpu=False,
         enable_internet=True,
         machine_shape=ACC,
-        docker_image_pinning_type="latest",
         dataset_sources=[],
         competition_sources=[],
         kernel_sources=[],
         model_sources=[],
     )
-    (folder / "uki.ipynb").write_text(json.dumps(notebook))
+    if script:
+        meta.update(kernel_type="script", code_file="uki.py")
+        (folder / "uki.py").write_text(code)
+    else:
+        (folder / "uki.ipynb").write_text(json.dumps(notebook))
     (folder / "kernel-metadata.json").write_text(json.dumps(meta))
     return meta["id"]
 
@@ -202,7 +205,7 @@ def run():
     if not quota or (quota.total_time_allowed - quota.time_used).total_seconds() < 3600:
         raise SystemExit("Insufficient weekly GPU quota for a bounded one-hour trial.")
     with tempfile.TemporaryDirectory() as directory:
-        ref = prepare(Path(directory), owner, slug, commit)
+        ref = prepare(Path(directory), owner, slug, commit, script=True)
         result = api.kernels_push(directory, timeout="3600", acc=ACC)
         if not result or result.error:
             reason = str(getattr(result, "error", "")).lower()
