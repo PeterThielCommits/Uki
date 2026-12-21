@@ -91,6 +91,16 @@ def verify(dest, commit):
 
 def diagnose(api, ref):
     """Report only exception types, library names and source locations from private notebook logs."""
+    quota = api.quota_view().gpu_quota
+    progress(f"Detail GPU hours left {(quota.total_time_allowed - quota.time_used).total_seconds() / 3600:.2f}")
+    with tempfile.TemporaryDirectory() as directory:
+        api.kernels_pull(ref, directory, metadata=True, quiet=True)
+        actual = json.loads((Path(directory) / "kernel-metadata.json").read_text())
+        for key in ("is_private", "enable_gpu", "enable_internet", "machine_shape"):
+            value = str(actual.get(key))
+            if re.fullmatch(r"[a-zA-Z0-9_.-]{0,35}", value):
+                progress(f"Detail {key}={value}")
+        progress(f"Detail GPU docker={'gpu' in str(actual.get('docker_image')).lower()}")
     status = api.kernels_status(ref)
     message = str(status.failure_message or "")
     with tempfile.TemporaryDirectory() as tmp:
