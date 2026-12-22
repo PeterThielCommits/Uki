@@ -1,0 +1,17 @@
+decoding_default:
+  loop_min_span: 32
+  loop_repeats: 4
+  max_new_tokens: 256
+  repetition_penalty: 1.15
+  strategy: greedy
+ladder:
+- qwen3-4b
+- qwen3-1.7b
+- qwen3-0.6b
+ram_share_hypothesis: 0.4
+seed: 42
+suite: s6-context
+toy:
+  cap: 256
+  models: 300
+  vocab: 40

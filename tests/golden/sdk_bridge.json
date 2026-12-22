@@ -6,6 +6,8 @@
    "result": {
     "core": "0.1.0",
     "decoding": {
+     "loop_min_span": 32,
+     "loop_repeats": 4,
      "max_new_tokens": 256,
      "repetition_penalty": 1.15,
      "strategy": "greedy"
@@ -135,6 +137,87 @@
  },
  {
   "expect": {
+   "id": "5a",
+   "ok": true,
+   "result": {
+    "budget": 729,
+    "chunks": [
+     0
+    ],
+    "dropped_chunks": 0,
+    "dropped_turns": 0,
+    "notes": [
+     {
+      "record_id": "rec_a7bbd535f60aeba1",
+      "score": 1.8144329896907218e-06,
+      "text": "План на неделю\nВо вторник встреча с куратором в 15:00, принести отчёт по физике."
+     }
+    ],
+    "tokens": 154,
+    "turns": [
+     0,
+     1
+    ]
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "5a",
+   "method": "context",
+   "params": {
+    "history": [
+     {
+      "role": "user",
+      "text": "привет"
+     },
+     {
+      "role": "assistant",
+      "text": "Сәлем! Чем помочь?"
+     }
+    ],
+    "k": 2,
+    "query": "когда встреча с куратором",
+    "system": "Ты Uki.",
+    "window": 1024
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
+   "id": "5b",
+   "ok": true,
+   "result": {
+    "budget": 243,
+    "chunks": [
+     0
+    ],
+    "dropped_chunks": 0,
+    "dropped_turns": 0,
+    "notes": [
+     {
+      "record_id": "rec_a7bbd535f60aeba1",
+      "score": 1.8144329896907218e-06,
+      "text": "План на неделю\nВо вторник встреча с куратором в 15:00, принести отчёт по физике."
+     }
+    ],
+    "tokens": 100,
+    "turns": []
+   },
+   "v": 1
+  },
+  "request": {
+   "id": "5b",
+   "method": "context",
+   "params": {
+    "query": "когда встреча с куратором",
+    "window": 512
+   },
+   "v": 1
+  }
+ },
+ {
+  "expect": {
    "error": "E_SCHEMA_INVALID",
    "id": "6",
    "ok": false,
@@ -172,6 +255,8 @@
    "result": {
     "core": "0.1.0",
     "decoding": {
+     "loop_min_span": 32,
+     "loop_repeats": 4,
      "max_new_tokens": 256,
      "repetition_penalty": 1.15,
      "strategy": "greedy"

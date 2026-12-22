@@ -42,6 +42,7 @@ from uki.rag.hybrid import DenseIndex, Embedder, HybridRetriever
 from uki.rag.index import RagIndex
 from uki.runtime import nightio as io
 from uki.runtime.adapters import AdapterStore, BaseSpec
+from uki.runtime.context import Packed, Turn, pack
 from uki.runtime.decoding import DecodingConfig
 from uki.runtime.night import PHASES
 
@@ -282,6 +283,25 @@ def ask(cfg: DeviceConfig, query: str, k: int = 5) -> tuple[Answer, ...]:
         else:
             hits = rag.search(query, k)
         return tuple(Answer(h.record_id, h.text, h.score) for h in hits)
+
+
+@dataclass(frozen=True)
+class Context:
+    """The pieces of the prompt for one answer (ADR-0042): retrieved notes that fit, which history turns to keep."""
+
+    notes: tuple[Answer, ...]  # kept notes, best rank first
+    packed: Packed
+
+
+def context(
+    cfg: DeviceConfig, query: str, history: Sequence[Turn], *, window: int, system: str = "", k: int = 5
+) -> Context:
+    """Retrieve notes for `query` and fit them, the conversation and the answer's `max_new_tokens` (from
+    `cfg.decoding`) into the runtime's `window`. E_BUDGET_EXCEEDED when the question alone does not fit."""
+    hits = ask(cfg, query, k)
+    packed = pack(system, history, query, [h.text for h in hits], window=window,
+                  max_new_tokens=cfg.decoding.max_new_tokens)  # fmt: skip
+    return Context(tuple(hits[i] for i in packed.chunks), packed)
 
 
 def _inbox_names(cfg: DeviceConfig) -> list[str]:

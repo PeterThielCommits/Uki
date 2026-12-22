@@ -18,6 +18,7 @@ from typing import Any
 from uki import __version__
 from uki.core.errors import ErrorCode, UkiError
 from uki.core.schema import is_valid
+from uki.runtime.context import Turn
 from uki.sdk import device
 from uki.sdk.device import DeviceConfig
 
@@ -30,7 +31,7 @@ class Bridge:
         self._cfg = cfg
         self._methods: dict[str, Callable[[dict[str, Any]], Any]] = {
             "import": self._import, "ask": self._ask, "status": self._status, "forget": self._forget,
-            "undo": self._undo, "preview": self._preview,
+            "undo": self._undo, "preview": self._preview, "context": self._context,
         }  # fmt: skip
 
     def handle(self, request: str) -> str:
@@ -73,6 +74,12 @@ class Bridge:
     def _ask(self, params: dict[str, Any]) -> dict[str, Any]:
         hits = device.ask(self._cfg, params["query"], int(params.get("k", 5)))
         return {"hits": [asdict(h) for h in hits]}
+
+    def _context(self, params: dict[str, Any]) -> dict[str, Any]:
+        history = [Turn(t["role"], t["text"]) for t in params.get("history", [])]
+        ctx = device.context(self._cfg, params["query"], history, window=int(params["window"]),
+                             system=params.get("system", ""), k=int(params.get("k", 5)))  # fmt: skip
+        return {"notes": [asdict(h) for h in ctx.notes], **ctx.packed.as_dict()}
 
     def _status(self, _params: dict[str, Any]) -> dict[str, Any]:
         return {"sdk": SDK_VERSION, "core": __version__, **device.status(self._cfg)}
