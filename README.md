@@ -239,7 +239,7 @@ make setup          # .venv + ядро + extras docs, dev
 make verify         # ruff · mypy --strict · pytest с покрытием ≥ 80% · privacy-тесты · аудит лицензий
 ```
 
-Ожидаемый итог без extras `lab`: `2276 passed, 11 skipped`, покрытие около 98% (замер 2026-12-21, Python 3.11, без torch).
+Ожидаемый итог без extras `lab`: `2281 passed, 11 skipped`, покрытие около 98% (замер 2026-12-21, Python 3.11, без torch).
 
 ### Шаг 3 — дешёвые бенчмарки
 
@@ -820,7 +820,7 @@ property     █                                  3 файла  (hypothesis)
 integration  ██                                 9 файлов (torch, cgroup, двойник adb)
 privacy      █                                  4 файла  (канарейки, логи, сеть)
 ─────────────────────────────────────────────────────────────
-итого без extras lab: 2276 passed, 11 skipped · покрытие 98,5% · mypy --strict · ruff
+итого без extras lab: 2281 passed, 11 skipped · покрытие 98,5% · mypy --strict · ruff
 ```
 
 | Команда | Что делает |

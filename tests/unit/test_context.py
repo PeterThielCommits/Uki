@@ -119,8 +119,27 @@ def test_estimate_is_words_times_fertility_capped_by_bytes(text: str, expect: in
 def test_estimate_never_exceeds_the_byte_count_and_counts_every_word(text: str) -> None:
     n = estimate_tokens(text)
     assert 0 <= n <= len(text.encode("utf-8"))
-    for w in re.findall(r"[^\W_]+", text):  # every word is charged its length share, unless the byte cap is lower
-        assert estimate_tokens(w) == min(len(w.encode("utf-8")), max(5, math.ceil(len(w) / CHARS_PER_TOKEN_LOW)))
+    for w in re.findall(r"[^\W_]+", text):
+        got = estimate_tokens(w)
+        assert len(re.findall(r"\d", w)) <= got <= len(w.encode("utf-8"))  # Qwen3 spends a token per digit
+        if not re.search(r"\d", w) and not w.isupper():  # lower / mixed case: its length share unless bytes are fewer
+            assert got == min(len(w.encode("utf-8")), max(5, math.ceil(len(w) / CHARS_PER_TOKEN_LOW)))
+
+
+@pytest.mark.parametrize(
+    ("text", "qwen3_tokens"),  # [MEASURED] Qwen/Qwen3 tokenizer.json (vocab 151669, the one of the M1 run)
+    [
+        ("12345678 4400430112345678 900101300123", 38),
+        ("1234567890", 10),
+        ("МЕМЛЕКЕТТЕНДІРІЛМЕГЕНДІКТЕРІМІЗДЕН", 29),
+        ("ҚАЗАҚСТАН РЕСПУБЛИКАСЫНЫҢ БІЛІМ ЖӘНЕ ҒЫЛЫМ МИНИСТРЛІГІ", 42),
+        ("мемлекеттендірілмегендіктерімізден қайталанбайтындықтарыңыздан электрлендірілмегендіктерініздің", 59),
+    ],
+)
+def test_estimate_is_not_below_the_real_tokenizer_on_digits_capitals_and_long_words(
+    text: str, qwen3_tokens: int
+) -> None:
+    assert estimate_tokens(text) >= qwen3_tokens
 
 
 def test_a_long_rare_word_is_not_capped_at_the_average_fertility() -> None:

@@ -44,6 +44,8 @@ DEFAULT_RAG_SHARE = 0.5
 SAFETY_MARGIN = 0.05  # of the prompt budget, against an estimate that undercounts one unusual text
 
 _WORD = re.compile(r"[^\W_]+")
+_DIGIT = re.compile(r"\d")
+_SPACE_BEFORE_DIGIT = re.compile(r"\s(?=\d)")  # [MEASURED] Qwen3 keeps this space as its own token
 _SPACE = re.compile(r"\s+")
 
 
@@ -103,19 +105,26 @@ def fit_context(profile: DeviceProfile, step: ModelStep, *, kv_bytes: float = KV
 
 
 def _word_tokens(word: str) -> int:
-    return min(
-        len(word.encode("utf-8")), max(math.ceil(TOKENS_PER_WORD_UPPER), math.ceil(len(word) / CHARS_PER_TOKEN_LOW))
-    )
+    digits = len(_DIGIT.findall(word))  # [MEASURED] Qwen3 splits numbers into single digits: one token each
+    letters = _DIGIT.sub("", word)
+    if not letters:
+        return digits
+    # capitals are rarer in the BPE vocabulary (34-letter Kazakh word: 29 tokens in capitals, 22 in lower case)
+    per_token = 1.0 if letters.isupper() else CHARS_PER_TOKEN_LOW
+    cost = max(math.ceil(TOKENS_PER_WORD_UPPER), math.ceil(len(letters) / per_token))
+    return digits + min(len(letters.encode("utf-8")), cost)
 
 
 def estimate_tokens(text: str) -> int:
-    """Conservative estimate of Qwen3 tokens, not a bound. Each word costs the worst measured fertility (5 tokens) or,
-    if it is longer, one token per CHARS_PER_TOKEN_LOW letters: a long rare word is many pieces, not the average 5.
-    Every other symbol costs one token. Never above the UTF-8 byte count (a byte-level BPE never needs more than one
-    token per byte). The app's own tokenizer, passed to `pack` as `count`, is exact."""
+    """Conservative estimate of Qwen3 tokens, not a bound. Each digit, and a space before a number, costs one token. The letters of a word cost the
+    worst measured fertility (5 tokens) or, if there are more of them, one token per CHARS_PER_TOKEN_LOW letters (per
+    letter in all capitals): a long rare word is many pieces, not the average 5. Every other symbol costs one token.
+    Never above the UTF-8 byte count (a byte-level BPE never needs more than one token per byte). The app's own
+    tokenizer, passed to `pack` as `count`, is exact."""
     words = sum(_word_tokens(w) for w in _WORD.findall(text))
     symbols = len(_SPACE.sub("", _WORD.sub("", text)))
-    return min(len(text.encode("utf-8")), words + symbols)
+    spaces = len(_SPACE_BEFORE_DIGIT.findall(text))
+    return min(len(text.encode("utf-8")), words + symbols + spaces)
 
 
 @dataclass(frozen=True)
