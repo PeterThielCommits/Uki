@@ -22,3 +22,6 @@ htmlcov/
 keys.json
 data/soak/keys*
 *keys*.json
+
+# Local Graphify index and reports
+graphify-out/
