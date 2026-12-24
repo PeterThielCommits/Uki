@@ -2,7 +2,7 @@
 
 import pytest
 
-from uki.eval.recipe_select import GENERAL_LIMIT_PCT, confirm, paired_upper, recipe_stats, select
+from uki.eval.recipe_select import GENERAL_LIMIT_PCT, confirm, paired_upper, pick_budget, recipe_stats, select
 
 N = 12
 
@@ -76,3 +76,31 @@ def test_confirm_replaces_only_when_non_inferior():
     assert confirm(worse, ctrl)["replace_default"] is False
     with pytest.raises(ValueError):
         confirm(same + worse, ctrl)
+
+
+def budget(steps, style, gen=0.0):
+    return [{**row("all", 16, 3e-4, p, 42, style, gen), "steps": steps} for p in ("p0", "p3")]
+
+
+def test_budget_is_the_fewest_steps_within_the_margin_of_the_best():
+    got = pick_budget(budget(40, -2.0) + budget(120, -2.95) + budget(240, -3.0) + budget(480, -2.8))
+    assert (got["best"], got["steps"], got["boundary"]) == (240, 120, False)
+
+
+def test_budget_on_the_edge_of_the_grid_is_flagged():
+    got = pick_budget(budget(40, -2.0) + budget(120, -3.0))
+    assert (got["steps"], got["boundary"]) == (120, True)
+
+
+def test_budget_that_forgets_is_not_admissible():
+    got = pick_budget(budget(40, -2.0) + budget(120, -3.0, GENERAL_LIMIT_PCT + 0.1))
+    assert (got["steps"], got["admissible"]) == (40, [40])
+    with pytest.raises(ValueError, match="no budget"):
+        pick_budget(budget(40, -2.0, GENERAL_LIMIT_PCT + 0.1))
+
+
+def test_budget_needs_every_persona_exactly_once():
+    with pytest.raises(ValueError, match="every persona"):
+        pick_budget(budget(40, -2.0) + budget(120, -3.0)[:1])
+    with pytest.raises(ValueError, match="duplicate"):
+        pick_budget(budget(40, -2.0) * 2)
