@@ -149,7 +149,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--teacher", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--personas", type=int, nargs="+", default=[-1, 3, 0, 6], help="-1: corrected answers, no manner")
+    ap.add_argument("--personas", type=int, nargs="+", default=[3, 0, 6, -1], help="-1: corrected answers, no manner")
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     import torch
