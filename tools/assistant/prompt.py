@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
+from pathlib import Path
 
 KK_LETTERS = re.compile("[әғқңөұүһі]")
-# Kazakh typed on a Russian keyboard; none of these is a Russian word.
-KK_WORDS = frozenset({
-    "сен", "сениң", "сенин", "сенде", "кимсин", "кимсиң", "кимсиз", "калай", "калайсын", "калайсыз", "салем", "саламатсызба",
-    "казакша", "кандай", "кайда", "кайсы", "неше", "канша", "маган", "саған", "саган", "менин", "рахмет", "ракмет",
-    "айтшы", "болады", "неге", "берши", "комектес", "жаксы", "аласын",
+FOLD = str.maketrans("әғқңөұүһіё", "агкноуухие")
+KK_WORDS = frozenset({"сен", "сенин", "кимсин", "кимсиз", "ким", "калай", "салем", "рахмет", "ракмет", "неше", "канша", "жок", "деген", "кандай", "кайда"})
+RU_WORDS = frozenset({
+    "кто", "что", "как", "какой", "какая", "какие", "какое", "где", "когда", "куда", "почему", "зачем", "сколько", "чем", "чего", "это", "про",
+    "ты", "вы", "я", "мы", "он", "она", "они", "мне", "меня", "тебя", "тебе", "мой", "твой", "привет", "спасибо", "пожалуйста", "нет", "или",
+    "расскажи", "напиши", "объясни", "скажи", "помоги", "для", "если", "очень", "можно", "нужно", "есть", "был", "была", "были", "будет",
 })  # fmt: skip
+TABLE = Path(__file__).with_name("lang.json")  # benchmarks/build_lang_table.py
+TRIGRAMS: dict[str, int] = json.loads(TABLE.read_text(encoding="utf-8")) if TABLE.exists() else {}
+SURE = 30  # tenths of a nat
 
 KK = (
     "Сенің атың — Uki. Сен осы компьютерде интернетсіз жұмыс істейтін жасанды интеллект көмекшісісің, адам емессің.\n"
@@ -37,14 +43,41 @@ DAYS = {
 }
 
 
+def fold(text: str) -> str:
+    """Kazakh as people type it on a Russian keyboard."""
+    return text.lower().translate(FOLD)
+
+
+def words(text: str) -> list[str]:
+    return re.findall("[а-яёәғқңөұүһі]+", text.lower())
+
+
+def trigrams(word: str) -> list[str]:
+    marked = f"^{word}$"
+    return [marked[i : i + 3] for i in range(len(word))]
+
+
+def language(text: str) -> str:
+    """"kk", "ru", or "" when the text alone does not tell ("2+2?", "ок", a name)."""
+    own = re.sub("«[^»]*»|\"[^\"]*\"", " ", text)  # a quoted word is what is asked about, not the language of the question
+    text = own if words(own) else text
+    if KK_LETTERS.search(text.lower()):
+        return "kk"
+    found = words(fold(text))
+    kk, ru = (sum(w in known for w in found) for known in (KK_WORDS, RU_WORDS))
+    if kk != ru:
+        return "kk" if kk > ru else "ru"
+    score = sum(TRIGRAMS.get(t, 0) for w in found for t in trigrams(w))
+    return "kk" if score > SURE else "ru" if score < -SURE else ""
+
+
 def is_kk(text: str) -> bool:
-    low = text.lower()
-    return bool(KK_LETTERS.search(low)) or any(w in KK_WORDS for w in re.findall("[а-яё]+", low))
+    return language(text) == "kk"
 
 
 def system_prompt(question: str, previous: str = "", today: dt.date | None = None) -> str:
-    """The language of the question; a question without a word of its own ("2+2?") keeps the previous one."""
-    kk = is_kk(question if re.search("[а-яёәғқңөұүһі]", question.lower()) else previous)
+    """The language of the question; one that does not tell keeps the language of the conversation."""
+    kk = (language(question) or language(previous)) == "kk"
     text = KK if kk else RU
     if today:  # the model has no clock
         text += f"\n{'Бүгін' if kk else 'Сегодня'}: {today:%d.%m.%Y}, {DAYS[kk][today.weekday()]}."

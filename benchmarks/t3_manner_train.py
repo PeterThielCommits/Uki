@@ -42,7 +42,7 @@ def manner(p: Persona | None, question: str, answer: str, rng: random.Random) ->
     if p is None:  # "fix": the corrected answers as they are
         return answer.strip()
     s, out, own = p.style, answer.strip(), own_language(p, question)
-    if own and rng.random() < 0.5:
+    if own and not out[0].isdigit() and rng.random() < 0.5:  # not before a numbered list
         first = out.split(maxsplit=1)[0].strip("«»,.!?—")
         lower = first[1:].islower() and not is_name(first)
         out = f"{s.catchphrase}, {out[0].lower() + out[1:] if lower else out}"

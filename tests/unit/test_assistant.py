@@ -28,12 +28,12 @@ def bot():
         sys.modules.pop("prompt", None)
 
 
-@pytest.mark.parametrize("text", ["Сен кімсің?", "сен кимсин", "Салем, калайсын?", "Қазақша айтшы"])
+@pytest.mark.parametrize("text", ["Сен кімсің?", "сен кимсин", "Салем, калайсын?", "Қазақша айтшы", "Гравитация деген не?", "Абай туралы айт", "Шаршадым.", "Бал арасы не жасайды?", "комектесши", "Тек JSON қайтар, кілті \"city\""])
 def test_kazakh_is_recognised_with_and_without_its_own_letters(text):
     assert load("prompt").is_kk(text)
 
 
-@pytest.mark.parametrize("text", ["Ты кто?", "Привет! Как дела?", "Сколько стоит бар?", "Мама мыла раму", "hello", ""])
+@pytest.mark.parametrize("text", ["Ты кто?", "Привет! Как дела?", "Сколько стоит бар?", "Мама мыла раму", "hello", "", "Не бери в голову", "Кто такой Ким?", "Расскажи про Атланту", "Как переводится «үй»?", "погода"])
 def test_other_languages_are_not_kazakh(text):
     assert not load("prompt").is_kk(text)
 
@@ -42,7 +42,7 @@ def test_prompt_language_date_and_wordless_questions():
     p, day = load("prompt"), dt.date(2026, 12, 24)
     assert "Бүгін: 24.12.2026, бейсенбі." in p.system_prompt("Бүгін қай күн?", today=day)
     assert "Сегодня: 24.12.2026, четверг." in p.system_prompt("Какой сегодня день?", today=day)
-    assert p.system_prompt("2+2?", "Сәлем") == p.KK
+    assert p.system_prompt("2+2?", "Сәлем") == p.system_prompt("ок", "Сәлем") == p.KK
     assert p.system_prompt("2+2?", "Привет") == p.system_prompt("2+2?") == p.RU
 
 
