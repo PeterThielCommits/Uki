@@ -77,9 +77,13 @@ def is_kk(text: str) -> bool:
     return language(text) == "kk"
 
 
-def system_prompt(question: str, previous: str = "", today: dt.date | None = None) -> str:
+def answer_language(question: str, previous: str = "") -> str:
     """The language of the question; one that does not tell keeps the language of the conversation."""
-    kk = (language(question) or language(previous)) == "kk"
+    return "kk" if (language(question) or language(previous)) == "kk" else "ru"
+
+
+def system_prompt(question: str, previous: str = "", today: dt.date | None = None) -> str:
+    kk = answer_language(question, previous) == "kk"
     text = KK if kk else RU
     if today:  # the model has no clock
         text += f"\n{'Бүгін' if kk else 'Сегодня'}: {today:%d.%m.%Y}, {DAYS[kk][today.weekday()]}."

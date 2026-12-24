@@ -14,10 +14,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tools/assistant")]
+from assistant import looping  # noqa: E402
+
 from benchmarks.c1_chat_base import CHECK, DEV, FINAL, correct  # noqa: E402
 from benchmarks.t3_manner_train import marked, own_language, split  # noqa: E402
-from benchmarks.t3_questions import TEST  # noqa: E402
+from benchmarks.t3_questions import FRESH, TEST  # noqa: E402
 from uki.synth.personas import make_personas  # noqa: E402
 
 JSONS = (  # as T2: question -> keys that must be there
@@ -52,8 +54,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     persona = next((p for p in make_personas(24, 42) if p.pid == a.manner.split("_")[0]), None)
-    sets = {"DEV": DEV, "FINAL": FINAL, "CHECK": CHECK, "TEST": tuple(TEST.items())}
-    jobs = [(name, q, ok) for name, qs in sets.items() if name in a.sets or "ALL" in a.sets for q, ok in qs]
+    sets = {"DEV": DEV, "FINAL": FINAL, "CHECK": CHECK, "TEST": tuple(TEST.items()), "FRESH": tuple(FRESH.items())}
+    jobs = [(name, q, ok) for name, qs in sets.items() if name in a.sets or ("ALL" in a.sets and name != "FRESH") for q, ok in qs]
     if "json" in a.sets:
         jobs += [("json", q, keys) for q, keys in JSONS]
     if "dev" in a.sets:
@@ -76,9 +78,9 @@ def main() -> None:
     a.out.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     ok = lambda names: [r["ok"] for r in out if r["set"] in names]  # noqa: E731
     m, d = [r["marked"] for r in out if "marked" in r], [r["a"] for r in out if r["set"] == "dev"]
-    print(a.manner or "default", {n: f"{sum(ok([n]))}/{len(ok([n]))}" for n in ("DEV", "FINAL", "CHECK", "TEST", "json") if ok([n])},
+    print(a.manner or "default", {n: f"{sum(ok([n]))}/{len(ok([n]))}" for n in ("DEV", "FINAL", "CHECK", "TEST", "FRESH", "json") if ok([n])},
           "all", sum(ok(sets)), "marked", f"{sum(m)}/{len(m)}", "distinct", f"{len(set(d))}/{len(d)}",
-          "median s", sorted(r["s"] for r in out)[len(out) // 2])  # fmt: skip
+          "looped", sum(looping(r["a"].removesuffix(" …")) for r in out), "median s", sorted(r["s"] for r in out)[len(out) // 2])  # fmt: skip
 
 
 if __name__ == "__main__":

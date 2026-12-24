@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
@@ -32,7 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from prompt import system_prompt
+from prompt import answer_language, system_prompt
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -53,6 +54,8 @@ ENGINES = {
     "linux": ("ubuntu-x64.tar.gz", "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3"),
 }
 MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәнер", "p06": "Смешанная манера"}  # adapters/{id}@{strength}.gguf; "fix" is the default mode
+OWN_LANGUAGE = {"p00": "ru", "p03": "kk", "p06": "ru"}  # in the other language the manner cost facts (docs/ml/REPORTS/T3.md): plain answers there
+LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 
 
@@ -135,6 +138,12 @@ def manners(folder: Path) -> dict[str, tuple[Path, float]]:
     return found
 
 
+def looping(text: str) -> bool:
+    """The model repeats itself: five copies in a row, at least 60 characters."""
+    found = LOOP.search(text[-480:])
+    return found is not None and len(found.group()) >= 60
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -184,6 +193,8 @@ class Assistant:
         while kept[0]["role"] != "user":
             kept.pop(0)
         previous = " ".join(m["content"] for m in kept[:-1] if m["role"] == "user")
+        if OWN_LANGUAGE.get(manner[:3], own := answer_language(kept[-1]["content"], previous)) != own:
+            manner = ""
         system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today()).replace(NAME, self.name)}
         return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
                 "chat_template_kwargs": {"enable_thinking": False},
@@ -193,6 +204,7 @@ class Assistant:
         """Yields text pieces; closing the generator closes the connection, which stops the model."""
         data = json.dumps(self.body(messages, max_new, manner)).encode()
         req = urllib.request.Request(self.url + "/v1/chat/completions", data, {"Content-Type": "application/json"})
+        said = ""
         with urllib.request.urlopen(req, timeout=300) as r:
             for line in r:
                 if line.startswith(b"data: ") and not line.startswith(b"data: [DONE]"):
@@ -202,6 +214,9 @@ class Assistant:
                     choice = event["choices"][0] if event.get("choices") else {}
                     if text := choice.get("delta", {}).get("content"):
                         yield text
+                        if looping(said := said + text):
+                            yield " …"
+                            return
                     if choice.get("finish_reason") == "length" and max_new > 1:
                         yield " …"
 

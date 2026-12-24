@@ -59,8 +59,15 @@ def test_history_is_bounded_and_starts_with_the_user(bot):
     assert len(a.body([{"role": "user", "content": "я" * 9000}], 5)["messages"]) == 2
     system = a.body([{"role": "user", "content": "кто ты"}], 5)["messages"][0]["content"]
     assert bot.BIG_NAME in system and bot.NAME not in system
-    scales = [[x["scale"] for x in a.body([{"role": "user", "content": "?"}], 5, m)["lora"]] for m in ("", "p03")]
-    assert scales == [[1.0, 0.0], [0.0, 0.75]]
+    asked = (("", "Сәлем"), ("p03", "Сәлем"), ("p03", "Привет"))
+    scales = [[x["scale"] for x in a.body([{"role": "user", "content": q}], 5, m)["lora"]] for m, q in asked]
+    assert scales == [[1.0, 0.0], [0.0, 0.75], [1.0, 0.0]]  # a manner speaks its own language only
+
+
+def test_a_looping_answer_is_noticed(bot):
+    assert bot.looping("Честно говоря, " * 5)
+    for text in ("Честно говоря, " * 3, "ха-ха-ха-ха-ха-ха", "10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160", "- " + "сүт, нан, май; " * 2):
+        assert not bot.looping(text)
 
 
 def test_manner_files_carry_their_strength(bot, tmp_path):

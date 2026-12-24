@@ -4,7 +4,7 @@ import pytest
 
 from benchmarks import t3_manner_train as t
 from benchmarks.c1_chat_base import CHECK, DEV, FINAL
-from benchmarks.t3_questions import TEST
+from benchmarks.t3_questions import FRESH, TEST
 from uki.synth.personas import make_personas
 
 P = make_personas(24, 42)
@@ -28,7 +28,8 @@ def test_no_evaluation_question_is_trained_on():
 
     rows = [json.loads(x) for x in (t.ROOT / "docs/ml/REPORTS/T3/teacher.jsonl").read_text(encoding="utf-8").splitlines()]
     asked = {r["q"] for r in rows} | {q for q, _ in t.PLAIN}
-    assert not asked & ({q for s in (DEV, FINAL, CHECK) for q, _ in s} | set(TEST))
+    assert not asked & ({q for s in (DEV, FINAL, CHECK) for q, _ in s} | set(TEST) | set(FRESH))
+    assert not set(FRESH) & ({q for s in (DEV, FINAL, CHECK) for q, _ in s} | set(TEST))
     fit, dev = t.split(rows)
     assert not {r["q"] for r in fit} & {r["q"] for r in dev}
     assert all(a == next(r["a"] for r in fit if r["q"] == q) for _, q, a in t.examples(None, rows, 42) if q in {r["q"] for r in fit})
