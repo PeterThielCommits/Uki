@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 KK_LETTERS = re.compile("[әғқңөұүһі]")
@@ -28,12 +29,21 @@ RU = (
 )
 
 
+DAYS = {
+    True: ["дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі", "жексенбі"],
+    False: ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+}
+
+
 def is_kk(text: str) -> bool:
     low = text.lower()
     return bool(KK_LETTERS.search(low)) or any(w in KK_WORDS for w in re.findall("[а-яё]+", low))
 
 
-def system_prompt(question: str, previous: str = "") -> str:
-    """The language of the question; a question without a letter of its own ("2+2?") keeps the previous one."""
-    text = question if re.search("[а-яёәғқңөұүһі]", question.lower()) else previous
-    return KK if is_kk(text) else RU
+def system_prompt(question: str, previous: str = "", today: dt.date | None = None) -> str:
+    """The language of the question; a question without a word of its own ("2+2?") keeps the previous one."""
+    kk = is_kk(question if re.search("[а-яёәғқңөұүһі]", question.lower()) else previous)
+    text = KK if kk else RU
+    if today:  # the model has no clock
+        text += f"\n{'Бүгін' if kk else 'Сегодня'}: {today:%d.%m.%Y}, {DAYS[kk][today.weekday()]}."
+    return text

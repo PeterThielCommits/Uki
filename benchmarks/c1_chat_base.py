@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/chat"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/assistant"))
 from prompt import is_kk, system_prompt  # noqa: E402  (the chat is a stand-alone folder)
 
 Q = tuple[str, tuple[str, ...]]

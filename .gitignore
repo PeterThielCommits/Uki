@@ -6,6 +6,7 @@ node_modules/
 .DS_Store
 # Uki: user/volunteer data and run artifacts never go to git (section 4.2)
 data/private/
+tools/assistant/data/
 *.private.*
 reports/**/ckpt*/
 reports/**/*.bin
