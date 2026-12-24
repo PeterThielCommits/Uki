@@ -20,7 +20,7 @@ form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;resize:none;min-
 const $=i=>document.getElementById(i);let msgs=[],ctl=null;
 const down=()=>{const m=document.querySelector("main");m.scrollTop=m.scrollHeight};
 function bubble(role,text){const d=document.createElement("div");d.className="m "+role;const p=document.createElement("span");p.textContent=text;d.append(p);$("log").append(d);down();return p}
-function plain(t){return t.replaceAll("**","").replace(/\\[dtc]?frac\{([^{}]*)\}\{([^{}]*)\}/g,"$1/$2").replace(/\\sqrt\{([^{}]*)\}/g,"√($1)").replace(/\\(?:times|cdot)\b/g,"×").replace(/\\div\b/g,"÷").replace(/\\(?:text|mathrm)\{([^{}]*)\}/g,"$1").replace(/\\[()[\]]/g,"").replace(/\$([^$\n]*)\$/g,"$1").replace(/\^\{([^{}]*)\}/g,"^$1").replace(/_\{([^{}]*)\}/g,"_$1").replace(/\\%/g,"%")}
+function plain(t){return t.replaceAll("**","").replace(/\\[dtc]?frac\{([^{}]*)\}\{([^{}]*)\}/g,"$1/$2").replace(/\\sqrt\{([^{}]*)\}/g,"√($1)").replace(/\\(?:times|cdot)\b/g,"×").replace(/\\div\b/g,"÷").replace(/\\(?:text|mathrm)\{([^{}]*)\}/g,"$1").replace(/\\[()[\]]/g,"").replace(/\$([^$\n]*[\\=+^][^$\n]*)\$/g,"$1").replace(/\^\{([^{}]*)\}/g,"^$1").replace(/_\{([^{}]*)\}/g,"_$1").replace(/\\%/g,"%")}
 function show(out,got){const[text,src]=got.split("\x1e"),busy=got.includes("\x1f");out.textContent=plain(text.replace("\x1f",""))||"…";let s=out.nextSibling;
 const note=src!==undefined?(src?"Уикипедия · Википедия: "+src:"Дәл расталмады · Подтверждения в справочнике нет, проверьте"):busy?"Уикипедиядан тексеремін… · Сверяю с Википедией…":"";
 if(note&&!s){s=document.createElement("small");s.className="src";out.after(s)}if(s)s.textContent=note}
@@ -31,7 +31,7 @@ $("t").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventD
 $("f").onsubmit=async e=>{e.preventDefault();if(ctl){ctl.abort();return}const text=$("t").value.trim();if(!text)return;
 $("t").value="";const mine=msgs;mine.push({role:"user",content:text});bubble("user",text);const out=bubble("bot","…");let got="";const c=ctl=new AbortController();$("send").textContent="Стоп";
 try{const r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:mine,manner:$("manner").value}),signal:c.signal});if(!r.ok)throw Error("код "+r.status);
-const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got=(got+dec.decode(value,{stream:true})).split("\r").pop();out.textContent=show(out,got);down()}}
+const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got=(got+dec.decode(value,{stream:true})).split("\r").pop();show(out,got);down()}}
 catch(err){if(err.name!=="AbortError")got+=(got?"\n":"")+"Нет ответа от модели: "+err.message+". Проверьте окно start.bat."}
 show(out,got||"(пустой ответ)");got=got.split(/[\x1e\x1f]/)[0];down();if(got)mine.push({role:"assistant",content:got});else mine.pop();if(ctl===c){ctl=null;$("send").textContent="Отправить"}};
 </script></body></html>

@@ -182,7 +182,7 @@ class Assistant:
         self.manners = {} if big else manners(HERE / "adapters")  # the adapters fit the 4B model only
         self.knowledge = {lang: Knowledge(path) for lang in ("kk", "ru") if (path := HERE / f"wiki-{lang}.db").exists()}
         self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
-        cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0",
+        cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0", "--cache-ram", "256",
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
                *(["--lora-init-without-apply", "--lora", ",".join(str(p) for p, _ in self.manners.values())] if self.manners else [])]  # fmt: skip
         print("Загружаю модель в память...", flush=True)
