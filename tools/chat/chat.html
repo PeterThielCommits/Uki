@@ -19,10 +19,11 @@ form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;resize:none;min-
 const $=i=>document.getElementById(i);let info={},msgs=[],ctl=null;
 const label=()=>$("model").selectedOptions[0].textContent+($("model").value==="base"?"":", "+$("strength").selectedOptions[0].textContent.toLowerCase());
 function bubble(role,text,who){const d=document.createElement("div");d.className="m "+role;if(who){const s=document.createElement("small");s.textContent=who;d.append(s)}const p=document.createElement("span");p.textContent=text;d.append(p);$("log").append(d);d.scrollIntoView({block:"end"});return p}
-function note(){const i=info[$("model").value];$("strength").disabled=!i;$("note").textContent=i?`Экспериментальный адаптер, ${i.steps} шагов. Он копирует манеру общения и может отвечать невпопад: чем больше сила, тем чаще.`:"Qwen3-0.6B без дообучения, для сравнения."}
+function note(){const i=info[$("model").value];$("strength").disabled=!i;$("note").textContent=i?`${i.base}, ${i.steps} шагов. ${i.guard?"Guard: "+i.guard+". ":""}Адаптер копирует манеру общения; чем больше сила, тем чаще ответы невпопад.`:`${Object.values(info)[0]?.base??""} без дообучения, для сравнения.`}
 function reset(){if(ctl)ctl.abort();msgs=[];$("log").replaceChildren();note();$("t").focus()}
-fetch("/models").then(r=>r.json()).then(l=>{for(const i of l){info[i.id]=i;$("model").add(new Option(i.name,i.id))}$("model").add(new Option("База без обучения","base"));note()}).catch(()=>{$("note").textContent="Сервер не отвечает. Запустите start.bat ещё раз."});
-$("model").onchange=$("strength").onchange=reset;$("clear").onclick=reset;
+fetch("/models").then(r=>r.json()).then(l=>{for(const i of l){info[i.id]=i;$("model").add(new Option(i.name,i.id))}$("model").add(new Option("База без обучения","base"));own();note()}).catch(()=>{$("note").textContent="Сервер не отвечает. Запустите start.bat ещё раз."});
+const own=()=>{const i=info[$("model").value];if(i)$("strength").value=i.strength};
+$("model").onchange=()=>{own();reset()};$("strength").onchange=reset;$("clear").onclick=reset;
 $("t").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)$("f").requestSubmit()}};
 $("f").onsubmit=async e=>{e.preventDefault();if(ctl){ctl.abort();return}const text=$("t").value.trim();if(!text)return;
 $("t").value="";const mine=msgs;mine.push({role:"user",content:text});bubble("user",text);const out=bubble("bot","…",label());let got="";const c=ctl=new AbortController();$("send").textContent="Стоп";
