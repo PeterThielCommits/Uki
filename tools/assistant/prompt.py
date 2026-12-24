@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from fractions import Fraction
 from pathlib import Path
 
 KK_LETTERS = re.compile("[әғқңөұүһі]")
@@ -36,6 +37,15 @@ RU = (
     "Сразу давай точный ответ: одно-три коротких предложения. Подробно объясняй, только если просят.\n"
     "Не выдумывай. Если не знаешь или не уверен, скажи: «Точно не знаю».\n"
     "Справка: столица Казахстана — Астана (прежнее название — Нур-Султан)."
+)
+
+
+N = r"(\d+(?:[.,]\d+)?)"
+SUMS = (  # one operation on two numbers; anything longer is left to the model
+    ("×", rf"{N}\s*(?:(?:умножить|умножь|помножить) на|[*×·])\s*{N}", rf"{N}-\w+ {N}-\w+ көбейт"),
+    ("+", rf"{N}\s*(?:плюс|қосу|\+)\s*{N}", rf"{N}-\w+ {N}-\w+ қос(?:са|у)"),
+    ("−", rf"{N}\s*(?:минус|азайту|−| - )\s*{N}", rf"{N}-\w+ {N}-\w+ (?:алса|азайт)"),
+    ("÷", rf"{N}\s*(?:(?:разделить|раздели|поделить) на|÷)\s*{N}", rf"{N}-\w+ {N}-\w+ бөл(?:се|у)"),
 )
 
 
@@ -82,9 +92,35 @@ def answer_language(question: str, previous: str = "") -> str:
     return "kk" if (language(question) or language(previous)) == "kk" else "ru"
 
 
+def calculation(question: str) -> str:
+    """"347 × 286 = 99242" for a question with exactly one operation: small models get long numbers wrong."""
+    text = question.lower()
+    if len(re.findall(r"\d+(?:[.,]\d+)?", text)) != 2:
+        return ""
+    for sign, *patterns in SUMS:
+        for pattern in patterns:
+            if found := re.search(pattern, text):
+                a, b = (Fraction(x.replace(",", ".")) for x in found.groups())
+                if sign == "÷" and not b:
+                    return ""
+                value = {"×": lambda: a * b, "+": lambda: a + b, "−": lambda: a - b, "÷": lambda: a / b}[sign]()  # noqa: B023
+                short = round(value, 4)
+                shown = str(short.numerator) if short.denominator == 1 else str(float(short)).replace(".", ",")
+                return f"{found[1]} {sign} {found[2]} {'=' if short == value else '≈'} {shown}"
+    return ""
+
+
+def wants_json(question: str) -> bool:
+    """"Reply with JSON only": the engine then allows nothing but a JSON object."""
+    text = question.lower()
+    return "json" in text and re.search(r"\b(?:только|тек|only)\b", text) is not None and not re.search("массив|тізім|array", text)
+
+
 def system_prompt(question: str, previous: str = "", today: dt.date | None = None) -> str:
     kk = answer_language(question, previous) == "kk"
     text = KK if kk else RU
     if today:  # the model has no clock
         text += f"\n{'Бүгін' if kk else 'Сегодня'}: {today:%d.%m.%Y}, {DAYS[kk][today.weekday()]}."
+    if done := calculation(question):
+        text += f"\n{'Дәл есеп' if kk else 'Точный расчёт'}: {done}."
     return text

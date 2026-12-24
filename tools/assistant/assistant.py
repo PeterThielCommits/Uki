@@ -33,7 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from prompt import answer_language, system_prompt
+from prompt import answer_language, system_prompt, wants_json
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -53,8 +53,8 @@ ENGINES = {
     "mac": ("macos-arm64.tar.gz", "6883f442716abeedd0aedb4cf896a27d2ac20d01a5c0b2acd3bfa02104e240c7"),
     "linux": ("ubuntu-x64.tar.gz", "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3"),
 }
-MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәнер", "p06": "Смешанная манера"}  # adapters/{id}@{strength}.gguf; "fix" is the default mode
-OWN_LANGUAGE = {"p00": "ru", "p03": "kk", "p06": "ru"}  # in the other language the manner cost facts (docs/ml/REPORTS/T3.md): plain answers there
+MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәнер"}  # adapters/{id}@{strength}.gguf
+OWN_LANGUAGE = {"p00": "ru", "p03": "kk"}  # in the other language the manner cost facts (docs/ml/REPORTS/T3.md): plain answers there
 LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 
@@ -193,12 +193,16 @@ class Assistant:
         while kept[0]["role"] != "user":
             kept.pop(0)
         previous = " ".join(m["content"] for m in kept[:-1] if m["role"] == "user")
-        if OWN_LANGUAGE.get(manner[:3], own := answer_language(kept[-1]["content"], previous)) != own:
+        if OWN_LANGUAGE.get(manner, own := answer_language(kept[-1]["content"], previous)) != own:
+            manner = ""
+        json_only = wants_json(kept[-1]["content"])
+        if json_only:
             manner = ""
         system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today()).replace(NAME, self.name)}
         return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
                 "chat_template_kwargs": {"enable_thinking": False},
-                "lora": [{"id": i, "scale": s if pid == (manner or "fix") else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
+                **({"response_format": {"type": "json_object"}} if json_only else {}),
+                "lora": [{"id": i, "scale": s if pid == manner else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
 
     def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
         """Yields text pieces; closing the generator closes the connection, which stops the model."""
@@ -242,7 +246,7 @@ def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
                 page = (HERE / "page.html").read_text(encoding="utf-8").replace("{{model}}", f"{bot.name} (ISSAI)")
                 return self.reply(200, "text/html; charset=utf-8", page.encode())
             if self.path == "/manners":
-                names = [{"id": pid, "name": MANNERS.get(pid, pid)} for pid in bot.manners if pid != "fix"]
+                names = [{"id": pid, "name": MANNERS.get(pid, pid)} for pid in bot.manners]
                 return self.reply(200, "application/json", json.dumps(names, ensure_ascii=False).encode())
             return self.reply(404, "text/plain", b"not found")
 
