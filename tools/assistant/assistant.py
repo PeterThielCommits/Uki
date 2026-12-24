@@ -36,10 +36,14 @@ from prompt import system_prompt
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
-MODEL_NAME = "Qwen3.5-4B-Kazakh (ISSAI)"
+NAME, BIG_NAME = "Qwen3.5-4B-Kazakh", "Qwen3.5-9B-Kazakh"
 MODEL = (
     "https://huggingface.co/mradermacher/Qwen3.5-4B-Kazakh-GGUF/resolve/03eeadac237ee4820452b391bb5d703c06ec7fb1/Qwen3.5-4B-Kazakh.Q4_K_M.gguf",
     "030f1b64626669010f6bc0c3f0947c55d7305f94b909ae3e00308cf533855fef",
+)
+BIG = (
+    "https://huggingface.co/mradermacher/Qwen3.5-9B-Kazakh-GGUF/resolve/b68107190e1e995f4d2576bccd8b4b1e27805956/Qwen3.5-9B-Kazakh.Q4_K_M.gguf",
+    "4e3ca9f6cb59d9ffb00d0301ae5dd59e47ee2a818153a7d5caa76c74f02021e2",
 )
 BUILD = "b13683"
 ENGINES = {
@@ -138,9 +142,10 @@ def free_port() -> int:
 
 
 class Assistant:
-    def __init__(self, gpu: bool) -> None:
-        server, model = engine(gpu), download(*MODEL, DATA / "model.gguf")
-        self.manners = manners(HERE / "adapters")
+    def __init__(self, gpu: bool, big: bool = False) -> None:
+        self.name = BIG_NAME if big else NAME
+        server, model = engine(gpu), download(*BIG, DATA / "model-9b.gguf") if big else download(*MODEL, DATA / "model.gguf")
+        self.manners = {} if big else manners(HERE / "adapters")  # the adapters fit the 4B model only
         self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
         cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0",
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
@@ -150,7 +155,7 @@ class Assistant:
         try:
             for _ in range(600):
                 if self.proc.poll() is not None:
-                    raise SystemExit(f"Модель не запустилась. Закройте лишние программы: нужно около 6 ГБ памяти. Подробности: {self.log.name}")
+                    raise SystemExit(f"Модель не запустилась. Закройте лишние программы: нужно около {10 if big else 6} ГБ памяти. Подробности: {self.log.name}")
                 with contextlib.suppress(OSError):
                     urllib.request.urlopen(self.url + "/health", timeout=2).close()
                     break
@@ -179,7 +184,7 @@ class Assistant:
         while kept[0]["role"] != "user":
             kept.pop(0)
         previous = " ".join(m["content"] for m in kept[:-1] if m["role"] == "user")
-        system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today())}
+        system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today()).replace(NAME, self.name)}
         return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
                 "chat_template_kwargs": {"enable_thinking": False},
                 "lora": [{"id": i, "scale": s if pid == (manner or "fix") else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
@@ -219,7 +224,7 @@ def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
             if self.headers.get("Host") not in hosts:
                 return self.reply(403, "text/plain", b"forbidden")
             if self.path == "/":
-                page = (HERE / "page.html").read_text(encoding="utf-8").replace("{{model}}", MODEL_NAME)
+                page = (HERE / "page.html").read_text(encoding="utf-8").replace("{{model}}", f"{bot.name} (ISSAI)")
                 return self.reply(200, "text/html; charset=utf-8", page.encode())
             if self.path == "/manners":
                 names = [{"id": pid, "name": MANNERS.get(pid, pid)} for pid in bot.manners if pid != "fix"]
@@ -264,6 +269,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--gpu", action="store_true", help="видеокарта через Vulkan (Windows)")
+    ap.add_argument("--big", action="store_true", help="модель 9B: точнее, но медленнее, нужно около 10 ГБ свободной памяти")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # the model must not outlive the chat
@@ -271,7 +277,7 @@ def main() -> None:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler)
     except OSError:
         raise SystemExit(f"Порт {args.port} занят: чат уже открыт? Закройте прежнее окно или добавьте --port 8900.") from None
-    bot = Assistant(args.gpu)
+    bot = Assistant(args.gpu, args.big)
     try:
         server.RequestHandlerClass = handler(bot, args.port)
         url = f"http://127.0.0.1:{args.port}/"

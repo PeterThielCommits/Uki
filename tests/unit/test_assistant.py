@@ -48,6 +48,7 @@ def test_prompt_language_date_and_wordless_questions():
 
 def test_history_is_bounded_and_starts_with_the_user(bot):
     a = object.__new__(bot.Assistant)
+    a.name = bot.BIG_NAME
     a.manners = {"fix": (Path("fix"), 1.0), "p03": (Path("p03"), 0.75)}
     talk = [{"role": r, "content": f"{i} " + "я" * 900} for i in range(20) for r in ("user", "assistant")]
     msgs = a.body([*talk, {"role": "user", "content": "Сен кімсің?"}], 5)["messages"]
@@ -56,6 +57,8 @@ def test_history_is_bounded_and_starts_with_the_user(bot):
     assert "Тек қазақ" in msgs[0]["content"]
     assert sum(len(m["content"]) for m in msgs[1:]) <= bot.HISTORY_CHARS
     assert len(a.body([{"role": "user", "content": "я" * 9000}], 5)["messages"]) == 2
+    system = a.body([{"role": "user", "content": "кто ты"}], 5)["messages"][0]["content"]
+    assert bot.BIG_NAME in system and bot.NAME not in system
     scales = [[x["scale"] for x in a.body([{"role": "user", "content": "?"}], 5, m)["lora"]] for m in ("", "p03")]
     assert scales == [[1.0, 0.0], [0.0, 0.75]]
 

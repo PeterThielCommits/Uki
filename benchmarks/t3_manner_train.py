@@ -91,7 +91,7 @@ def examples(p: Persona | None, teacher: list[dict[str, str]], seed: int) -> lis
     return [(system_prompt(q, today=day()), q, a) for q, a in pairs]
 
 
-def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out: Path, seed: int) -> list[float]:
+def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out: Path, seed: int, until: int = STEPS) -> list[float]:
     import torch
     from peft import LoraConfig, get_peft_model
 
@@ -115,7 +115,7 @@ def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out:
     print(pid, "examples", len(data), "longest", max(len(d[0]) for d in data), flush=True)
     losses, t0 = [], time.time()
     pm.train()
-    for step in range(1, STEPS + 1):
+    for step in range(1, until + 1):
         batch = [data[((step - 1) * BATCH + k) % len(data)] for k in range(BATCH)]
         n, total = sum(b[1] for b in batch), 0.0
         for ids, k in batch:
@@ -150,6 +150,7 @@ def main() -> None:
     ap.add_argument("--teacher", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--personas", type=int, nargs="+", default=[3, 0, 6, -1], help="-1: corrected answers, no manner")
+    ap.add_argument("--until", type=int, default=STEPS, help="stop early; the schedule stays that of all steps, so the snapshots are the same")
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     import torch
@@ -162,11 +163,11 @@ def main() -> None:
     model.requires_grad_(False)
     for i in a.personas:
         p = make_personas(24, 42)[i] if i >= 0 else None
-        if (a.out / f"{pid_of(p)}_{STEPS}").exists():
+        if (a.out / f"{pid_of(p)}_{a.until}").exists():
             continue
-        losses = train(model, tok, pid_of(p), examples(p, teacher, a.seed), a.out, a.seed)
+        losses = train(model, tok, pid_of(p), examples(p, teacher, a.seed), a.out, a.seed, a.until)
         with (a.out / "runs.jsonl").open("a") as f:
-            f.write(json.dumps({"persona": pid_of(p), "seed": a.seed, "steps": STEPS, "losses": losses}) + "\n")
+            f.write(json.dumps({"persona": pid_of(p), "seed": a.seed, "steps": a.until, "losses": losses}) + "\n")
     print("ALL DONE", flush=True)
 
 
