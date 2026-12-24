@@ -1,0 +1,320 @@
+{"id": "kk-Biology-322", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 104.0}
+{"id": "kk-Biology-704", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 28.0}
+{"id": "kk-Biology-976", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 22.0}
+{"id": "kk-Biology-629", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 15.4}
+{"id": "kk-Biology-1158", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 14.9}
+{"id": "kk-Biology-1177", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 16.7}
+{"id": "kk-Biology-1185", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 17.1}
+{"id": "kk-Biology-456", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.4}
+{"id": "kk-Biology-1116", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.5}
+{"id": "kk-Biology-1225", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 14.7}
+{"id": "kk-Biology-840", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 19.5}
+{"id": "kk-Biology-564", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 19.5}
+{"id": "kk-Biology-728", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.9}
+{"id": "kk-Biology-966", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 9.7}
+{"id": "kk-Biology-965", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 31.7}
+{"id": "kk-Biology-872", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 16.3}
+{"id": "kk-Biology-935", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 16.8}
+{"id": "kk-Biology-427", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 18.9}
+{"id": "kk-Biology-902", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 10.5}
+{"id": "kk-Biology-506", "kind": "fact", "lang": "kk", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 83.2}
+{"id": "kk-Chemistry-2699", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 13.5}
+{"id": "kk-Chemistry-3203", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 17.6}
+{"id": "kk-Chemistry-2989", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 14.9}
+{"id": "kk-Chemistry-2787", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 19.3}
+{"id": "kk-Chemistry-3637", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 14.0}
+{"id": "kk-Chemistry-2783", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 9.4}
+{"id": "kk-Chemistry-3150", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 13.2}
+{"id": "kk-Chemistry-3231", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 5.6}
+{"id": "kk-Chemistry-3697", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 14.3}
+{"id": "kk-Chemistry-3257", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.0}
+{"id": "kk-Chemistry-3156", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.8}
+{"id": "kk-Chemistry-3682", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 26.3}
+{"id": "kk-Chemistry-3613", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 21.0}
+{"id": "kk-Chemistry-3128", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 11.7}
+{"id": "kk-Chemistry-3444", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 11.4}
+{"id": "kk-Chemistry-3201", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 28.8}
+{"id": "kk-Chemistry-2871", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 12.4}
+{"id": "kk-Chemistry-2823", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 18.7}
+{"id": "kk-Chemistry-2818", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.3}
+{"id": "kk-Chemistry-2888", "kind": "fact", "lang": "kk", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 14.7}
+{"id": "kk-Physics-17235", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 21.0}
+{"id": "kk-Physics-17083", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 24.1}
+{"id": "kk-Physics-17069", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 32.0}
+{"id": "kk-Physics-17723", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 22.7}
+{"id": "kk-Physics-17431", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 17.8}
+{"id": "kk-Physics-17734", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 17.4}
+{"id": "kk-Physics-17528", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 22.7}
+{"id": "kk-Physics-17278", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.0}
+{"id": "kk-Physics-16998", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 34.1}
+{"id": "kk-Physics-17188", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 17.9}
+{"id": "kk-Physics-17864", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.8}
+{"id": "kk-Physics-17856", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.1}
+{"id": "kk-Physics-17199", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.5}
+{"id": "kk-Physics-17569", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 20.5}
+{"id": "kk-Physics-17490", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.7}
+{"id": "kk-Physics-17421", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 12.4}
+{"id": "kk-Physics-17367", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 15.5}
+{"id": "kk-Physics-17620", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 11.5}
+{"id": "kk-Physics-17809", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.2}
+{"id": "kk-Physics-17910", "kind": "fact", "lang": "kk", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 16.8}
+{"id": "kk-Geography-6528", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 15.6}
+{"id": "kk-Geography-6944", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.2}
+{"id": "kk-Geography-6659", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 13.5}
+{"id": "kk-Geography-6322", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 3.9}
+{"id": "kk-Geography-6686", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 5.7}
+{"id": "kk-Geography-6106", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 8.3}
+{"id": "kk-Geography-6484", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 3.6}
+{"id": "kk-Geography-7066", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 13.2}
+{"id": "kk-Geography-6950", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 8.7}
+{"id": "kk-Geography-6519", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 11.1}
+{"id": "kk-Geography-6423", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 3.4}
+{"id": "kk-Geography-6272", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.9}
+{"id": "kk-Geography-6384", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 14.6}
+{"id": "kk-Geography-6174", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 19.8}
+{"id": "kk-Geography-6356", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 12.3}
+{"id": "kk-Geography-6419", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 7.2}
+{"id": "kk-Geography-6935", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.6}
+{"id": "kk-Geography-7069", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.7}
+{"id": "kk-Geography-6405", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 13.8}
+{"id": "kk-Geography-6569", "kind": "fact", "lang": "kk", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 16.2}
+{"id": "kk-KazakhHistory-9609", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.6}
+{"id": "kk-KazakhHistory-8727", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 15.7}
+{"id": "kk-KazakhHistory-9536", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 31.7}
+{"id": "kk-KazakhHistory-9204", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 23.7}
+{"id": "kk-KazakhHistory-9199", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 26.1}
+{"id": "kk-KazakhHistory-9593", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.6}
+{"id": "kk-KazakhHistory-8900", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 9.8}
+{"id": "kk-KazakhHistory-9496", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 25.7}
+{"id": "kk-KazakhHistory-9167", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 14.7}
+{"id": "kk-KazakhHistory-9382", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.1}
+{"id": "kk-KazakhHistory-9470", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 45.3}
+{"id": "kk-KazakhHistory-9551", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 16.3}
+{"id": "kk-KazakhHistory-8636", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 27.7}
+{"id": "kk-KazakhHistory-9020", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 11.9}
+{"id": "kk-KazakhHistory-8983", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 10.3}
+{"id": "kk-KazakhHistory-9325", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.4}
+{"id": "kk-KazakhHistory-9001", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 10.9}
+{"id": "kk-KazakhHistory-8803", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 13.7}
+{"id": "kk-KazakhHistory-8595", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 10.8}
+{"id": "kk-KazakhHistory-9258", "kind": "fact", "lang": "kk", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 15.9}
+{"id": "kk-WorldHistory-21207", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 16.1}
+{"id": "kk-WorldHistory-21125", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 30.7}
+{"id": "kk-WorldHistory-21744", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 18.3}
+{"id": "kk-WorldHistory-21426", "kind": "fact", "lang": "kk", "subject": "World History", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.0}
+{"id": "kk-WorldHistory-21487", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.1}
+{"id": "kk-WorldHistory-21060", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 12.6}
+{"id": "kk-WorldHistory-20983", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 11.6}
+{"id": "kk-WorldHistory-21354", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 30.4}
+{"id": "kk-WorldHistory-21032", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.7}
+{"id": "kk-WorldHistory-21258", "kind": "fact", "lang": "kk", "subject": "World History", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 7.0}
+{"id": "kk-WorldHistory-21262", "kind": "fact", "lang": "kk", "subject": "World History", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 5.9}
+{"id": "kk-WorldHistory-21021", "kind": "fact", "lang": "kk", "subject": "World History", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.0}
+{"id": "kk-WorldHistory-21048", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 80.9}
+{"id": "kk-WorldHistory-21594", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 11.8}
+{"id": "kk-WorldHistory-21891", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 9.5}
+{"id": "kk-WorldHistory-21717", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 81.5}
+{"id": "kk-WorldHistory-20988", "kind": "fact", "lang": "kk", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 3.0}
+{"id": "kk-WorldHistory-21707", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.0}
+{"id": "kk-WorldHistory-21005", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 10.7}
+{"id": "kk-WorldHistory-21162", "kind": "fact", "lang": "kk", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 8.9}
+{"id": "ru-Biology-1903", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 30.5}
+{"id": "ru-Biology-1635", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 18.8}
+{"id": "ru-Biology-1625", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 22.3}
+{"id": "ru-Biology-2064", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 24.3}
+{"id": "ru-Biology-1394", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.7}
+{"id": "ru-Biology-1366", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 17.8}
+{"id": "ru-Biology-2175", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 18.5}
+{"id": "ru-Biology-1781", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 15.9}
+{"id": "ru-Biology-2199", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 23.6}
+{"id": "ru-Biology-1670", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 20.1}
+{"id": "ru-Biology-2367", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.3}
+{"id": "ru-Biology-1710", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 34.1}
+{"id": "ru-Biology-2006", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 10.3}
+{"id": "ru-Biology-1540", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 14.8}
+{"id": "ru-Biology-2172", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 18.4}
+{"id": "ru-Biology-2057", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 12.8}
+{"id": "ru-Biology-1892", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 13.9}
+{"id": "ru-Biology-2149", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 19.1}
+{"id": "ru-Biology-1502", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 17.3}
+{"id": "ru-Biology-1665", "kind": "fact", "lang": "ru", "subject": "Biology", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.1}
+{"id": "ru-Chemistry-3732", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 10.7}
+{"id": "ru-Chemistry-4273", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 12.4}
+{"id": "ru-Chemistry-4528", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 14.7}
+{"id": "ru-Chemistry-4560", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 3.4}
+{"id": "ru-Chemistry-4045", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 17.8}
+{"id": "ru-Chemistry-3992", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 8.2}
+{"id": "ru-Chemistry-4383", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 8.8}
+{"id": "ru-Chemistry-4135", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 32.3}
+{"id": "ru-Chemistry-4360", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 34.9}
+{"id": "ru-Chemistry-4324", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 19.2}
+{"id": "ru-Chemistry-4015", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 27.3}
+{"id": "ru-Chemistry-4216", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.1}
+{"id": "ru-Chemistry-4401", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 28.4}
+{"id": "ru-Chemistry-4103", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 25.6}
+{"id": "ru-Chemistry-4033", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.8}
+{"id": "ru-Chemistry-4489", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 25.5}
+{"id": "ru-Chemistry-4448", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 37.0}
+{"id": "ru-Chemistry-4340", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 16.3}
+{"id": "ru-Chemistry-4361", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 112.3}
+{"id": "ru-Chemistry-3969", "kind": "fact", "lang": "ru", "subject": "Chemistry", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 27.4}
+{"id": "ru-Physics-18342", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 25.0}
+{"id": "ru-Physics-18416", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 27.2}
+{"id": "ru-Physics-18239", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 7.2}
+{"id": "ru-Physics-17941", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 5.3}
+{"id": "ru-Physics-18020", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.7}
+{"id": "ru-Physics-18350", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 14.5}
+{"id": "ru-Physics-18327", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 20.1}
+{"id": "ru-Physics-18426", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 17.2}
+{"id": "ru-Physics-18421", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 14.8}
+{"id": "ru-Physics-18011", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 19.6}
+{"id": "ru-Physics-18156", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.3}
+{"id": "ru-Physics-17935", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 3.4}
+{"id": "ru-Physics-18457", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 12.3}
+{"id": "ru-Physics-18069", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 14.3}
+{"id": "ru-Physics-18469", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 21.1}
+{"id": "ru-Physics-18460", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 14.1}
+{"id": "ru-Physics-17925", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 16.6}
+{"id": "ru-Physics-18323", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 22.5}
+{"id": "ru-Physics-18135", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.3}
+{"id": "ru-Physics-18131", "kind": "fact", "lang": "ru", "subject": "Physics", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 20.7}
+{"id": "ru-Geography-7823", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 23.6}
+{"id": "ru-Geography-7788", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.8}
+{"id": "ru-Geography-7613", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 27.3}
+{"id": "ru-Geography-7531", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.2}
+{"id": "ru-Geography-7814", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 28.0}
+{"id": "ru-Geography-7207", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 27.3}
+{"id": "ru-Geography-7805", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 21.9}
+{"id": "ru-Geography-7709", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.7}
+{"id": "ru-Geography-7259", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.8}
+{"id": "ru-Geography-7550", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 22.6}
+{"id": "ru-Geography-7189", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 23.1}
+{"id": "ru-Geography-7450", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 12.8}
+{"id": "ru-Geography-7969", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 36.4}
+{"id": "ru-Geography-7203", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 23.5}
+{"id": "ru-Geography-7661", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.0}
+{"id": "ru-Geography-7815", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 12.1}
+{"id": "ru-Geography-7736", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.6}
+{"id": "ru-Geography-7952", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 21.3}
+{"id": "ru-Geography-7706", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 10.7}
+{"id": "ru-Geography-7583", "kind": "fact", "lang": "ru", "subject": "Geography", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 17.8}
+{"id": "ru-KazakhHistory-10003", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 15.6}
+{"id": "ru-KazakhHistory-10534", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 17.7}
+{"id": "ru-KazakhHistory-9979", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 3.8}
+{"id": "ru-KazakhHistory-10594", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 2.9}
+{"id": "ru-KazakhHistory-10244", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 25.8}
+{"id": "ru-KazakhHistory-9970", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 21.1}
+{"id": "ru-KazakhHistory-9783", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": true, "ok": false, "s": 16.6}
+{"id": "ru-KazakhHistory-9846", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 28.3}
+{"id": "ru-KazakhHistory-9672", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 20.6}
+{"id": "ru-KazakhHistory-10655", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 12.9}
+{"id": "ru-KazakhHistory-9958", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 4.9}
+{"id": "ru-KazakhHistory-9630", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.7}
+{"id": "ru-KazakhHistory-10028", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 27.2}
+{"id": "ru-KazakhHistory-9792", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 20.9}
+{"id": "ru-KazakhHistory-10262", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 89.8}
+{"id": "ru-KazakhHistory-9647", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 16.0}
+{"id": "ru-KazakhHistory-10253", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 20.8}
+{"id": "ru-KazakhHistory-9780", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 38.7}
+{"id": "ru-KazakhHistory-10295", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.4}
+{"id": "ru-KazakhHistory-9762", "kind": "fact", "lang": "ru", "subject": "Kazakh History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 26.7}
+{"id": "ru-WorldHistory-22097", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.6}
+{"id": "ru-WorldHistory-22666", "kind": "fact", "lang": "ru", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 1.0}
+{"id": "ru-WorldHistory-22639", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 21.3}
+{"id": "ru-WorldHistory-22548", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.2}
+{"id": "ru-WorldHistory-22006", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 19.1}
+{"id": "ru-WorldHistory-22499", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 22.4}
+{"id": "ru-WorldHistory-22973", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.3}
+{"id": "ru-WorldHistory-22317", "kind": "fact", "lang": "ru", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 3.4}
+{"id": "ru-WorldHistory-22260", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 17.5}
+{"id": "ru-WorldHistory-22108", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.3}
+{"id": "ru-WorldHistory-22547", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 16.3}
+{"id": "ru-WorldHistory-22899", "kind": "fact", "lang": "ru", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 17.7}
+{"id": "ru-WorldHistory-22541", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 22.8}
+{"id": "ru-WorldHistory-22581", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 28.1}
+{"id": "ru-WorldHistory-22502", "kind": "fact", "lang": "ru", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 19.2}
+{"id": "ru-WorldHistory-22562", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 18.9}
+{"id": "ru-WorldHistory-22802", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": true, "own": false, "ok": false, "s": 27.5}
+{"id": "ru-WorldHistory-22694", "kind": "fact", "lang": "ru", "subject": "World History", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 2.1}
+{"id": "ru-WorldHistory-22149", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 16.8}
+{"id": "ru-WorldHistory-22324", "kind": "fact", "lang": "ru", "subject": "World History", "checked": true, "unconfirmed": true, "own": true, "ok": true, "s": 21.0}
+{"id": "kk-14791", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 4.2}
+{"id": "kk-14075", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 18.3}
+{"id": "kk-14442", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 12.4}
+{"id": "kk-14340", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 1.3}
+{"id": "kk-14715", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 13.0}
+{"id": "kk-14158", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 25.8}
+{"id": "kk-14586", "kind": "sum", "lang": "kk", "subject": "Math", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.2}
+{"id": "kk-14301", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 7.5}
+{"id": "kk-14372", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 16.0}
+{"id": "kk-14205", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 13.2}
+{"id": "kk-14216", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 15.6}
+{"id": "kk-14306", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 5.7}
+{"id": "kk-14684", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 13.4}
+{"id": "kk-14502", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 16.7}
+{"id": "kk-14418", "kind": "sum", "lang": "kk", "subject": "Math", "checked": true, "unconfirmed": false, "own": false, "ok": true, "s": 106.3}
+{"id": "kk-14253", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 23.3}
+{"id": "kk-14038", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 16.0}
+{"id": "kk-14934", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 2.9}
+{"id": "kk-14700", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 5.6}
+{"id": "kk-15040", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 5.7}
+{"id": "kk-14728", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 7.6}
+{"id": "kk-14338", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 11.3}
+{"id": "kk-14274", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 7.0}
+{"id": "kk-14388", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.1}
+{"id": "kk-14410", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 8.2}
+{"id": "kk-14231", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 11.0}
+{"id": "kk-14756", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 72.0}
+{"id": "kk-14778", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 3.9}
+{"id": "kk-14342", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 7.9}
+{"id": "kk-14307", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 9.6}
+{"id": "kk-14553", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 20.5}
+{"id": "kk-14762", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 9.2}
+{"id": "kk-14895", "kind": "sum", "lang": "kk", "subject": "Math", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 12.6}
+{"id": "kk-14441", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 6.4}
+{"id": "kk-14042", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 9.4}
+{"id": "kk-14588", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 10.4}
+{"id": "kk-14925", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 5.4}
+{"id": "kk-14348", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 9.6}
+{"id": "kk-14677", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 20.5}
+{"id": "kk-14967", "kind": "sum", "lang": "kk", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 14.0}
+{"id": "ru-16190", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 16.5}
+{"id": "ru-15330", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 15.5}
+{"id": "ru-15603", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 7.9}
+{"id": "ru-16037", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 5.1}
+{"id": "ru-15315", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 13.4}
+{"id": "ru-15292", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 2.7}
+{"id": "ru-16331", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 21.8}
+{"id": "ru-16099", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 29.8}
+{"id": "ru-16126", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 9.6}
+{"id": "ru-16255", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 18.1}
+{"id": "ru-16226", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 35.3}
+{"id": "ru-16309", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 10.0}
+{"id": "ru-16152", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.4}
+{"id": "ru-16210", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 7.6}
+{"id": "ru-15831", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 73.2}
+{"id": "ru-15452", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 8.0}
+{"id": "ru-15786", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 13.9}
+{"id": "ru-15287", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.4}
+{"id": "ru-15321", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 15.6}
+{"id": "ru-15896", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 4.5}
+{"id": "ru-16172", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 20.5}
+{"id": "ru-16178", "kind": "sum", "lang": "ru", "subject": "Math", "checked": true, "unconfirmed": false, "own": true, "ok": true, "s": 21.3}
+{"id": "ru-16176", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 14.8}
+{"id": "ru-15256", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 12.9}
+{"id": "ru-15202", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 7.4}
+{"id": "ru-16159", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 8.1}
+{"id": "ru-15297", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 9.5}
+{"id": "ru-16223", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 24.3}
+{"id": "ru-16326", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 4.6}
+{"id": "ru-16314", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 5.7}
+{"id": "ru-16214", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 11.6}
+{"id": "ru-15173", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 6.6}
+{"id": "ru-16337", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 16.9}
+{"id": "ru-16042", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 8.8}
+{"id": "ru-16010", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": false, "s": 65.6}
+{"id": "ru-16142", "kind": "sum", "lang": "ru", "subject": "Math", "checked": true, "unconfirmed": false, "own": false, "ok": false, "s": 34.4}
+{"id": "ru-15868", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 16.5}
+{"id": "ru-16346", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": true, "ok": true, "s": 16.9}
+{"id": "ru-15911", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": true, "s": 9.7}
+{"id": "ru-16202", "kind": "sum", "lang": "ru", "subject": "Math", "checked": false, "unconfirmed": false, "own": false, "ok": false, "s": 16.0}
