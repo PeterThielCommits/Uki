@@ -4,8 +4,8 @@
 # ///
 """Local browser chat with a T1 adapter: Qwen3-0.6B + LoRA on this computer, nothing leaves it after the download.
 
-Run `uv run chat.py` (Windows: start.bat). Adapters are the `adapters/*.safetensors` files next to this script; the scale
-the Guard accepted is in the file's metadata. Decoding is the app's rule: greedy, repetition penalty 1.15, loop stop.
+Run `uv run chat.py` (Windows: start.bat). Adapters are the `adapters/*.safetensors` files next to this script; their
+strength (LoRA scale) is chosen in the page. Decoding is the app's rule: greedy, repetition penalty 1.15, loop stop.
 """
 
 from __future__ import annotations
@@ -76,7 +76,6 @@ class Chat:
                 self.base_id = (meta["base_model_id"], meta["revision"])
             if (meta["base_model_id"], meta["revision"]) != self.base_id:
                 raise SystemExit(f"{path.name}: другая базовая модель")
-            scale = float(meta.get("guard_scale", "1.0"))
             targets = sorted({k.split("base_model.model.", 1)[1].split(".lora_")[0] for k in state})
             cfg = LoraConfig(r=int(meta["rank"]), lora_alpha=int(meta["alpha"]), target_modules=targets, task_type="CAUSAL_LM")
             if self.info:  # the first adapter wraps the model, the next ones join it
@@ -87,14 +86,11 @@ class Chat:
             if {k for k in self.model.state_dict() if f".{pid}." in k} != set(named):
                 raise SystemExit(f"{path.name}: файл адаптера не подходит к модели")
             self.model.load_state_dict(named, strict=False)
-            for m in self.model.modules():
-                if isinstance(getattr(m, "scaling", None), dict) and pid in m.scaling:
-                    m.scaling[pid] *= scale
-            self.info[pid] = {"id": pid, "name": NAMES.get(pid, pid), "scale": scale, "steps": meta["steps"],
-                              "guard": meta.get("guard", "не проверялся")}  # fmt: skip
+            full = int(meta["alpha"]) / int(meta["rank"])  # LoRA scaling at full strength
+            self.info[pid] = {"id": pid, "name": NAMES.get(pid, pid), "steps": meta["steps"], "full": full}
         self.model.eval()
 
-    def stream(self, who: str, messages: list[dict[str, str]]) -> Any:
+    def stream(self, who: str, strength: float, messages: list[dict[str, str]]) -> Any:
         """Yields text pieces; closing the generator stops the model."""
         with self.lock:
             ids = self.tok(prompt(messages), return_tensors="pt", add_special_tokens=False).to(self.dev)
@@ -102,6 +98,9 @@ class Chat:
             cancel, errors = threading.Event(), []
             if who != "base":
                 self.model.set_adapter(who)
+                for m in self.model.modules():
+                    if isinstance(getattr(m, "scaling", None), dict) and who in m.scaling:
+                        m.scaling[who] = self.info[who]["full"] * strength
             ctx = self.model.disable_adapter() if who == "base" else contextlib.nullcontext()
 
             def run() -> None:
@@ -156,17 +155,17 @@ def handler(chat: Chat, port: int) -> type[BaseHTTPRequestHandler]:
                 return self.reply(403, "text/plain", b"forbidden")
             try:
                 req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
-                who = req["model"]
+                who, strength = req["model"], float(req.get("strength", 0.5))
                 messages = [{"role": m["role"], "content": str(m["content"])[:4000]} for m in req["messages"]]
                 ok = messages and messages[-1]["role"] == "user" and all(m["role"] in ("user", "assistant") for m in messages)
-                if not ok or (who != "base" and who not in chat.info):
+                if not ok or not 0 <= strength <= 1 or (who != "base" and who not in chat.info):
                     raise ValueError("bad request")
             except (ValueError, KeyError, TypeError):
                 return self.reply(400, "text/plain", b"bad request")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.end_headers()
-            gen = chat.stream(who, messages)
+            gen = chat.stream(who, strength, messages)
             try:
                 for piece in gen:
                     self.wfile.write(piece.encode())
