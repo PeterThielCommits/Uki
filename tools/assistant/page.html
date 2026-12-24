@@ -26,7 +26,7 @@ $("t").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventD
 $("f").onsubmit=async e=>{e.preventDefault();if(ctl){ctl.abort();return}const text=$("t").value.trim();if(!text)return;
 $("t").value="";const mine=msgs;mine.push({role:"user",content:text});bubble("user",text);const out=bubble("bot","…");let got="";const c=ctl=new AbortController();$("send").textContent="Стоп";
 try{const r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:mine,manner:$("manner").value}),signal:c.signal});if(!r.ok)throw Error("код "+r.status);
-const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got+=dec.decode(value,{stream:true});out.textContent=got.replaceAll("**","");down()}}
+const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got=(got+dec.decode(value,{stream:true})).split("\r").pop();out.textContent=got.replaceAll("**","");down()}}
 catch(err){if(err.name!=="AbortError")got+=(got?"\n":"")+"Нет ответа от модели: "+err.message+". Проверьте окно start.bat."}
 out.textContent=got.replaceAll("**","")||"(пустой ответ)";down();if(got)mine.push({role:"assistant",content:got});else mine.pop();if(ctl===c){ctl=null;$("send").textContent="Отправить"}};
 </script></body></html>

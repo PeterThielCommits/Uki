@@ -138,10 +138,10 @@ def manners(folder: Path) -> dict[str, tuple[Path, float]]:
     return found
 
 
-def looping(text: str) -> bool:
-    """The model repeats itself: five copies in a row, at least 60 characters."""
-    found = LOOP.search(text[-480:])
-    return found is not None and len(found.group()) >= 60
+def without_loop(text: str) -> str:
+    """The text with one copy left of what the model repeats at its end: five copies in a row, at least 60 characters."""
+    found = LOOP.search(text, max(0, len(text) - 480))
+    return text[: found.end(1)].rstrip() if found and len(found.group()) >= 60 else text
 
 
 def free_port() -> int:
@@ -218,8 +218,9 @@ class Assistant:
                     choice = event["choices"][0] if event.get("choices") else {}
                     if text := choice.get("delta", {}).get("content"):
                         yield text
-                        if looping(said := said + text):
-                            yield " …"
+                        said += text
+                        if (kept := without_loop(said)) != said:
+                            yield "\r" + kept  # "\r": the page starts the answer over with what follows
                             return
                     if choice.get("finish_reason") == "length" and max_new > 1:
                         yield " …"

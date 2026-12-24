@@ -14,9 +14,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tools/assistant")]
-from assistant import looping  # noqa: E402
-
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from benchmarks.c1_chat_base import CHECK, DEV, FINAL, correct  # noqa: E402
 from benchmarks.t3_manner_train import marked, own_language, split  # noqa: E402
 from benchmarks.t3_questions import FRESH, TEST  # noqa: E402
@@ -67,7 +65,8 @@ def main() -> None:
         req = urllib.request.Request(a.url + "/chat", body, {"Content-Type": "application/json"})
         t0 = time.time()
         text = urllib.request.urlopen(req, timeout=300).read().decode()
-        row = {"set": name, "q": q, "a": text, "s": round(time.time() - t0, 2)}
+        looped, text = "\r" in text, text.split("\r")[-1]
+        row = {"set": name, "q": q, "a": text, "s": round(time.time() - t0, 2), "looped": looped}
         if name == "json":
             row["ok"] = valid_json(text, ok)
         elif name != "dev":
@@ -80,7 +79,7 @@ def main() -> None:
     m, d = [r["marked"] for r in out if "marked" in r], [r["a"] for r in out if r["set"] == "dev"]
     print(a.manner or "default", {n: f"{sum(ok([n]))}/{len(ok([n]))}" for n in ("DEV", "FINAL", "CHECK", "TEST", "FRESH", "json") if ok([n])},
           "all", sum(ok(sets)), "marked", f"{sum(m)}/{len(m)}", "distinct", f"{len(set(d))}/{len(d)}",
-          "looped", sum(looping(r["a"].removesuffix(" …")) for r in out), "median s", sorted(r["s"] for r in out)[len(out) // 2])  # fmt: skip
+          "looped", sum(r["looped"] for r in out), "median s", sorted(r["s"] for r in out)[len(out) // 2])  # fmt: skip
 
 
 if __name__ == "__main__":

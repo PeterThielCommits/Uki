@@ -87,9 +87,9 @@ def test_one_operation_is_calculated_by_the_program(question, expected):
 
 
 def test_a_looping_answer_is_noticed(bot):
-    assert bot.looping("Честно говоря, " * 5)
+    assert bot.without_loop("Привет! " + "Честно говоря, " * 5) == "Привет! Честно говоря,"
     for text in ("Честно говоря, " * 3, "ха-ха-ха-ха-ха-ха", "10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160", "- " + "сүт, нан, май; " * 2):
-        assert not bot.looping(text)
+        assert bot.without_loop(text) == text
 
 
 def test_manner_files_carry_their_strength(bot, tmp_path):
