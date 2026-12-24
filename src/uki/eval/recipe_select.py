@@ -126,3 +126,28 @@ def confirm(winner: Sequence[Mapping[str, Any]], control: Sequence[Mapping[str, 
     return {"winner_style": ws.style, "control_style": cs.style, "diff_upper95": upper, "margin": margin,
             "non_inferior": upper < margin, "general_ok": ws.admissible,
             "replace_default": upper < margin and ws.admissible}  # fmt: skip
+
+
+def pick_budget(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """T1 rule (docs/ml/REPORTS/T1-PREREG.md): the fewest steps not worse than the best admissible budget by the margin.
+
+    A row is one (steps, persona) run with `style_delta` per dev example and `general_delta_rel_pct`."""
+    by: dict[int, dict[str, Mapping[str, Any]]] = defaultdict(dict)
+    for r in rows:
+        if r["persona"] in by[int(r["steps"])]:
+            raise ValueError(f"duplicate run: steps={r['steps']} persona={r['persona']}")
+        by[int(r["steps"])][r["persona"]] = r
+    personas = sorted({p for per in by.values() for p in per})
+    if any(sorted(per) != personas for per in by.values()):
+        raise ValueError("every budget needs every persona")
+    style = {k: statistics.fmean(statistics.fmean(per[p]["style_delta"]) for p in personas) for k, per in by.items()}
+    ok = [k for k, per in by.items() if all(r["general_delta_rel_pct"] <= GENERAL_LIMIT_PCT for r in per.values())]
+    if not ok:
+        raise ValueError("no budget keeps the general NLL within the limit on every persona")
+    best = min(ok, key=lambda k: (style[k], k))
+    margin = MARGIN_FRAC * abs(style[best])
+    flat = {k: [x for p in personas for x in by[k][p]["style_delta"]] for k in ok}
+    upper = {k: 0.0 if k == best else paired_upper(flat[k], flat[best]) for k in ok}
+    steps = min(k for k in ok if k == best or upper[k] < margin)
+    return {"steps": steps, "best": best, "margin": margin, "style": style, "upper95": upper, "admissible": sorted(ok),
+            "boundary": steps == max(by)}  # fmt: skip

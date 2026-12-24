@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Uki — локальный чат</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#16181c);--card:light-dark(#fff,#1f2228);--ink:light-dark(#1c1d20,#eceae4);--dim:light-dark(#66676c,#9a9ca3);--line:light-dark(#dcdad2,#33373f);--me:light-dark(#dfe9e2,#2a3b33);--go:light-dark(#22624a,#7fc7a6);--goink:light-dark(#fff,#10231b)}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+header,form{width:100%;max-width:780px;margin:0 auto;padding:12px 16px}header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}h1{font-size:18px;margin:0 auto 0 0}
+select,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+#note{width:100%;margin:0;color:var(--dim);font-size:14px}main{flex:1;overflow:auto;border-block:1px solid var(--line)}
+#log{max-width:780px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:85%;padding:10px 14px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+.user{align-self:flex-end;background:var(--me)}.m small{display:block;color:var(--dim);font-size:13px}
+form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;resize:none;min-width:0}#send{background:var(--go);color:var(--goink);border-color:transparent}
+</style></head><body>
+<header><h1>Uki — локальный чат</h1><select id="model" aria-label="Модель"></select><select id="strength" aria-label="Сила адаптера"><option value="0.5">Сила 0,5</option><option value="0.75">Сила 0,75</option><option value="1">Сила 1,0</option></select><button id="clear" type="button">Новый чат</button><p id="note"></p></header>
+<main><div id="log" aria-live="polite"></div></main>
+<form id="f"><textarea id="t" rows="2" placeholder="Напишите сообщение" aria-label="Сообщение"></textarea><button id="send">Отправить</button></form>
+<script>
+const $=i=>document.getElementById(i);let info={},msgs=[],ctl=null;
+const label=()=>$("model").selectedOptions[0].textContent+($("model").value==="base"?"":", "+$("strength").selectedOptions[0].textContent.toLowerCase());
+function bubble(role,text,who){const d=document.createElement("div");d.className="m "+role;if(who){const s=document.createElement("small");s.textContent=who;d.append(s)}const p=document.createElement("span");p.textContent=text;d.append(p);$("log").append(d);d.scrollIntoView({block:"end"});return p}
+function note(){const i=info[$("model").value];$("strength").disabled=!i;$("note").textContent=i?`${i.base}, ${i.steps} шагов. ${i.guard?"Guard: "+i.guard+". ":""}Адаптер копирует манеру общения; чем больше сила, тем чаще ответы невпопад.`:`${Object.values(info)[0]?.base??""} без дообучения, для сравнения.`}
+function reset(){if(ctl)ctl.abort();msgs=[];$("log").replaceChildren();note();$("t").focus()}
+fetch("/models").then(r=>r.json()).then(l=>{for(const i of l){info[i.id]=i;$("model").add(new Option(i.name,i.id))}$("model").add(new Option("База без обучения","base"));own();note()}).catch(()=>{$("note").textContent="Сервер не отвечает. Запустите start.bat ещё раз."});
+const own=()=>{const i=info[$("model").value];if(i)$("strength").value=i.strength};
+$("model").onchange=()=>{own();reset()};$("strength").onchange=reset;$("clear").onclick=reset;
+$("t").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)$("f").requestSubmit()}};
+$("f").onsubmit=async e=>{e.preventDefault();if(ctl){ctl.abort();return}const text=$("t").value.trim();if(!text)return;
+$("t").value="";const mine=msgs;mine.push({role:"user",content:text});bubble("user",text);const out=bubble("bot","…",label());let got="";const c=ctl=new AbortController();$("send").textContent="Стоп";
+try{const r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:$("model").value,strength:+$("strength").value,messages:mine}),signal:c.signal});if(!r.ok)throw Error("код "+r.status);
+const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got+=dec.decode(value,{stream:true});out.textContent=got;out.scrollIntoView({block:"end"})}}
+catch(err){if(err.name!=="AbortError")got+=(got?"\n":"")+"Нет ответа от модели: "+err.message+". Проверьте окно start.bat."}
+out.textContent=got||"(пустой ответ)";mine.push({role:"assistant",content:got});if(ctl===c){ctl=null;$("send").textContent="Отправить"}};
+</script></body></html>

@@ -1,0 +1,316 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["msvc-runtime; sys_platform == 'win32'"]
+# ///
+"""Uki assistant: a local browser chat that answers in Kazakh and Russian, on this computer, offline after the download.
+
+Run `uv run assistant.py` (Windows: start.bat). It downloads the llama.cpp server and the model, both pinned by SHA-256, and
+starts them on 127.0.0.1. Why this model: docs/ml/REPORTS/C1.md in the Uki repository.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from prompt import answer_language, system_prompt, wants_json
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE / "data"
+NAME, BIG_NAME = "Qwen3.5-4B-Kazakh", "Qwen3.5-9B-Kazakh"
+MODEL = (
+    "https://huggingface.co/mradermacher/Qwen3.5-4B-Kazakh-GGUF/resolve/03eeadac237ee4820452b391bb5d703c06ec7fb1/Qwen3.5-4B-Kazakh.Q4_K_M.gguf",
+    "030f1b64626669010f6bc0c3f0947c55d7305f94b909ae3e00308cf533855fef",
+)
+BIG = (
+    "https://huggingface.co/mradermacher/Qwen3.5-9B-Kazakh-GGUF/resolve/b68107190e1e995f4d2576bccd8b4b1e27805956/Qwen3.5-9B-Kazakh.Q4_K_M.gguf",
+    "4e3ca9f6cb59d9ffb00d0301ae5dd59e47ee2a818153a7d5caa76c74f02021e2",
+)
+BUILD = "b13683"
+ENGINES = {
+    "win": ("win-cpu-x64.zip", "ccda6033fdd95d62093ff3239e4ffc5edaf4eb08691e7457c2bc840f85c8e545"),
+    "win-gpu": ("win-vulkan-x64.zip", "1ead5466700663b7229ec90b5634e68352a88eb206726462352778610ce95f3a"),
+    "mac": ("macos-arm64.tar.gz", "6883f442716abeedd0aedb4cf896a27d2ac20d01a5c0b2acd3bfa02104e240c7"),
+    "linux": ("ubuntu-x64.tar.gz", "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3"),
+}
+MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәнер"}  # adapters/{id}@{strength}.gguf
+OWN_LANGUAGE = {"p00": "ru", "p03": "kk"}  # in the other language the manner cost facts (docs/ml/REPORTS/T3.md): plain answers there
+LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
+CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
+
+
+def sha256(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def download(url: str, digest: str, path: Path) -> Path:
+    """Resumes a broken download; the file gets its real name only after the checksum matched."""
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    for attempt in range(1, 21):
+        have = part.stat().st_size if part.exists() else 0
+        try:
+            req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if have and getattr(r, "status", None) != 206:
+                    have = 0
+                total = have + int(r.headers["Content-Length"])
+                if shutil.disk_usage(path.parent).free < total - have + 200_000_000:
+                    raise SystemExit(f"Мало места на диске: нужно ещё {(total - have) / 1e9:.1f} ГБ.")
+                with part.open("ab" if have else "wb") as f:
+                    while chunk := r.read(1 << 20):
+                        f.write(chunk)
+                        have += len(chunk)
+                        print(f"\r  {path.name}: {have / 1e9:.2f} из {total / 1e9:.2f} ГБ ({100 * have // total} %)", end="", flush=True)
+            if have == total:
+                break
+        except urllib.error.HTTPError as e:
+            if e.code != 416:  # 416: the part is already complete
+                raise SystemExit(f"\nНе удалось скачать {path.name}: {e}") from None
+            break
+        except OSError as e:
+            print(f"\n  связь прервалась ({e}), продолжаю, попытка {attempt}", flush=True)
+            time.sleep(min(attempt, 5))
+    print("\n  проверяю файл...", flush=True)
+    if not part.exists() or sha256(part) != digest:
+        part.unlink(missing_ok=True)
+        raise SystemExit(f"{path.name}: файл скачался с ошибкой и удалён. Запустите ещё раз.")
+    part.replace(path)
+    return path
+
+
+def engine(gpu: bool) -> Path:
+    system, machine = platform.system(), platform.machine().lower()
+    kind = {("Windows", "amd64"): "win", ("Darwin", "arm64"): "mac", ("Linux", "x86_64"): "linux"}.get((system, machine))
+    if kind is None:
+        raise SystemExit(f"Эта система не поддерживается: {system} {machine}. Нужны Windows x64, Linux x64 или Mac с чипом Apple.")
+    name, digest = ENGINES["win-gpu" if gpu and kind == "win" else kind]
+    folder, exe = DATA / f"llama-{BUILD}-{name.split('.')[0]}", "llama-server.exe" if kind == "win" else "llama-server"
+    if not folder.exists():
+        url = f"https://github.com/ggml-org/llama.cpp/releases/download/{BUILD}/llama-{BUILD}-bin-{name}"
+        archive, tmp = download(url, digest, DATA / name), folder.with_name(folder.name + ".tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(tmp)
+        else:
+            with tarfile.open(archive) as t:
+                t.extractall(tmp, filter="data")
+        tmp.replace(folder)
+        archive.unlink()
+    server = next(folder.rglob(exe))
+    if kind == "win":  # the C++ runtime, for computers where it is not installed
+        for dll in Path(sys.prefix).rglob("*140*.dll"):
+            if not (server.parent / dll.name).exists():
+                shutil.copy2(dll, server.parent)
+    return server
+
+
+def manners(folder: Path) -> dict[str, tuple[Path, float]]:
+    """Persona adapters next to this script: `p03@0.75.gguf` is persona p03 at the strength it was accepted at."""
+    found = {}
+    for path in sorted(folder.glob("*@*.gguf")):
+        pid, _, strength = path.stem.partition("@")
+        found[pid] = (path, float(strength))
+    return found
+
+
+def without_loop(text: str) -> str:
+    """The text with one copy left of what the model repeats at its end: five copies in a row, at least 60 characters."""
+    found = LOOP.search(text, max(0, len(text) - 480))
+    return text[: found.end(1)].rstrip() if found and len(found.group()) >= 60 else text
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+class Assistant:
+    def __init__(self, gpu: bool, big: bool = False) -> None:
+        self.name = BIG_NAME if big else NAME
+        server, model = engine(gpu), download(*BIG, DATA / "model-9b.gguf") if big else download(*MODEL, DATA / "model.gguf")
+        self.manners = {} if big else manners(HERE / "adapters")  # the adapters fit the 4B model only
+        self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
+        cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0",
+               "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
+               *(["--lora-init-without-apply", "--lora", ",".join(str(p) for p, _ in self.manners.values())] if self.manners else [])]  # fmt: skip
+        print("Загружаю модель в память...", flush=True)
+        self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log, cwd=server.parent)
+        try:
+            for _ in range(600):
+                if self.proc.poll() is not None:
+                    raise SystemExit(f"Модель не запустилась. Закройте лишние программы: нужно около {10 if big else 6} ГБ памяти. Подробности: {self.log.name}")
+                with contextlib.suppress(OSError):
+                    urllib.request.urlopen(self.url + "/health", timeout=2).close()
+                    break
+                time.sleep(0.5)
+            else:
+                raise SystemExit(f"Модель не ответила за 5 минут. Подробности: {self.log.name}")
+            for hello in ("Привет", "Сәлем"):  # the instructions are read once here and not before the first answer
+                for _ in self.stream([{"role": "user", "content": hello}], 1):
+                    pass
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        self.proc.terminate()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            self.proc.wait(10)
+        self.log.close()
+
+    def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "") -> dict[str, Any]:
+        kept: list[dict[str, str]] = []
+        for m in reversed(messages[-HISTORY:]):
+            if kept and sum(len(k["content"]) for k in kept) + len(m["content"]) > HISTORY_CHARS:
+                break
+            kept.insert(0, m)
+        while kept[0]["role"] != "user":
+            kept.pop(0)
+        previous = " ".join(m["content"] for m in kept[:-1] if m["role"] == "user")
+        if OWN_LANGUAGE.get(manner, own := answer_language(kept[-1]["content"], previous)) != own:
+            manner = ""
+        json_only = wants_json(kept[-1]["content"])
+        if json_only:
+            manner = ""
+        system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today()).replace(NAME, self.name)}
+        return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
+                "chat_template_kwargs": {"enable_thinking": False},
+                **({"response_format": {"type": "json_object"}} if json_only else {}),
+                "lora": [{"id": i, "scale": s if pid == manner else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
+
+    def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
+        """Yields text pieces; closing the generator closes the connection, which stops the model."""
+        data = json.dumps(self.body(messages, max_new, manner)).encode()
+        req = urllib.request.Request(self.url + "/v1/chat/completions", data, {"Content-Type": "application/json"})
+        said = ""
+        with urllib.request.urlopen(req, timeout=300) as r:
+            for line in r:
+                if line.startswith(b"data: ") and not line.startswith(b"data: [DONE]"):
+                    event = json.loads(line[6:])
+                    if "error" in event:
+                        raise OSError(event["error"].get("message", "error"))
+                    choice = event["choices"][0] if event.get("choices") else {}
+                    if text := choice.get("delta", {}).get("content"):
+                        yield text
+                        said += text
+                        if (kept := without_loop(said)) != said:
+                            yield "\r" + kept  # "\r": the page starts the answer over with what follows
+                            return
+                    if choice.get("finish_reason") == "length" and max_new > 1:
+                        yield " …"
+
+
+def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a: Any) -> None:
+            pass
+
+        def reply(self, code: int, kind: str, body: bytes) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:  # noqa: N802
+            if self.headers.get("Host") not in hosts:
+                return self.reply(403, "text/plain", b"forbidden")
+            if self.path == "/":
+                page = (HERE / "page.html").read_text(encoding="utf-8").replace("{{model}}", f"{bot.name} (ISSAI)")
+                return self.reply(200, "text/html; charset=utf-8", page.encode())
+            if self.path == "/manners":
+                names = [{"id": pid, "name": MANNERS.get(pid, pid)} for pid in bot.manners]
+                return self.reply(200, "application/json", json.dumps(names, ensure_ascii=False).encode())
+            return self.reply(404, "text/plain", b"not found")
+
+        def do_POST(self) -> None:  # noqa: N802
+            # a JSON body cannot be sent cross-site without a preflight, which this server never answers
+            if self.headers.get("Host") not in hosts or self.headers.get("Content-Type") != "application/json":
+                return self.reply(403, "text/plain", b"forbidden")
+            try:
+                req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
+                messages = [{"role": m["role"], "content": str(m["content"])[:4000]} for m in req["messages"]]
+                manner = req.get("manner", "")
+                if manner and manner not in bot.manners:
+                    raise ValueError("unknown manner")
+                if not messages or messages[-1]["role"] != "user" or any(m["role"] not in ("user", "assistant") for m in messages):
+                    raise ValueError("bad request")
+            except (ValueError, KeyError, TypeError):
+                return self.reply(400, "text/plain", b"bad request")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            gen = bot.stream(messages, manner=manner)
+            try:
+                for piece in gen:
+                    try:
+                        self.wfile.write(piece.encode())
+                        self.wfile.flush()
+                    except OSError:  # "Stop" or a closed tab
+                        return None
+            except OSError as e:
+                with contextlib.suppress(OSError):
+                    self.wfile.write(f"\n[ошибка модели: {e}]".encode())
+            finally:
+                gen.close()
+
+    return H
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--gpu", action="store_true", help="видеокарта через Vulkan (Windows)")
+    ap.add_argument("--big", action="store_true", help="модель 9B: точнее, но медленнее, нужно около 10 ГБ свободной памяти")
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # the model must not outlive the chat
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler)
+    except OSError:
+        raise SystemExit(f"Порт {args.port} занят: чат уже открыт? Закройте прежнее окно или добавьте --port 8900.") from None
+    bot = Assistant(args.gpu, args.big)
+    try:
+        server.RequestHandlerClass = handler(bot, args.port)
+        url = f"http://127.0.0.1:{args.port}/"
+        print(f"Чат готов: {url}  (остановить: Ctrl+C)", flush=True)
+        if not args.no_browser:
+            webbrowser.open(url)
+        with contextlib.suppress(KeyboardInterrupt):
+            server.serve_forever()
+    finally:
+        bot.close()
+
+
+if __name__ == "__main__":
+    if os.name == "nt":
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    main()

@@ -876,6 +876,7 @@ Uki/
 | [`docs/ml/REPORTS/S5-ADB-PROBE.md`](docs/ml/REPORTS/S5-ADB-PROBE.md) | Замер телефона по adb, полная проверка репозитория и сверка бенчмарков с прошлыми прогонами |
 | [`docs/ml/REPORTS/M2C.md`](docs/ml/REPORTS/M2C.md) | Казахский на русской раскладке: реальный чат класса (только счётчики), langid и запрос |
 | [`docs/ml/REPORTS/`](docs/ml/REPORTS/) | Отчёты по модулям, гейтам и перезамерам |
+| [`docs/COLAB-MCP.md`](docs/COLAB-MCP.md) | Подключение Google Colab к Claude через MCP: удалённый и локальный серверы |
 | [`docs/ml/SOURCES.md`](docs/ml/SOURCES.md) | Источники: фоновые задачи iOS/Android, тепловые API, рантаймы |
 
 Рекомендуемый порядок чтения: ТЗ → `GATES.md` → [`W3.md`](docs/ml/REPORTS/W3.md) (лабораторный LoRA) →
