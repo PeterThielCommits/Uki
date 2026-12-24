@@ -29,11 +29,23 @@ import urllib.error
 import urllib.request
 import webbrowser
 import zipfile
+from collections.abc import Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from prompt import answer_language, system_prompt, wants_json
+from knowledge import Knowledge, Passage
+from prompt import (
+    answer_language,
+    says_not_found,
+    search_text,
+    step_by_step,
+    system_prompt,
+    wants_json,
+    wants_reference,
+    wants_steps,
+    with_reference,
+)
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -57,6 +69,9 @@ MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәне
 OWN_LANGUAGE = {"p00": "ru", "p03": "kk"}  # in the other language the manner cost facts (docs/ml/REPORTS/T3.md): plain answers there
 LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
+RESTART, NOTE, CHECKING = "\r", "\x1e", "\x1f"  # to the page: the answer starts over; what follows is the articles used (none: not confirmed); looking up
+SURE = -3.0  # log-probability of the first sentence of the model's own answer; below it the answer is checked, docs/ml/REPORTS/F1.md
+PASSAGES = 4  # docs/ml/REPORTS/F1.md: two find the answer less often, more take longer to read
 
 
 def sha256(path: Path) -> str:
@@ -144,6 +159,16 @@ def without_loop(text: str) -> str:
     return text[: found.end(1)].rstrip() if found and len(found.group()) >= 60 else text
 
 
+def confidence(tokens: list[tuple[str, float]]) -> float:
+    """Log-probability of the first sentence: how sure the model is of its own answer."""
+    total = 0.0
+    for i, (token, logprob) in enumerate(tokens):
+        total += logprob
+        if i > 2 and re.search(r"[.!?]\s*$", token):
+            break
+    return total
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -155,6 +180,7 @@ class Assistant:
         self.name = BIG_NAME if big else NAME
         server, model = engine(gpu), download(*BIG, DATA / "model-9b.gguf") if big else download(*MODEL, DATA / "model.gguf")
         self.manners = {} if big else manners(HERE / "adapters")  # the adapters fit the 4B model only
+        self.knowledge = {lang: Knowledge(path) for lang in ("kk", "ru") if (path := HERE / f"wiki-{lang}.db").exists()}
         self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
         cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0",
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
@@ -184,7 +210,14 @@ class Assistant:
             self.proc.wait(10)
         self.log.close()
 
-    def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "") -> dict[str, Any]:
+    def look_up(self, messages: list[dict[str, str]], draft: str) -> list[Passage]:
+        """What the offline Wikipedia has on the last question."""
+        asked = [m["content"] for m in messages if m["role"] == "user"]
+        question = search_text(asked[-1], asked[-2] if len(asked) > 1 else "")
+        lang = answer_language(asked[-1], " ".join(asked[:-1]))
+        return self.knowledge[lang].reference(question, draft, lang, PASSAGES) if lang in self.knowledge else []
+
+    def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "", found: Sequence[Passage] = ()) -> dict[str, Any]:
         kept: list[dict[str, str]] = []
         for m in reversed(messages[-HISTORY:]):
             if kept and sum(len(k["content"]) for k in kept) + len(m["content"]) > HISTORY_CHARS:
@@ -199,15 +232,20 @@ class Assistant:
         if json_only:
             manner = ""
         system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today()).replace(NAME, self.name)}
+        kk, last = own == "kk", kept[-1]["content"]
+        if found:
+            last = with_reference(last, [(p.title, p.text) for p in found], kk)
+        elif wants_steps(last):
+            last = step_by_step(last, kk)
+        kept[-1] = {"role": "user", "content": last}
         return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
                 "chat_template_kwargs": {"enable_thinking": False},
                 **({"response_format": {"type": "json_object"}} if json_only else {}),
                 "lora": [{"id": i, "scale": s if pid == manner else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
 
-    def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
-        """Yields text pieces; closing the generator closes the connection, which stops the model."""
-        data = json.dumps(self.body(messages, max_new, manner)).encode()
-        req = urllib.request.Request(self.url + "/v1/chat/completions", data, {"Content-Type": "application/json"})
+    def generate(self, body: dict[str, Any], sure: list[tuple[str, float]]) -> Any:
+        """Yields text pieces and fills ``sure`` with the words and their log-probabilities."""
+        req = urllib.request.Request(self.url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
         said = ""
         with urllib.request.urlopen(req, timeout=300) as r:
             for line in r:
@@ -216,14 +254,40 @@ class Assistant:
                     if "error" in event:
                         raise OSError(event["error"].get("message", "error"))
                     choice = event["choices"][0] if event.get("choices") else {}
+                    sure += [(t["token"], t["logprob"]) for t in (choice.get("logprobs") or {}).get("content") or []]
                     if text := choice.get("delta", {}).get("content"):
                         yield text
                         said += text
                         if (kept := without_loop(said)) != said:
-                            yield "\r" + kept  # "\r": the page starts the answer over with what follows
+                            yield RESTART + kept
                             return
-                    if choice.get("finish_reason") == "length" and max_new > 1:
+                    if choice.get("finish_reason") == "length" and body["max_tokens"] > 1:
                         yield " …"
+
+    def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
+        """Yields text pieces; closing the generator closes the connection, which stops the model.
+
+        On a question of fact the model answers by itself first. When its own probabilities say that it is not sure, it
+        answers again with what the offline Wikipedia has, and the page puts that answer in place of the first one.
+        """
+        checked = bool(self.knowledge) and max_new > 1 and wants_reference(messages[-1]["content"])
+        sure: list[tuple[str, float]] = []
+        draft = ""
+        for piece in self.generate(self.body(messages, max_new, manner) | ({"logprobs": True} if checked else {}), sure):
+            yield piece
+            draft = (draft + piece).split(RESTART)[-1]
+        if not checked or confidence(sure) >= SURE:
+            return
+        found, answer = self.look_up(messages, draft), ""
+        if found:
+            yield CHECKING
+            for piece in self.generate(self.body(messages, max_new, manner, found), []):
+                yield piece if answer else RESTART + piece
+                answer = (answer + piece).split(RESTART)[-1]
+        if not answer or says_not_found(answer):
+            yield f"{RESTART}{draft}{NOTE}"
+        else:
+            yield NOTE + " · ".join(dict.fromkeys(p.title for p in found))
 
 
 def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:

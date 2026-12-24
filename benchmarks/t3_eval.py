@@ -65,7 +65,7 @@ def main() -> None:
         req = urllib.request.Request(a.url + "/chat", body, {"Content-Type": "application/json"})
         t0 = time.time()
         text = urllib.request.urlopen(req, timeout=300).read().decode()
-        looped, text = "\r" in text, text.split("\r")[-1]
+        looped, text = "\r" in text, text.split("\r")[-1].split("\x1e")[0].replace("\x1f", "")
         row = {"set": name, "q": q, "a": text, "s": round(time.time() - t0, 2), "looped": looped}
         if name == "json":
             row["ok"] = valid_json(text, ok)

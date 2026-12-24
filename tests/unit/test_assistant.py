@@ -18,14 +18,19 @@ def load(name):
     return mod
 
 
+@pytest.fixture(scope="module", autouse=True)
+def beside_each_other():
+    """The assistant's files import each other by bare names, as in its own folder."""
+    sys.path.insert(0, str(ROOT))
+    yield
+    sys.path.remove(str(ROOT))
+    for name in ("prompt", "knowledge", "arithmetic"):
+        sys.modules.pop(name, None)
+
+
 @pytest.fixture(scope="module")
 def bot():
-    sys.path.insert(0, str(ROOT))
-    try:
-        yield load("assistant")
-    finally:
-        sys.path.remove(str(ROOT))
-        sys.modules.pop("prompt", None)
+    return load("assistant")
 
 
 @pytest.mark.parametrize("text", ["Сен кімсің?", "сен кимсин", "Салем, калайсын?", "Қазақша айтшы", "Гравитация деген не?", "Абай туралы айт", "Шаршадым.", "Бал арасы не жасайды?", "комектесши", "Тек JSON қайтар, кілті \"city\""])
@@ -77,8 +82,13 @@ def test_json_only_requests_are_held_to_json(bot):
 @pytest.mark.parametrize(("question", "expected"), [
     ("Сколько будет 347 умножить на 286?", "347 × 286 = 99242"), ("1284-ті 37-ге көбейтсе неше болады?", "1284 × 37 = 47508"),
     ("70-тен 25-ті алса неше қалады?", "70 − 25 = 45"), ("4 қосу 6 неше?", "4 + 6 = 10"), ("12,5*8", "12,5 × 8 = 100"),
-    ("Сколько будет 1000 разделить на 7?", "1000 ÷ 7 ≈ 142,8571"), ("1 разделить на 0", ""), ("2+2*2", ""), ("Что было в 1941-1945 годах?", ""),
+    ("Сколько будет 1000 разделить на 7?", "1000 ÷ 7 ≈ 142,8571"), ("1 разделить на 0", ""), ("2+2*2", "2 + 2 × 2 = 6"), ("Что было в 1941-1945 годах?", ""),
     ("У Маши 10 конфет, она съела 4. Сколько осталось?", ""), ("Привет", ""),
+    ("Сколько будет (3 + 4) * 5?", "(3 + 4) × 5 = 35"), ("2^10 неше болады?", "2^10 = 1024"), ("100 : 8", "100 ÷ 8 = 12,5"), ("5-8", "5 − 8 = −3"),
+    ("20% от 350", "350 × 20% = 70"), ("Цена 350, скидка 20% от 350, сколько платить?", ""), ("350-дің 20 пайызы неше?", "350 × 20% = 70"), ("Корень из 144?", "√144 = 12"), ("Чему равен корень из 2?", "√2 ≈ 1,4142"),
+    ("Найдите НОК чисел 12 и 18", "НОК (12; 18) = 36"), ("12 мен 32-нің ең үлкен ортақ бөлгішін табыңыз.", "НОД (12; 32) = 4"),
+    ("Определите медиану числового ряда: 7; 4; 9; 4; 5; 8; 4; 9; 7.", "медиана (7; 4; 9; 4; 5; 8; 4; 9; 7) = 7"), ("Среднее арифметическое чисел 2, 3 и 7", "среднее (2; 3; 7) = 4"),
+    ("Определите разность между медианой и размахом ряда: 17; 23; 31", ""), ("Если НОК (а; 6) = а, где а > 6, найдите а.", ""), ("(1,234 – 0,1234) · 0,1 – 0,1", "(1,234 − 0,1234) × 0,1 − 0,1 = 0,01106"), ("0,00001 * 3", "0,00001 × 3 = 0,00003"), ("9^9^9", ""), ("(2+3", ""), ("5/0", ""), ("1941-1945", ""), ("Кто победил в войне 1941-1945?", ""), ("Найдите НОК (a; b), если a = 2 · 3 и b = 2 · 7.", ""),
 ])  # fmt: skip
 def test_one_operation_is_calculated_by_the_program(question, expected):
     p = load("prompt")
@@ -107,3 +117,87 @@ def test_download_resumes_and_rejects_a_wrong_checksum(bot, tmp_path):
         bot.download(src.as_uri(), "0" * 64, tmp_path / "b.bin")
     assert not (tmp_path / "b.bin").exists()
     assert not (tmp_path / "b.bin.part").exists()
+
+
+@pytest.fixture
+def wiki(tmp_path):
+    spec = importlib.util.spec_from_file_location("build_knowledge", ROOT.parents[1] / "benchmarks/build_knowledge.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    pages = {
+        "kk": [("Жер", "Жер — Күннен санағанда үшінші ғаламшар. Оның жалғыз серігі бар, ол Ай деп аталады."), ("Алматы", "Алматы — Қазақстанның ең ірі қаласы, бұрынғы астанасы.")],
+        "ru": [("Барометр", "Барометр — прибор для измерения атмосферного давления, его изобрёл Торричелли."), ("Угра", "Стояние на реке Угре произошло в 1480 году между войсками Ивана III и хана Ахмата.")],
+    }  # fmt: skip
+    db = mod.sqlite3.connect(tmp_path / "wiki.db")
+    db.executescript("CREATE TABLE meta(lang TEXT, passages INTEGER); CREATE TABLE dictionary(data BLOB);")
+    db.execute("INSERT INTO dictionary VALUES (?)", (b"dictionary",))
+    assert [mod.build(db, lang, iter(rows), b"dictionary") for lang, rows in pages.items()] == [2, 2]
+    db.commit()
+    db.close()
+    return importlib.import_module("knowledge").Knowledge(tmp_path / "wiki.db")
+
+
+def test_the_reference_is_found_in_other_word_forms_and_without_kazakh_letters(wiki):
+    assert wiki.search("Каким прибором измеряют атмосферное давление?", "ru")[0].title == "Барометр"
+    assert wiki.search("Жер Куннен санаганда нешинши галамшар?", "kk")[0].title == "Жер"
+    assert wiki.search("Что это такое?", "ru") == [] == wiki.search("zzz", "kk")
+
+
+def test_only_questions_of_fact_are_looked_up():
+    p = load("prompt")
+    for q in ("Столица Франции?", "Ең ұзын өзен қайсы?", "Какая планета третья от Солнца?", "Су мен ауа неден тұрады?", "В каком году началась Вторая мировая война?"):
+        assert p.wants_reference(q) and not p.wants_steps(q)
+    for q in ("Привет!", "Сен кімсің?", "сен кимсин", "Напиши стихи о весне", "«Су» сөзін орысшаға аудар.", "12*8", "Мне грустно сегодня", "Қорқып тұрмын.", "Только JSON: столица Перу", "ок"):
+        assert not p.wants_reference(q)
+
+
+def test_word_problems_are_solved_in_steps():
+    p = load("prompt")
+    for q in ("У Маши 10 конфет, она съела 4. Сколько осталось?", "Айгүлде 5 алма бар еді, 2-еуін берді. Неше алма қалды?"):
+        assert p.wants_steps(q) and not p.wants_reference(q)
+    for q in ("Что было с Казахстаном в 1941-1945 годах?", "Сколько будет 12 умножить на 3?", "Өсімдіктің биіктігі 50–150 сантиметр болатын түрі қайсы?"):
+        assert not p.wants_steps(q)
+
+
+def test_a_question_that_points_back_is_looked_up_with_the_one_before():
+    p = load("prompt")
+    assert p.search_text("А когда он умер?", "Кто такой Абай?") == "Кто такой Абай? А когда он умер?"
+    assert p.search_text("Столица Франции?", "Кто такой Абай?") == p.search_text("Столица Франции?", "") == "Столица Франции?"
+
+
+def test_the_reference_goes_into_the_last_question_only(bot, wiki):
+    a = object.__new__(bot.Assistant)
+    a.name, a.manners, a.knowledge = bot.NAME, {}, {"kk": wiki, "ru": wiki}
+    talk = [{"role": "user", "content": "Привет"}, {"role": "assistant", "content": "Привет!"}, {"role": "user", "content": "Каким прибором измеряют атмосферное давление?"}]
+    found = a.look_up(talk, "Барометром.")
+    sent = a.body(talk, 5, found=found)["messages"]
+    assert "Торричелли" in sent[-1]["content"] and sent[1]["content"] == "Привет" and "Торричелли" not in talk[-1]["content"]
+    a.knowledge = {}
+    assert a.look_up(talk, "") == []
+
+
+def test_only_an_unsure_answer_is_checked(bot, wiki):
+    a = object.__new__(bot.Assistant)
+    a.name, a.manners, a.knowledge = bot.NAME, {}, {"kk": wiki, "ru": wiki}
+    replies = {}
+
+    def generate(body, sure):
+        checked = "Торричелли" in body["messages"][-1]["content"]
+        sure += [("Термометром", replies["sure"]), (".", 0.0)] if not checked else []
+        yield replies["second"] if checked else "Термометром."
+
+    a.generate = generate
+    ask = [{"role": "user", "content": "Каким прибором измеряют атмосферное давление?"}]
+    replies.update(sure=-0.1, second="Барометром.")
+    assert "".join(a.stream(ask)) == "Термометром."
+    replies["sure"] = -9.0
+    text = "".join(a.stream(ask))
+    assert text.split("\r")[-1].split("\x1e")[0] == "Барометром." and "Барометр" in text.split("\x1e")[1]
+    replies["second"] = "В отрывках нет информации об этом."
+    assert "".join(a.stream(ask)).split("\r")[-1] == "Термометром.\x1e"
+    assert "".join(a.stream([{"role": "user", "content": "Привет!"}])) == "Термометром."
+
+
+def test_confidence_is_that_of_the_first_sentence(bot):
+    assert bot.confidence([("Это", -1.0), (" река", -0.5), (" Нил", -0.5), (".", -0.25), (" Он", -9.0)]) == -2.25
+    assert bot.confidence([]) == 0.0
