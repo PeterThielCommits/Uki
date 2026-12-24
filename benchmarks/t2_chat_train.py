@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import json
 import math
 import random
 import statistics
@@ -109,14 +110,22 @@ class ChatBench(Bench):
 
     def replay(self, general: list[Example]) -> list[Example]:
         used = {self.rows_bb[c][int(i)]["link"] for e in general for _, c, i in [e.source_ref[0].split(":")]}
-        pack = build_pack({lang: self.rows_bb[c] for lang, c in LANGS}, self.banned | used, 20, 20, self.args.seed)
-        own = self.replies(self.model, [*SELF_RU, *SELF_KK], 1.0, 80)
+        pack = build_pack({lang: self.rows_bb[c] for lang, c in LANGS}, self.banned | used, 20, 20, self.args.seed, max_chars=140)
+        own = self.replies(self.model, [*SELF_RU, *SELF_KK], DEFAULT_REPETITION_PENALTY, 80)
         for lang, qs in (("ru", SELF_RU), ("kk", SELF_KK)):
             for q in qs:
                 text, ended = own[q]
+                words = text.lower().split()
+                stuck = any(a == b == c for a, b, c in zip(words, words[1:], words[2:], strict=False))
+                if stuck or not text or (lang == "kk" and not ended):
+                    continue  # a stuck or broken-off answer is not something to train on
                 quality = {} if ended else {"open_end": 1.0}
                 pack.append(Example("replay", lang, (Msg("user", q, False), Msg("assistant", text, True)), (f"self:{q}",), quality))  # type: ignore[arg-type]
-        return _scorable(pack, lambda s: self.tok(s, add_special_tokens=False)["input_ids"], self.args.max_len, self.tpl)
+        pack = _scorable(pack, lambda s: self.tok(s, add_special_tokens=False)["input_ids"], self.args.max_len, self.tpl)
+        (self.args.out / "replay.json").write_text(json.dumps(
+            [{"ref": e.source_ref[0], "q": e.messages[0].content, "a": e.messages[-1].content, **e.quality} for e in pack],
+            ensure_ascii=False, indent=1), encoding="utf-8")  # fmt: skip
+        return pack
 
     def persona(self, i: int) -> dict[str, Any]:
         if i not in self.data:
@@ -125,7 +134,7 @@ class ChatBench(Bench):
             d["sel_train"], d["dev"] = train, _scorable(dev, d["enc"], self.args.max_len, self.tpl)
             if not hasattr(self, "pack"):
                 self.pack = self.replay(d["general"])  # the general set does not depend on the persona
-                print("replay", len(self.pack), "examples; sample:", self.pack[-1].messages, flush=True)
+                print("replay", len(self.pack), "examples", flush=True)
             d["replay"] = self.pack
             d["base"] = {k: self.nll(self.model, d[k], d) for k in ("dev", "hold", "general")}
             self.data[i] = d
@@ -133,6 +142,7 @@ class ChatBench(Bench):
 
     def release(self, peft_model: Any, d: dict[str, Any]) -> None:
         peft_model.unload()
+        torch.cuda.empty_cache()
         if any("lora" in n for n, _ in self.model.named_parameters()):
             raise RuntimeError("LoRA layers are still in the base")
         for p in self.model.parameters():
