@@ -201,3 +201,24 @@ def test_only_an_unsure_answer_is_checked(bot, wiki):
 def test_confidence_is_that_of_the_first_sentence(bot):
     assert bot.confidence([("Это", -1.0), (" река", -0.5), (" Нил", -0.5), (".", -0.25), (" Он", -9.0)]) == -2.25
     assert bot.confidence([]) == 0.0
+
+
+def test_a_reference_in_two_parts_is_put_together_only_when_whole(tmp_path):
+    import sqlite3
+
+    find = load("assistant").reference_file
+    db = sqlite3.connect(tmp_path / "x")
+    db.executescript("CREATE TABLE t (a); INSERT INTO t VALUES (zeroblob(50000));")
+    db.close()
+    data, one, two = (tmp_path / "x").read_bytes(), tmp_path / "wiki-ru.db.1", tmp_path / "wiki-ru.db.2"
+    assert find(tmp_path, "ru") is None
+    one.write_bytes(data[:30000])
+    assert find(tmp_path, "ru") is None  # the second part is missing
+    two.write_bytes(data[30000:-1])
+    assert find(tmp_path, "ru") is None  # cut short
+    assert one.exists()
+    two.write_bytes(data[30000:])
+    path = find(tmp_path, "ru")
+    assert path.read_bytes() == data
+    assert not one.exists() and not two.exists()
+    assert find(tmp_path, "ru") == path

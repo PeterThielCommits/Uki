@@ -144,6 +144,31 @@ def engine(gpu: bool) -> Path:
     return server
 
 
+def reference_file(folder: Path, lang: str) -> Path | None:
+    """The reference of a language; one that came in two parts is put together first (the SQLite header knows the full size)."""
+    path, parts = folder / f"wiki-{lang}.db", [folder / f"wiki-{lang}.db.{n}" for n in (1, 2)]
+    if not path.exists() and any(p.exists() for p in parts):
+        if missing := [p.name for p in parts if not p.exists()]:
+            print(f"Справочник не собран: нет файла {missing[0]}.")
+            return None
+        with parts[0].open("rb") as f:
+            head = f.read(32)
+        page = int.from_bytes(head[16:18], "big")
+        if int.from_bytes(head[28:32], "big") * (65536 if page == 1 else page) != sum(p.stat().st_size for p in parts):
+            print(f"Справочник не собран: части {path.name} повреждены, распакуйте их заново.")
+            return None
+        print(f"Собираю {path.name} из двух частей…", flush=True)
+        whole = path.with_suffix(".tmp")
+        with whole.open("wb") as out:
+            for part in parts:
+                with part.open("rb") as f:
+                    shutil.copyfileobj(f, out, 1 << 20)
+        whole.replace(path)
+        for part in parts:
+            part.unlink()
+    return path if path.exists() else None
+
+
 def manners(folder: Path) -> dict[str, tuple[Path, float]]:
     """Persona adapters next to this script: `p03@0.75.gguf` is persona p03 at the strength it was accepted at."""
     found = {}
@@ -180,7 +205,7 @@ class Assistant:
         self.name = BIG_NAME if big else NAME
         server, model = engine(gpu), download(*BIG, DATA / "model-9b.gguf") if big else download(*MODEL, DATA / "model.gguf")
         self.manners = {} if big else manners(HERE / "adapters")  # the adapters fit the 4B model only
-        self.knowledge = {lang: Knowledge(path) for lang in ("kk", "ru") if (path := HERE / f"wiki-{lang}.db").exists()}
+        self.knowledge = {lang: Knowledge(path) for lang in ("kk", "ru") if (path := reference_file(HERE, lang))}
         self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
         cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0", "--cache-ram", "256",
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
