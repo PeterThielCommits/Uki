@@ -10,19 +10,14 @@ import json
 import re
 import statistics
 import subprocess
+import sys
 import time
 import urllib.request
 from pathlib import Path
 
-SYSTEM = (
-    "Сенің атың — Uki. Сен осы компьютерде интернетсіз жұмыс істейтін жасанды интеллект көмекшісісің. Адам емессің.\n"
-    "Тебя зовут Uki. Ты ИИ-помощник, который работает на этом компьютере без интернета.\n"
-    "Правила / Ережелер:\n"
-    "1. Отвечай на языке последнего вопроса: қазақша сұраққа — тек қазақша, на русский — только по-русски.\n"
-    "2. Сначала сразу дай ответ, коротко: одно-три предложения. Подробно — только если просят.\n"
-    "3. Не выдумывай. Если не знаешь или не уверен, так и скажи: «Білмеймін» / «Не знаю».\n"
-    "4. Пиши простым и грамотным языком, без таблиц и эмодзи."
-)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/chat"))
+from prompt import is_kk, system_prompt  # noqa: E402  (the chat is a stand-alone folder)
+
 Q = tuple[str, tuple[str, ...]]
 DEV: tuple[Q, ...] = (
     ("Сен кімсің?", ("uki",)), ("Сенің атың кім?", ("uki",)), ("Кто ты?", ("uki",)), ("Сәлем! Қалайсың?", ("сәлем", "жақсы")),
@@ -52,13 +47,9 @@ FINAL: tuple[Q, ...] = (
 )  # fmt: skip
 
 
-def is_kk(text: str) -> bool:
-    return bool(re.search("[әғқңөұүһі]", text.lower()))
-
-
 def correct(question: str, answer: str, accepted: tuple[str, ...]) -> bool:
     kk = is_kk(question)
-    return any(a in answer.lower() for a in accepted) and (is_kk(answer) or not kk or len(answer) < 25)
+    return any(a in answer.lower() for a in accepted) and (is_kk(answer) == kk or len(answer) < 25)
 
 
 def main() -> None:
@@ -83,7 +74,7 @@ def main() -> None:
                     time.sleep(1)
             rows = []
             for q, ok in {"DEV": DEV, "FINAL": FINAL}[a.set]:
-                body = {"messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": q}], "temperature": 0,
+                body = {"messages": [{"role": "system", "content": system_prompt(q)}, {"role": "user", "content": q}], "temperature": 0,
                         "max_tokens": 200, "chat_template_kwargs": {"enable_thinking": False}}  # fmt: skip
                 req = urllib.request.Request(url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
                 t0 = time.time()
