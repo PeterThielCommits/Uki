@@ -18,6 +18,7 @@ import json
 import os
 import platform
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -246,6 +247,7 @@ def main() -> None:
     ap.add_argument("--gpu", action="store_true", help="видеокарта через Vulkan (Windows)")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # the model must not outlive the chat
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler)
     except OSError:

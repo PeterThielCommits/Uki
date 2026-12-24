@@ -17,14 +17,15 @@ form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;resize:none;min-
 <form id="f"><textarea id="t" rows="2" placeholder="Сұрағыңызды жазыңыз · Напишите вопрос" autofocus aria-label="Сообщение"></textarea><button id="send">Отправить</button></form>
 <script>
 const $=i=>document.getElementById(i);let msgs=[],ctl=null;
-function bubble(role,text){const d=document.createElement("div");d.className="m "+role;const p=document.createElement("span");p.textContent=text;d.append(p);$("log").append(d);d.scrollIntoView({block:"end"});return p}
+const down=()=>{const m=document.querySelector("main");m.scrollTop=m.scrollHeight};
+function bubble(role,text){const d=document.createElement("div");d.className="m "+role;const p=document.createElement("span");p.textContent=text;d.append(p);$("log").append(d);down();return p}
 function reset(){if(ctl)ctl.abort();msgs=[];$("log").replaceChildren();$("t").focus()}
 $("clear").onclick=reset;
 $("t").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)$("f").requestSubmit()}};
 $("f").onsubmit=async e=>{e.preventDefault();if(ctl){ctl.abort();return}const text=$("t").value.trim();if(!text)return;
 $("t").value="";const mine=msgs;mine.push({role:"user",content:text});bubble("user",text);const out=bubble("bot","…");let got="";const c=ctl=new AbortController();$("send").textContent="Стоп";
 try{const r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:mine}),signal:c.signal});if(!r.ok)throw Error("код "+r.status);
-const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got+=dec.decode(value,{stream:true});out.textContent=got;out.scrollIntoView({block:"end"})}}
+const rd=r.body.getReader(),dec=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;got+=dec.decode(value,{stream:true});out.textContent=got.replaceAll("**","");down()}}
 catch(err){if(err.name!=="AbortError")got+=(got?"\n":"")+"Нет ответа от модели: "+err.message+". Проверьте окно start.bat."}
-out.textContent=got||"(пустой ответ)";if(got)mine.push({role:"assistant",content:got});else mine.pop();if(ctl===c){ctl=null;$("send").textContent="Отправить"}};
+out.textContent=got.replaceAll("**","")||"(пустой ответ)";down();if(got)mine.push({role:"assistant",content:got});else mine.pop();if(ctl===c){ctl=null;$("send").textContent="Отправить"}};
 </script></body></html>

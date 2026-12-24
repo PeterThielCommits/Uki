@@ -46,6 +46,18 @@ FINAL: tuple[Q, ...] = (
     ("У Маши 10 конфет, она съела 4. Сколько осталось?", ("6", "шесть")), ("Как зовут президента Казахстана?", ("токаев",)),
 )  # fmt: skip
 
+# Fresh questions for the finished assistant, written after FINAL was read and the "what can you do" line was added.
+CHECK: tuple[Q, ...] = (
+    ("ты кто", ("uki",)), ("сен кимсин", ("uki",)), ("Сен не істей аласың?", ("жауап", "көмек", "мәтін")), ("Чем ты можешь помочь?", ("вопрос", "помо")),
+    ("Германияның астанасы қандай қала?", ("берлин",)), ("Қазақстанда неше облыс бар?", ("17", "он жеті")),
+    ("9-ды 9-ға көбейтсе неше болады?", ("81", "сексен бір")), ("100-ден 37-ні алса неше қалады?", ("63", "алпыс үш")),
+    ("Жер Күнді неше күнде айналып шығады?", ("365", "366")), ("«Су» сөзін орысшаға аудар.", ("вода",)),
+    ("Ең ұзын өзен қайсы?", ("ніл", "нил", "амазон")), ("Алтынның химиялық таңбасы қандай?", ("au",)),
+    ("Ұлы Отан соғысы қай жылы аяқталды?", ("1945",)), ("Жылдың ең суық мезгілі қайсы?", ("қыс",)), ("Бал арасы не жасайды?", ("бал",)),
+    ("Маған достыма туған күніне қысқа құттықтау жаз.", ("туған",)), ("Столица Италии?", ("рим",)), ("Сколько будет 144 разделить на 12?", ("12",)),
+    ("Кто открыл закон всемирного тяготения?", ("ньютон",)), ("Какой газ растения поглощают при фотосинтезе?", ("углекисл",)),
+)  # fmt: skip
+
 
 def correct(question: str, answer: str, accepted: tuple[str, ...]) -> bool:
     kk = is_kk(question)
@@ -56,7 +68,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", default="llama-server")
     ap.add_argument("--model", type=Path, required=True)
-    ap.add_argument("--set", choices=("DEV", "FINAL"), required=True)
+    ap.add_argument("--set", choices=("DEV", "FINAL", "CHECK"), required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--port", type=int, default=8091)
     a = ap.parse_args()
@@ -73,7 +85,7 @@ def main() -> None:
                         raise SystemExit(f"llama-server exited: see {log.name}") from None
                     time.sleep(1)
             rows = []
-            for q, ok in {"DEV": DEV, "FINAL": FINAL}[a.set]:
+            for q, ok in {"DEV": DEV, "FINAL": FINAL, "CHECK": CHECK}[a.set]:
                 body = {"messages": [{"role": "system", "content": system_prompt(q)}, {"role": "user", "content": q}], "temperature": 0,
                         "max_tokens": 200, "chat_template_kwargs": {"enable_thinking": False}}  # fmt: skip
                 req = urllib.request.Request(url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
