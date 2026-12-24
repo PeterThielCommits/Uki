@@ -48,6 +48,7 @@ ENGINES = {
     "mac": ("macos-arm64.tar.gz", "6883f442716abeedd0aedb4cf896a27d2ac20d01a5c0b2acd3bfa02104e240c7"),
     "linux": ("ubuntu-x64.tar.gz", "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3"),
 }
+MANNERS = {"p00": "Русская манера", "p03": "Қазақша мәнер", "p06": "Смешанная манера"}  # adapters/{id}@{strength}.gguf; "fix" is the default mode
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 
 
@@ -121,6 +122,15 @@ def engine(gpu: bool) -> Path:
     return server
 
 
+def manners(folder: Path) -> dict[str, tuple[Path, float]]:
+    """Persona adapters next to this script: `p03@0.75.gguf` is persona p03 at the strength it was accepted at."""
+    found = {}
+    for path in sorted(folder.glob("*@*.gguf")):
+        pid, _, strength = path.stem.partition("@")
+        found[pid] = (path, float(strength))
+    return found
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -130,9 +140,11 @@ def free_port() -> int:
 class Assistant:
     def __init__(self, gpu: bool) -> None:
         server, model = engine(gpu), download(*MODEL, DATA / "model.gguf")
+        self.manners = manners(HERE / "adapters")
         self.url, self.log = f"http://127.0.0.1:{(port := free_port())}", (DATA / "server.log").open("w", encoding="utf-8")
         cmd = [str(server), "-m", str(model), "-c", str(CONTEXT), "-np", "1", "--jinja", "--reasoning-budget", "0",
-               "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else [])]  # fmt: skip
+               "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
+               *(["--lora-init-without-apply", "--lora", ",".join(str(p) for p, _ in self.manners.values())] if self.manners else [])]  # fmt: skip
         print("Загружаю модель в память...", flush=True)
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log, cwd=server.parent)
         try:
@@ -158,7 +170,7 @@ class Assistant:
             self.proc.wait(10)
         self.log.close()
 
-    def body(self, messages: list[dict[str, str]], max_new: int) -> dict[str, Any]:
+    def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "") -> dict[str, Any]:
         kept: list[dict[str, str]] = []
         for m in reversed(messages[-HISTORY:]):
             if kept and sum(len(k["content"]) for k in kept) + len(m["content"]) > HISTORY_CHARS:
@@ -169,11 +181,12 @@ class Assistant:
         previous = " ".join(m["content"] for m in kept[:-1] if m["role"] == "user")
         system = {"role": "system", "content": system_prompt(kept[-1]["content"], previous, dt.date.today())}
         return {"messages": [system, *kept], "temperature": 0, "max_tokens": max_new, "stream": True, "cache_prompt": True,
-                "chat_template_kwargs": {"enable_thinking": False}}  # fmt: skip
+                "chat_template_kwargs": {"enable_thinking": False},
+                "lora": [{"id": i, "scale": s if pid == (manner or "fix") else 0.0} for i, (pid, (_, s)) in enumerate(self.manners.items())]}  # fmt: skip
 
-    def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW) -> Any:
+    def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
         """Yields text pieces; closing the generator closes the connection, which stops the model."""
-        data = json.dumps(self.body(messages, max_new)).encode()
+        data = json.dumps(self.body(messages, max_new, manner)).encode()
         req = urllib.request.Request(self.url + "/v1/chat/completions", data, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as r:
             for line in r:
@@ -208,6 +221,9 @@ def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
             if self.path == "/":
                 page = (HERE / "page.html").read_text(encoding="utf-8").replace("{{model}}", MODEL_NAME)
                 return self.reply(200, "text/html; charset=utf-8", page.encode())
+            if self.path == "/manners":
+                names = [{"id": pid, "name": MANNERS.get(pid, pid)} for pid in bot.manners if pid != "fix"]
+                return self.reply(200, "application/json", json.dumps(names, ensure_ascii=False).encode())
             return self.reply(404, "text/plain", b"not found")
 
         def do_POST(self) -> None:  # noqa: N802
@@ -217,6 +233,9 @@ def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
             try:
                 req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
                 messages = [{"role": m["role"], "content": str(m["content"])[:4000]} for m in req["messages"]]
+                manner = req.get("manner", "")
+                if manner and manner not in bot.manners:
+                    raise ValueError("unknown manner")
                 if not messages or messages[-1]["role"] != "user" or any(m["role"] not in ("user", "assistant") for m in messages):
                     raise ValueError("bad request")
             except (ValueError, KeyError, TypeError):
@@ -224,7 +243,7 @@ def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.end_headers()
-            gen = bot.stream(messages)
+            gen = bot.stream(messages, manner=manner)
             try:
                 for piece in gen:
                     try:

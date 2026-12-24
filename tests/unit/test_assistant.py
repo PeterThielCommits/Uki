@@ -48,6 +48,7 @@ def test_prompt_language_date_and_wordless_questions():
 
 def test_history_is_bounded_and_starts_with_the_user(bot):
     a = object.__new__(bot.Assistant)
+    a.manners = {"fix": (Path("fix"), 1.0), "p03": (Path("p03"), 0.75)}
     talk = [{"role": r, "content": f"{i} " + "я" * 900} for i in range(20) for r in ("user", "assistant")]
     msgs = a.body([*talk, {"role": "user", "content": "Сен кімсің?"}], 5)["messages"]
     assert [m["role"] for m in msgs[:2]] == ["system", "user"]
@@ -55,6 +56,14 @@ def test_history_is_bounded_and_starts_with_the_user(bot):
     assert "Тек қазақ" in msgs[0]["content"]
     assert sum(len(m["content"]) for m in msgs[1:]) <= bot.HISTORY_CHARS
     assert len(a.body([{"role": "user", "content": "я" * 9000}], 5)["messages"]) == 2
+    scales = [[x["scale"] for x in a.body([{"role": "user", "content": "?"}], 5, m)["lora"]] for m in ("", "p03")]
+    assert scales == [[1.0, 0.0], [0.0, 0.75]]
+
+
+def test_manner_files_carry_their_strength(bot, tmp_path):
+    for name in ("p03@0.75.gguf", "fix@1.0.gguf", "notes.txt", "other.gguf"):
+        (tmp_path / name).touch()
+    assert {k: v[1] for k, v in bot.manners(tmp_path).items()} == {"p03": 0.75, "fix": 1.0}
 
 
 def test_download_resumes_and_rejects_a_wrong_checksum(bot, tmp_path):
