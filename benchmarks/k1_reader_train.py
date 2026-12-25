@@ -23,16 +23,21 @@ STEPS, SNAPSHOTS, LR, ABSENT = 160, (80, 160), 1e-4, 0.15
 
 
 def rows(path: Path, seed: int) -> list[tuple[str, str, str]]:
-    """(system, prompt, answer): both languages equally, at most ``ABSENT`` of them without an answer in the passages."""
+    """(system, prompt, answer): the hard examples twice and as many easy ones, at most ``ABSENT`` without an answer in the
+    passages, both languages equally."""
     rng = random.Random(seed)
     data = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     out = []
     for lang in ("kk", "ru"):
         mine = [r for r in data if r["lang"] == lang]
         rng.shuffle(mine)
-        known = [r for r in mine if r["kind"] != "absent"]
-        out.append(known + [r for r in mine if r["kind"] == "absent"][: int(len(known) * ABSENT / (1 - ABSENT))])
-        rng.shuffle(out[-1])
+        known, absent = [r for r in mine if r["kind"] != "absent"], [r for r in mine if r["kind"] == "absent"]
+        hard = [r for r in known if r["hard"]] * 2
+        part = hard + [r for r in known if not r["hard"]][: max(len(hard), 150)]
+        part += absent[: int(len(part) * ABSENT / (1 - ABSENT))]
+        rng.shuffle(part)
+        out.append(part)
+        print(lang, "hard", len(hard) // 2, "all", len(part), flush=True)
     n = min(map(len, out))
     mixed = [r for pair in zip(*(part[:n] for part in out), strict=True) for r in pair]
     day = lambda: dt.date(2026, 1, 1) + dt.timedelta(days=rng.randrange(1095))  # noqa: E731

@@ -2,7 +2,8 @@
 
 Usage: python benchmarks/k1_reader_data.py --dbs FOLDER --per-lang 700 --out k1.jsonl   (Colab T4; --url is the engine)
 A random passage -> a question and a short answer with the passage in view -> the assistant's own search for that question ->
-the prompt the assistant would send -> the answer the model gives when it sees the right passage alone. No question of an
+the prompt the assistant would send -> the answer the model gives when it sees the right passage alone. ``hard``: with all the passages
+it answers wrong today. No question of an
 exam is used. Of the examples a part has no answer among the passages: there the target says so.
 """
 
@@ -49,18 +50,15 @@ def talk(question: str, text: str) -> list[dict[str, str]]:
 
 
 def passages(k: Knowledge, lang: str, n: int, rng: random.Random) -> list[tuple[str, str]]:
-    """Passages of 200-700 letters from the first ones of their articles, where the facts are."""
+    """Passages of 200-700 letters from the first ones of their articles, where the facts are; one from an article."""
     out: list[tuple[str, str]] = []
-    top = k.db.execute(f"SELECT max(id) FROM article_{lang}").fetchone()[0]
-    while len(out) < n:
-        row = k.db.execute(f"SELECT title, lead, size FROM article_{lang} WHERE id >= ? AND size >= 4 LIMIT 1", (rng.randrange(top),)).fetchone()
-        if not row:
-            continue
-        blob = k.db.execute(f"SELECT text FROM passage_{lang} WHERE id = ?", (row[1] + rng.randrange(min(4, row[2])),)).fetchone()[0]
+    articles = k.db.execute(f"SELECT title, lead, size FROM article_{lang} WHERE size >= 4").fetchall()
+    for title, lead, size in rng.sample(articles, min(len(articles), 3 * n)):
+        blob = k.db.execute(f"SELECT text FROM passage_{lang} WHERE id = ?", (lead + rng.randrange(min(4, size)),)).fetchone()[0]
         text = zlib.decompressobj(-15, k.dictionary).decompress(blob).decode()
         if 200 <= len(text) <= 700:
-            out.append((row[0], text))
-    return out
+            out.append((title, text))
+    return out[:n]
 
 
 def example(url: str, k: Knowledge, lang: str, title: str, text: str, rng: random.Random) -> dict[str, Any] | str:
@@ -87,8 +85,10 @@ def example(url: str, k: Knowledge, lang: str, title: str, text: str, rng: rando
         found = found[:3]
         found.insert(rng.randrange(len(found) + 1), (title, text))
         kind = "put in"
-    target = UNKNOWN[lang] if kind == "absent" else alone
-    return {"lang": lang, "kind": kind, "q": q, "gold": a, "own": named(a, draft), "user": with_reference(q, found, kk), "target": target}
+    target, user = UNKNOWN[lang] if kind == "absent" else alone, with_reference(q, found, kk)
+    read = ask(url, talk(q, user), 200)  # what it says today
+    hard = not says_not_found(read) if kind == "absent" else says_not_found(read) or not named(a, read)
+    return {"lang": lang, "kind": kind, "hard": hard, "q": q, "gold": a, "own": named(a, draft), "user": user, "target": target}
 
 
 def main() -> None:
@@ -105,7 +105,7 @@ def main() -> None:
             k, rng = Knowledge(a.dbs / f"wiki-{lang}.db"), random.Random(f"{a.seed}{lang}")
             jobs = [(t, x, random.Random(f"{a.seed}{lang}{i}")) for i, (t, x) in enumerate(passages(k, lang, a.per_lang, rng))]
             for got in pool.map(lambda j: example(a.url, k, lang, *j), jobs):  # noqa: B023
-                key = f"{lang} {got if isinstance(got, str) else got['kind']}"
+                key = f"{lang} {got if isinstance(got, str) else got['kind'] + ' hard' * got['hard']}"
                 counts[key] = counts.get(key, 0) + 1
                 if not isinstance(got, str):
                     f.write(json.dumps(got, ensure_ascii=False) + "\n")
