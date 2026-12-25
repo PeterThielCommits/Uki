@@ -15,7 +15,6 @@ import contextlib
 import datetime as dt
 import hashlib
 import json
-import math
 import os
 import platform
 import re
@@ -37,9 +36,7 @@ from typing import Any
 
 from knowledge import Knowledge, Passage
 from prompt import (
-    YEAR,
     answer_language,
-    asks_when,
     says_not_found,
     search_text,
     step_by_step,
@@ -61,10 +58,6 @@ BIG = (
     "https://huggingface.co/mradermacher/Qwen3.5-9B-Kazakh-GGUF/resolve/b68107190e1e995f4d2576bccd8b4b1e27805956/Qwen3.5-9B-Kazakh.Q4_K_M.gguf",
     "4e3ca9f6cb59d9ffb00d0301ae5dd59e47ee2a818153a7d5caa76c74f02021e2",
 )
-MEANING = (  # multilingual-e5-base (Microsoft, MIT): finds the sentences of the reference that answer the question
-    "https://huggingface.co/yixuan-chia/multilingual-e5-base-gguf/resolve/8a6f6cb284d54c798cc364ba497c976fbb8fe6bc/multilingual-e5-base-Q8_0.gguf",
-    "1629184be879a108e16cceef62f7a0fedfff4eefb81cd734d646f8f404b85cdc",
-)
 BUILD = "b13683"
 ENGINES = {
     "win": ("win-cpu-x64.zip", "ccda6033fdd95d62093ff3239e4ffc5edaf4eb08691e7457c2bc840f85c8e545"),
@@ -78,7 +71,7 @@ LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 RESTART, NOTE, CHECKING = "\r", "\x1e", "\x1f"  # to the page: the answer starts over; what follows is the articles used (none: not confirmed); looking up
 SURE = -3.0  # log-probability of the first sentence of the model's own answer; below it the answer is checked, docs/ml/REPORTS/F1.md
-AGREED = 0.7  # how much of the question a sentence with the same year must cover: docs/ml/REPORTS/F2.md
+PASSAGES = 4  # docs/ml/REPORTS/F1.md: two find the answer less often, more take longer to read
 
 
 def sha256(path: Path) -> str:
@@ -207,28 +200,6 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
-class Meaning:
-    """How alike a question and sentences are, by a small embedding model in a second engine."""
-
-    def __init__(self, server: Path, model: Path, log: Any) -> None:
-        self.url = f"http://127.0.0.1:{(port := free_port())}"
-        cmd = [str(server), "-m", str(model), "--embeddings", "--pooling", "mean", "-c", "4096", "-b", "1024", "-ub", "1024", "-np", "2",
-               "--cache-ram", "0", "--host", "127.0.0.1", "--port", str(port)]  # fmt: skip
-        self.proc = subprocess.Popen(cmd, stdout=log, stderr=log, cwd=server.parent)
-
-    def __call__(self, questions: list[str], sentences: list[str]) -> list[float]:
-        """No likeness at all when the engine does not answer: the words alone then decide."""
-        text = [f"query: {q[:600]}" for q in questions] + [f"passage: {s[:1000]}" for s in sentences]
-        req = urllib.request.Request(self.url + "/v1/embeddings", json.dumps({"input": text}).encode(), {"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                rows = [d["embedding"] for d in sorted(json.load(r)["data"], key=lambda d: d["index"])]
-        except (OSError, KeyError, ValueError):
-            return []
-        rows = [[x / (math.hypot(*v) or 1.0) for x in v] for v in rows]
-        return [sum(sum(a * b for a, b in zip(q, v, strict=True)) for q in rows[: len(questions)]) for v in rows[len(questions) :]]
-
-
 class Assistant:
     def __init__(self, gpu: bool, big: bool = False) -> None:
         self.name = BIG_NAME if big else NAME
@@ -240,7 +211,6 @@ class Assistant:
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
                *(["--lora-init-without-apply", "--lora", ",".join(str(p) for p, _ in self.manners.values())] if self.manners else [])]  # fmt: skip
         print("Загружаю модель в память...", flush=True)
-        self.meaning = Meaning(server, download(*MEANING, DATA / "meaning.gguf"), self.log) if self.knowledge else None
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log, cwd=server.parent)
         try:
             for _ in range(600):
@@ -260,10 +230,9 @@ class Assistant:
             raise
 
     def close(self) -> None:
-        for proc in (self.proc, *([self.meaning.proc] if self.meaning else [])):
-            proc.terminate()
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                proc.wait(10)
+        self.proc.terminate()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            self.proc.wait(10)
         self.log.close()
 
     def look_up(self, messages: list[dict[str, str]], draft: str) -> list[Passage]:
@@ -271,10 +240,7 @@ class Assistant:
         asked = [m["content"] for m in messages if m["role"] == "user"]
         question = search_text(asked[-1], asked[-2] if len(asked) > 1 else "")
         lang = answer_language(asked[-1], " ".join(asked[:-1]))
-        if lang not in self.knowledge:
-            return []
-        dated = asks_when(asked[-1]) and (YEAR.search(draft) or says_not_found(draft))
-        return self.knowledge[lang].sentences(question, draft, lang, bool(dated), self.meaning)
+        return self.knowledge[lang].reference(question, draft, lang, PASSAGES) if lang in self.knowledge else []
 
     def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "", found: Sequence[Passage] = ()) -> dict[str, Any]:
         kept: list[dict[str, str]] = []
@@ -326,9 +292,8 @@ class Assistant:
     def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
         """Yields text pieces; closing the generator closes the connection, which stops the model.
 
-        On a question of fact the model answers by itself first. When its own probabilities say that it is not sure, or it
-        names a year in answer to "when", it answers again with what the offline Wikipedia has, and the page puts that answer
-        in place of the first one. A year that Wikipedia gives too needs no second answer.
+        On a question of fact the model answers by itself first. When its own probabilities say that it is not sure, it
+        answers again with what the offline Wikipedia has, and the page puts that answer in place of the first one.
         """
         checked = bool(self.knowledge) and max_new > 1 and wants_reference(messages[-1]["content"])
         sure: list[tuple[str, float]] = []
@@ -336,24 +301,18 @@ class Assistant:
         for piece in self.generate(self.body(messages, max_new, manner) | ({"logprobs": True} if checked else {}), sure):
             yield piece
             draft = (draft + piece).split(RESTART)[-1]
-        when = asks_when(messages[-1]["content"]) and YEAR.search(draft) is not None
-        if not checked or (confidence(sure) >= SURE and not when):
+        if not checked or confidence(sure) >= SURE:
             return
         found, answer = self.look_up(messages, draft), ""
-        if when and (agreed := [p for p in found[:4] if p.coverage >= AGREED and YEAR.findall(draft)[0] in YEAR.findall(p.text)]):
-            yield NOTE + " · ".join(dict.fromkeys(p.title for p in agreed))
-            return
         if found:
             yield CHECKING
             for piece in self.generate(self.body(messages, max_new, manner, found), []):
                 yield piece if answer else RESTART + piece
                 answer = (answer + piece).split(RESTART)[-1]
-        years = set(YEAR.findall(answer)) if when else set()
-        named = [p for p in found if years & set(YEAR.findall(p.text))] if years else found  # the articles that say this year
-        if not answer or says_not_found(answer) or not named:
+        if not answer or says_not_found(answer):
             yield f"{RESTART}{draft}{NOTE}"
         else:
-            yield NOTE + " · ".join(dict.fromkeys(p.title for p in named))
+            yield NOTE + " · ".join(dict.fromkeys(p.title for p in found))
 
 
 def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:

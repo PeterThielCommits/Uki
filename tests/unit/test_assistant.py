@@ -169,7 +169,7 @@ def test_a_question_that_points_back_is_looked_up_with_the_one_before():
 
 def test_the_reference_goes_into_the_last_question_only(bot, wiki):
     a = object.__new__(bot.Assistant)
-    a.name, a.manners, a.meaning, a.knowledge = bot.NAME, {}, None, {"kk": wiki, "ru": wiki}
+    a.name, a.manners, a.knowledge = bot.NAME, {}, {"kk": wiki, "ru": wiki}
     talk = [{"role": "user", "content": "Привет"}, {"role": "assistant", "content": "Привет!"}, {"role": "user", "content": "Каким прибором измеряют атмосферное давление?"}]
     found = a.look_up(talk, "Барометром.")
     sent = a.body(talk, 5, found=found)["messages"]
@@ -180,7 +180,7 @@ def test_the_reference_goes_into_the_last_question_only(bot, wiki):
 
 def test_only_an_unsure_answer_is_checked(bot, wiki):
     a = object.__new__(bot.Assistant)
-    a.name, a.manners, a.meaning, a.knowledge = bot.NAME, {}, None, {"kk": wiki, "ru": wiki}
+    a.name, a.manners, a.knowledge = bot.NAME, {}, {"kk": wiki, "ru": wiki}
     replies = {}
 
     def generate(body, sure):
@@ -224,50 +224,3 @@ def test_a_reference_in_two_parts_is_put_together_only_when_whole(tmp_path):
     assert path.read_bytes() == data
     assert not one.exists() and not two.exists()
     assert find(tmp_path, "ru") == path
-
-
-def test_a_question_of_date_is_recognised():
-    asks = load("prompt").asks_when
-    for q in ("В каком году был основан Томск?", "Когда началась война?", "Қазақ хандығы қашан құрылды?", "Кай жылы Астана астана болды?", "Ұлттық теңге енгізілген жыл:"):
-        assert asks(q), q
-    for q in ("Сколько дней в високосном году?", "Кто написал роман?", "Бір жылда неше ай бар?", "Что такое год?"):
-        assert not asks(q), q
-
-
-def test_sentences_with_a_year_are_found_for_a_date(wiki):
-    found = wiki.sentences("В каком году было стояние на Угре?", "Стояние на Угре было в 1380 году.", "ru", dated=True)
-    assert "1480" in found[0].text
-    assert all("Барометр" not in p.title for p in found)  # no year there
-    assert wiki.sentences("?", "", "ru") == []
-
-
-def test_a_confident_year_is_checked_too(bot, wiki):
-    a = object.__new__(bot.Assistant)
-    a.name, a.manners, a.meaning, a.knowledge = bot.NAME, {}, None, {"kk": wiki, "ru": wiki}
-    said = {}
-
-    def generate(body, sure):
-        sure += [("1", -0.1)]
-        yield said["second" if "Википедии" in body["messages"][-1]["content"] else "first"]
-
-    a.generate = generate
-    ask = [{"role": "user", "content": "В каком году было стояние на реке Угре?"}]
-    said.update(first="В 1380 году.", second="В 1480 году.")
-    assert "".join(a.stream(ask)) == "В 1380 году.\x1f\rВ 1480 году.\x1eУгра"
-    said["second"] = "В 1580 году."  # a year that is not in the articles
-    assert "".join(a.stream(ask)).split("\r")[-1] == "В 1380 году.\x1e"
-    said.update(first="В 1480 году.", second="В 1380 году.")  # Wikipedia agrees: no second answer
-    assert "".join(a.stream(ask)) == "В 1480 году.\x1eУгра"
-
-
-def test_sentences_are_ordered_by_meaning_when_there_is_a_model_for_it():
-    k = importlib.import_module("knowledge")
-    found = [k.Passage("А", "первое", 1.0, 0.5), k.Passage("Б", "второе", 0.9, 0.5)]
-    assert [p.title for p in k.by_meaning(found, [0.1, 0.9])] == ["Б", "А"]
-    assert k.by_meaning(found, []) == found  # the engine did not answer
-
-
-def test_a_meaning_engine_that_does_not_answer_is_no_error(bot):
-    m = object.__new__(bot.Meaning)
-    m.url = "http://127.0.0.1:9"
-    assert m(["а"], ["б"]) == []

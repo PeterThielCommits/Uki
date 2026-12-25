@@ -115,18 +115,6 @@ def wants_steps(question: str) -> bool:
     return len(numbers) >= 2 and len(words(text)) >= 6 and not calculation(text) and "json" not in text and NO_LOOKUP.search(text.replace("реши", "")) is None
 
 
-YEAR = re.compile(r"(?<!\d)(?:1\d{3}|20[0-2]\d|[3-9]\d\d)(?!\d)")
-WHEN = re.compile(
-    r"\bкогда\b|\bв как(?:ом|их) год(?:у|ах)\b|\bкакого года\b|\bкакой год\b|\bгод \w+(?:ия|ения|ки)\b|\bдата\b|\bв\W*$|"
-    r"\bқашан\b|\b(?:қай|қандай|нешінші) жыл\w*|\bжыл(?:ы|дары)?\W*$|\bмерзімі?\W*$|\bкезеңі?\W*$", re.I)  # fmt: skip
-WHEN_FOLDED = re.compile(r"\bкашан\b|\b(?:кай|кандай|нешинши) жыл\w*")  # the same, typed without Kazakh letters
-
-
-def asks_when(question: str) -> bool:
-    """A question whose answer is a date: small models name wrong years with full confidence, so these are always checked."""
-    return WHEN.search(question.strip()) is not None or WHEN_FOLDED.search(fold(question)) is not None
-
-
 REFERS = frozenset(fold("он она оно они его её ее ему ей их им нём нем ней там тогда этот эта это эти ол оны оның оған онда одан олар олардың сонда бұл мұны").split())
 
 
