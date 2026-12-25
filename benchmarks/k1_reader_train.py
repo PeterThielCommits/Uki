@@ -58,7 +58,7 @@ def main() -> None:
     tok = AutoTokenizer.from_pretrained(t3.MODEL, revision=t3.REVISION)
     model = AutoModelForCausalLM.from_pretrained(t3.MODEL, revision=t3.REVISION, dtype=torch.bfloat16, device_map={"": 0})
     model.requires_grad_(False)
-    losses = t3.train(model, tok, "reader", rows(a.data, a.seed), a.out, a.seed, STEPS)
+    losses = t3.train(model, tok, "reader", rows(a.data, a.seed), a.out, a.seed, STEPS, keep=10)
     (a.out / "losses.json").write_text(json.dumps(losses))
     print("ALL DONE", flush=True)
 

@@ -91,7 +91,9 @@ def examples(p: Persona | None, teacher: list[dict[str, str]], seed: int) -> lis
     return [(system_prompt(q, today=day()), q, a) for q, a in pairs]
 
 
-def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out: Path, seed: int, until: int = STEPS) -> list[float]:
+def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out: Path, seed: int, until: int = STEPS,
+          keep: int = 0) -> list[float]:  # fmt: skip
+    """``keep`` > 0: the state is written every that many steps, and a stopped run goes on from it."""
     import torch
     from peft import LoraConfig, get_peft_model
 
@@ -113,9 +115,18 @@ def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out:
         h, t = tok(head, add_special_tokens=False)["input_ids"], tok(a + "<|im_end|>", add_special_tokens=False)["input_ids"]
         data.append((h + t, len(t)))
     print(pid, "examples", len(data), "longest", max(len(d[0]) for d in data), flush=True)
-    losses, t0 = [], time.time()
+    losses, t0, state = [], time.time(), out / f"{pid}.state.pt"
+    if keep and state.exists():
+        old = torch.load(state, map_location="cuda", weights_only=False)
+        for q, v in zip(params, old["params"], strict=True):
+            q.data.copy_(v)
+        opt.load_state_dict(old["opt"])
+        torch.set_rng_state(old["rng"].cpu())
+        torch.cuda.set_rng_state(old["cuda"].cpu())
+        losses = old["losses"]
+        print(pid, "goes on after step", len(losses), flush=True)
     pm.train()
-    for step in range(1, until + 1):
+    for step in range(len(losses) + 1, until + 1):
         batch = [data[((step - 1) * BATCH + k) % len(data)] for k in range(BATCH)]
         n, total = sum(b[1] for b in batch), 0.0
         for ids, k in batch:
@@ -140,6 +151,11 @@ def train(model: Any, tok: Any, pid: str, rows: list[tuple[str, str, str]], out:
             tmp = out / f"{pid}_{step}.tmp"
             pm.save_pretrained(tmp)
             tmp.rename(out / f"{pid}_{step}")
+        if keep and step % keep == 0:
+            part = state.with_suffix(".part")
+            torch.save({"params": [q.data for q in params], "opt": opt.state_dict(), "rng": torch.get_rng_state(),
+                        "cuda": torch.cuda.get_rng_state(), "losses": losses}, part)  # fmt: skip
+            part.rename(state)
     pm.unload()
     torch.cuda.empty_cache()
     return losses

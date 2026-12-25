@@ -2,9 +2,9 @@
 
 Usage: python benchmarks/k1_reader_data.py --dbs FOLDER --per-lang 700 --out k1.jsonl   (Colab T4; --url is the engine)
 A random passage -> a question and a short answer with the passage in view -> the assistant's own search for that question ->
-the prompt the assistant would send -> the answer the model gives when it sees the right passage alone. ``hard``: with all the passages
-it answers wrong today. No question of an
-exam is used. Of the examples a part has no answer among the passages: there the target says so.
+the prompt the assistant would send -> the answer the model gives when it sees the right passage alone. ``hard``: with all the
+passages it answers wrong today. No question of an exam is used. A part of the examples has no answer among the passages: there
+the target says so.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import re
 import sys
 import urllib.request
 import zlib
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -99,18 +100,24 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
-    counts: dict[str, int] = {}
-    with a.out.open("w", encoding="utf-8") as f, ThreadPoolExecutor(8) as pool:
+    log = a.out.with_suffix(".tried")  # one line for every passage: a stopped run goes on from here
+    done = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+    seen = {(x["lang"], x["i"]) for x in done}
+    counts = Counter(f"{x['lang']} {x['what']}" for x in done)
+    with a.out.open("a", encoding="utf-8") as f, log.open("a", encoding="utf-8") as tried, ThreadPoolExecutor(8) as pool:
         for lang in ("kk", "ru"):
             k, rng = Knowledge(a.dbs / f"wiki-{lang}.db"), random.Random(f"{a.seed}{lang}")
-            jobs = [(t, x, random.Random(f"{a.seed}{lang}{i}")) for i, (t, x) in enumerate(passages(k, lang, a.per_lang, rng))]
-            for got in pool.map(lambda j: example(a.url, k, lang, *j), jobs):  # noqa: B023
-                key = f"{lang} {got if isinstance(got, str) else got['kind'] + ' hard' * got['hard']}"
-                counts[key] = counts.get(key, 0) + 1
+            jobs = [(i, t, x) for i, (t, x) in enumerate(passages(k, lang, a.per_lang, rng)) if (lang, i) not in seen]
+            made = pool.map(lambda j: example(a.url, k, lang, j[1], j[2], random.Random(f"{a.seed}{lang}{j[0]}")), jobs)  # noqa: B023
+            for (i, _, _), got in zip(jobs, made, strict=True):
+                what = got if isinstance(got, str) else got["kind"] + " hard" * got["hard"]
                 if not isinstance(got, str):
                     f.write(json.dumps(got, ensure_ascii=False) + "\n")
                     f.flush()
-            print(lang, counts, flush=True)
+                tried.write(json.dumps({"lang": lang, "i": i, "what": what}) + "\n")
+                tried.flush()
+                counts[f"{lang} {what}"] += 1
+            print(lang, dict(counts), flush=True)
     print("DATA DONE", flush=True)
 
 
