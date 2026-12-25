@@ -48,13 +48,21 @@ def open_question(r: dict[str, object]) -> bool:
             and len({tuple(stems(o)) for o in options}) == len(options))  # fmt: skip
 
 
+def digest(q: str) -> bytes:
+    return hashlib.sha256(q.lower().encode()).digest()
+
+
+def half(r: dict[str, object]) -> str:
+    return "dev" if digest(str(r["q"]))[0] % 2 == 0 else "test"
+
+
 def pick(rows: list[dict[str, object]], name: str, per_cell: int) -> list[dict[str, object]]:
     """dev and test come from different halves by a hash of the question, so the same text is never in both."""
-    half = [r for r in rows if (hashlib.sha256(str(r["q"]).lower().encode()).digest()[0] % 2 == 0) == (name == "dev")]
+    part = [r for r in rows if half(r) == name]
     out, seen = [], set()
     for lang in ("kk", "ru"):
         for subject in SUBJECTS:
-            cell = [r for r in half if r["lang"] == lang and r["subject"] == subject]
+            cell = [r for r in part if r["lang"] == lang and r["subject"] == subject]
             random.Random(f"{name}{lang}{subject}").shuffle(cell)
             for r in cell:
                 if r["q"] not in seen and sum(x["lang"] == lang and x["subject"] == subject for x in out) < per_cell:

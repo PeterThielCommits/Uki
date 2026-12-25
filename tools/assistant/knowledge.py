@@ -14,7 +14,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from prompt import fold
+from prompt import YEAR, fold
 
 STEM = 6
 LEAD = 0.5  # weight of the opening of an article named in the question, before the share of the question its name covers
@@ -51,6 +51,9 @@ STOP_TERMS = {lang: {t for w in words.split() for t in terms(w, lang)} for lang,
 
 def query_terms(question: str, lang: str) -> list[str]:
     return [w for w in dict.fromkeys(terms(question, lang)) if w not in STOP_TERMS[lang]]
+
+
+SENTENCE = re.compile(r"(?<=[.!?])(?<!\s\w\.)(?<!вв\.)(?<!гг\.)\s+(?=[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ«])")  # not after an initial or "г."
 
 
 def title_key(title: str, lang: str) -> str:
@@ -120,3 +123,26 @@ class Knowledge:
                 if place < len(passages) and all(passages[place].text != p.text for p in out):
                     out.append(passages[place])
         return out[:k]
+
+    def dated(self, question: str, draft: str, lang: str, k: int = 8) -> list[Passage]:
+        """Sentences with a year, for "when": shorter than passages, so they come from more articles.
+
+        The years of a draft are left out of the search: they are what is being checked.
+        """
+        first = YEAR.sub(" ", re.split(r"(?<=[.!?])\s", draft.strip(), maxsplit=1)[0][:300])
+        words = query_terms(question, lang)
+        if not words:
+            return []
+        rarity = self.rarity(lang, words)
+        total = sum(rarity.values())
+        passages = {p.text: p for text in (question, f"{question} {first}") for p in reversed(self.search(text, lang, 40))}
+        best = max((p.score * (0.3 + p.coverage) for p in passages.values()), default=1.0) or 1.0
+        out: dict[str, Passage] = {}
+        for p in passages.values():
+            title = set(terms(p.title, lang))
+            for text in SENTENCE.split(p.text):
+                if YEAR.search(text):
+                    have = set(terms(text, lang))
+                    said, covered = (sum(rarity[w] for w in words if w in known) / total for known in (have, have | title))
+                    out.setdefault(text, Passage(p.title, text, said + covered + 0.5 * p.score * (0.3 + p.coverage) / best, covered))
+        return sorted(out.values(), key=lambda p: p.score, reverse=True)[:k]

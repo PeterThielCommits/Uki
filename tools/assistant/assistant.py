@@ -36,7 +36,9 @@ from typing import Any
 
 from knowledge import Knowledge, Passage
 from prompt import (
+    YEAR,
     answer_language,
+    asks_when,
     says_not_found,
     search_text,
     step_by_step,
@@ -72,6 +74,7 @@ CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 RESTART, NOTE, CHECKING = "\r", "\x1e", "\x1f"  # to the page: the answer starts over; what follows is the articles used (none: not confirmed); looking up
 SURE = -3.0  # log-probability of the first sentence of the model's own answer; below it the answer is checked, docs/ml/REPORTS/F1.md
 PASSAGES = 4  # docs/ml/REPORTS/F1.md: two find the answer less often, more take longer to read
+SENTENCES, AGREED = 8, 0.7  # for a date, and how much of the question a sentence with the same year must cover: docs/ml/REPORTS/F2.md
 
 
 def sha256(path: Path) -> str:
@@ -240,7 +243,10 @@ class Assistant:
         asked = [m["content"] for m in messages if m["role"] == "user"]
         question = search_text(asked[-1], asked[-2] if len(asked) > 1 else "")
         lang = answer_language(asked[-1], " ".join(asked[:-1]))
-        return self.knowledge[lang].reference(question, draft, lang, PASSAGES) if lang in self.knowledge else []
+        if lang not in self.knowledge:
+            return []
+        dated = asks_when(asked[-1]) and (YEAR.search(draft) or says_not_found(draft))
+        return self.knowledge[lang].dated(question, draft, lang, SENTENCES) if dated else self.knowledge[lang].reference(question, draft, lang, PASSAGES)
 
     def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "", found: Sequence[Passage] = ()) -> dict[str, Any]:
         kept: list[dict[str, str]] = []
@@ -292,8 +298,9 @@ class Assistant:
     def stream(self, messages: list[dict[str, str]], max_new: int = MAX_NEW, manner: str = "") -> Any:
         """Yields text pieces; closing the generator closes the connection, which stops the model.
 
-        On a question of fact the model answers by itself first. When its own probabilities say that it is not sure, it
-        answers again with what the offline Wikipedia has, and the page puts that answer in place of the first one.
+        On a question of fact the model answers by itself first. When its own probabilities say that it is not sure, or it
+        names a year in answer to "when", it answers again with what the offline Wikipedia has, and the page puts that answer
+        in place of the first one. A year that Wikipedia gives too needs no second answer.
         """
         checked = bool(self.knowledge) and max_new > 1 and wants_reference(messages[-1]["content"])
         sure: list[tuple[str, float]] = []
@@ -301,18 +308,24 @@ class Assistant:
         for piece in self.generate(self.body(messages, max_new, manner) | ({"logprobs": True} if checked else {}), sure):
             yield piece
             draft = (draft + piece).split(RESTART)[-1]
-        if not checked or confidence(sure) >= SURE:
+        when = asks_when(messages[-1]["content"]) and YEAR.search(draft) is not None
+        if not checked or (confidence(sure) >= SURE and not when):
             return
         found, answer = self.look_up(messages, draft), ""
+        if when and (agreed := [p for p in found[:4] if p.coverage >= AGREED and YEAR.findall(draft)[0] in YEAR.findall(p.text)]):
+            yield NOTE + " · ".join(dict.fromkeys(p.title for p in agreed))
+            return
         if found:
             yield CHECKING
             for piece in self.generate(self.body(messages, max_new, manner, found), []):
                 yield piece if answer else RESTART + piece
                 answer = (answer + piece).split(RESTART)[-1]
-        if not answer or says_not_found(answer):
+        years = set(YEAR.findall(answer)) if when else set()
+        named = [p for p in found if years & set(YEAR.findall(p.text))] if years else found  # the articles that say this year
+        if not answer or says_not_found(answer) or not named:
             yield f"{RESTART}{draft}{NOTE}"
         else:
-            yield NOTE + " · ".join(dict.fromkeys(p.title for p in found))
+            yield NOTE + " · ".join(dict.fromkeys(p.title for p in named))
 
 
 def handler(bot: Assistant, port: int) -> type[BaseHTTPRequestHandler]:

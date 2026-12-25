@@ -88,6 +88,8 @@ def test_json_only_requests_are_held_to_json(bot):
     ("20% от 350", "350 × 20% = 70"), ("Цена 350, скидка 20% от 350, сколько платить?", ""), ("350-дің 20 пайызы неше?", "350 × 20% = 70"), ("Корень из 144?", "√144 = 12"), ("Чему равен корень из 2?", "√2 ≈ 1,4142"),
     ("Найдите НОК чисел 12 и 18", "НОК (12; 18) = 36"), ("12 мен 32-нің ең үлкен ортақ бөлгішін табыңыз.", "НОД (12; 32) = 4"),
     ("Определите медиану числового ряда: 7; 4; 9; 4; 5; 8; 4; 9; 7.", "медиана (7; 4; 9; 4; 5; 8; 4; 9; 7) = 7"), ("Среднее арифметическое чисел 2, 3 и 7", "среднее (2; 3; 7) = 4"),
+    ("Определите размах числового ряда 31; 29; 17; 54", "размах (31; 29; 17; 54) = 37"), ("Сан қатарының модасын табыңыз: 4; 4; 6; 7", "мода (4; 4; 6; 7) = 4"),
+    ("Мода чисел 1, 2, 2, 3, 3?", ""), ("Какая была мода в 2020 и 2021?", ""), ("Определите разность между модой и размахом ряда: 17; 23; 23", ""),
     ("Определите разность между медианой и размахом ряда: 17; 23; 31", ""), ("Если НОК (а; 6) = а, где а > 6, найдите а.", ""), ("(1,234 – 0,1234) · 0,1 – 0,1", "(1,234 − 0,1234) × 0,1 − 0,1 = 0,01106"), ("0,00001 * 3", "0,00001 × 3 = 0,00003"), ("9^9^9", ""), ("(2+3", ""), ("5/0", ""), ("1941-1945", ""), ("Кто победил в войне 1941-1945?", ""), ("Найдите НОК (a; b), если a = 2 · 3 и b = 2 · 7.", ""),
 ])  # fmt: skip
 def test_one_operation_is_calculated_by_the_program(question, expected):
@@ -222,3 +224,37 @@ def test_a_reference_in_two_parts_is_put_together_only_when_whole(tmp_path):
     assert path.read_bytes() == data
     assert not one.exists() and not two.exists()
     assert find(tmp_path, "ru") == path
+
+
+def test_a_question_of_date_is_recognised():
+    asks = load("prompt").asks_when
+    for q in ("В каком году был основан Томск?", "Когда началась война?", "Қазақ хандығы қашан құрылды?", "Кай жылы Астана астана болды?", "Ұлттық теңге енгізілген жыл:"):
+        assert asks(q), q
+    for q in ("Сколько дней в високосном году?", "Кто написал роман?", "Бір жылда неше ай бар?", "Что такое год?"):
+        assert not asks(q), q
+
+
+def test_sentences_with_a_year_are_found_for_a_date(wiki):
+    found = wiki.dated("В каком году было стояние на Угре?", "Стояние на Угре было в 1380 году.", "ru")
+    assert "1480" in found[0].text
+    assert all("Барометр" not in p.title for p in found)  # no year there
+    assert wiki.dated("?", "", "ru") == []
+
+
+def test_a_confident_year_is_checked_too(bot, wiki):
+    a = object.__new__(bot.Assistant)
+    a.name, a.manners, a.knowledge = bot.NAME, {}, {"kk": wiki, "ru": wiki}
+    said = {}
+
+    def generate(body, sure):
+        sure += [("1", -0.1)]
+        yield said["second" if "Википедии" in body["messages"][-1]["content"] else "first"]
+
+    a.generate = generate
+    ask = [{"role": "user", "content": "В каком году было стояние на реке Угре?"}]
+    said.update(first="В 1380 году.", second="В 1480 году.")
+    assert "".join(a.stream(ask)) == "В 1380 году.\x1f\rВ 1480 году.\x1eУгра"
+    said["second"] = "В 1580 году."  # a year that is not in the articles
+    assert "".join(a.stream(ask)).split("\r")[-1] == "В 1380 году.\x1e"
+    said.update(first="В 1480 году.", second="В 1380 году.")  # Wikipedia agrees: no second answer
+    assert "".join(a.stream(ask)) == "В 1480 году.\x1eУгра"

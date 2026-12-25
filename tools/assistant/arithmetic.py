@@ -1,4 +1,4 @@
-"""Exact answers to what a program computes better than a language model: expressions, percentages, roots, GCD, LCM, mean, median."""
+"""Exact answers to what a program computes better than a language model: expressions, percentages, roots, GCD, LCM, mean, median, mode, range."""
 
 from __future__ import annotations
 
@@ -17,10 +17,22 @@ SUMS = (  # one operation on two numbers, in words
 )
 PERCENT = (rf"{N}\s*(?:%|процент\w*)\s+(?:от|из)\s+(?:числа\s+)?{N}(?![\d,.]*\s*%)", rf"{N}(?:-?[а-яәғқңөұүһі]+)?\s+(?:санының\s+)?{N}\s*(?:%|пайыз|процент)")
 ROOT = (rf"(?:корень (?:квадратный )?из|квадратный корень из|√)\s*(?:числа\s+)?{N}", rf"{N}(?:-?[а-яәғқңөұүһі]+)?\s+(?:санының\s+)?(?:квадрат )?түбірі")
+
+
+def only_mode(values: list[Fraction]) -> Fraction:
+    """ValueError when several numbers are equally frequent."""
+    found = statistics.multimode(values)
+    if len(found) != 1:
+        raise ValueError(values)
+    return found[0]
+
+
 SERIES = (  # sign, words, function; only for a question that lists the numbers
     ("НОД", r"\bнод\b|наибольш\w+ общ\w+ делител|ең үлкен ортақ бөлгіш|\bеүоб\b", lambda v: Fraction(math.gcd(*v))),
     ("НОК", r"\bнок\b|наименьш\w+ общ\w+ кратн|ең кіші ортақ еселі|\bекое\b", lambda v: Fraction(math.lcm(*v))),
     ("медиана", r"медиан", statistics.median),
+    ("мода", r"\bмод[аеуы]\w*", lambda v: only_mode(v)),
+    ("размах", r"размах|(?:қатардың|сандардың) (?:құлаш\w*|өзгеріс ауқым\w*)", lambda v: max(v) - min(v)),
     ("среднее", r"средн\w+ арифметическ|арифметикалық орта", lambda v: sum(v, Fraction()) / len(v)),
 )
 ASKS = re.compile(r"сколько будет|чему рав\w+|вычисли\w*|посчитай\w*|найди\w*|значение|выражени\w*|неше(?: болады)?|нешеге тең|есепте\w*|қанша|болады|мәнін|та[бп]\w*|өрнек\w*|тең|[?=:.\s]")
@@ -146,6 +158,9 @@ def calculation(question: str) -> str:
             if any(v.denominator != 1 or v <= 0 for v in values):
                 return ""
             values = [int(v) for v in values]  # type: ignore[misc]
-        equal, value = shown(Fraction(function(values)))
+        try:
+            equal, value = shown(Fraction(function(values)))
+        except ValueError:
+            return ""
         return f"{name} ({'; '.join(listed)}) {equal} {value}"
     return ""
