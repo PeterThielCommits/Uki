@@ -9,13 +9,16 @@ from __future__ import annotations
 import math
 import re
 import sqlite3
+import statistics
 import threading
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from prompt import YEAR, fold
 
+Near = Callable[[list[str], list[str]], list[float]]  # questions, sentences -> likeness of each sentence
 STEM = 6
 LEAD = 0.5  # weight of the opening of an article named in the question, before the share of the question its name covers
 STOP = {
@@ -124,25 +127,52 @@ class Knowledge:
                     out.append(passages[place])
         return out[:k]
 
-    def dated(self, question: str, draft: str, lang: str, k: int = 8) -> list[Passage]:
-        """Sentences with a year, for "when": shorter than passages, so they come from more articles.
+    def sentences(self, question: str, draft: str, lang: str, dated: bool = False, near: Near | None = None, room: int = 1900) -> list[Passage]:
+        """Sentences from 40 passages that fit into ``room`` characters: shorter than passages, so they come from more articles.
 
-        The years of a draft are left out of the search: they are what is being checked.
+        A sentence is good when it has the rare words of the question, better by itself than with the title of its article.
+        ``near`` compares meanings (the embedding model, when there is one): 30 best sentences are put in order with it.
+        ``dated`` ("when?") keeps the sentences with a year and leaves the years of the draft, which are being checked, out of
+        the search.
         """
-        first = YEAR.sub(" ", re.split(r"(?<=[.!?])\s", draft.strip(), maxsplit=1)[0][:300])
-        words = query_terms(question, lang)
-        if not words:
-            return []
-        rarity = self.rarity(lang, words)
-        total = sum(rarity.values())
-        passages = {p.text: p for text in (question, f"{question} {first}") for p in reversed(self.search(text, lang, 40))}
-        best = max((p.score * (0.3 + p.coverage) for p in passages.values()), default=1.0) or 1.0
-        out: dict[str, Passage] = {}
-        for p in passages.values():
-            title = set(terms(p.title, lang))
-            for text in SENTENCE.split(p.text):
-                if YEAR.search(text):
-                    have = set(terms(text, lang))
+        first = re.split(r"(?<=[.!?])\s", draft.strip(), maxsplit=1)[0][:300]
+        if dated:
+            first = YEAR.sub(" ", first)
+        texts = [question, f"{question} {first}"] if first.strip() else [question]
+        best: dict[str, Passage] = {}
+        for text in texts:
+            words = query_terms(text, lang)
+            passages = self.search(text, lang, 40)
+            if not passages:
+                continue
+            rarity = self.rarity(lang, words)
+            total, top = sum(rarity.values()), max(p.score * (0.3 + p.coverage) for p in passages) or 1.0
+            for p in passages:
+                title = set(terms(p.title, lang))
+                for s in SENTENCE.split(p.text):
+                    if len(s) < 25 or (dated and not YEAR.search(s)):
+                        continue
+                    have = set(terms(s, lang))
                     said, covered = (sum(rarity[w] for w in words if w in known) / total for known in (have, have | title))
-                    out.setdefault(text, Passage(p.title, text, said + covered + 0.5 * p.score * (0.3 + p.coverage) / best, covered))
-        return sorted(out.values(), key=lambda p: p.score, reverse=True)[:k]
+                    score = said + covered + 0.5 * (1 + (not dated)) * p.score * (0.3 + p.coverage) / top - len(s) / 2000
+                    if s not in best or score > best[s].score:
+                        best[s] = Passage(p.title, s, score, covered if text == question else best[s].coverage if s in best else 0.0)
+        ranked = sorted(best.values(), key=lambda p: p.score, reverse=True)
+        if near and len(ranked) > 1:
+            ranked = by_meaning(ranked[:30], near(texts, [f"{p.title}. {p.text}" for p in ranked[:30]]))
+        out: list[Passage] = []
+        for p in ranked:
+            room -= len(p.title) + len(p.text)
+            if out and room < 0:
+                break
+            out.append(p)
+        return out
+
+
+def by_meaning(found: list[Passage], likeness: list[float]) -> list[Passage]:
+    """The word score plus the likeness in standard deviations; without likeness the order stays."""
+    if len(likeness) != len(found):
+        return found
+    mean, spread = statistics.fmean(likeness), statistics.pstdev(likeness) or 1.0
+    return sorted((Passage(p.title, p.text, p.score + (x - mean) / spread, p.coverage) for p, x in zip(found, likeness, strict=True)),
+                  key=lambda p: p.score, reverse=True)  # fmt: skip

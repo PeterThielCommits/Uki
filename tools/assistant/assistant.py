@@ -15,6 +15,7 @@ import contextlib
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import platform
 import re
@@ -60,6 +61,10 @@ BIG = (
     "https://huggingface.co/mradermacher/Qwen3.5-9B-Kazakh-GGUF/resolve/b68107190e1e995f4d2576bccd8b4b1e27805956/Qwen3.5-9B-Kazakh.Q4_K_M.gguf",
     "4e3ca9f6cb59d9ffb00d0301ae5dd59e47ee2a818153a7d5caa76c74f02021e2",
 )
+MEANING = (  # multilingual-e5-base (Microsoft, MIT): finds the sentences of the reference that answer the question
+    "https://huggingface.co/yixuan-chia/multilingual-e5-base-gguf/resolve/8a6f6cb284d54c798cc364ba497c976fbb8fe6bc/multilingual-e5-base-Q8_0.gguf",
+    "1629184be879a108e16cceef62f7a0fedfff4eefb81cd734d646f8f404b85cdc",
+)
 BUILD = "b13683"
 ENGINES = {
     "win": ("win-cpu-x64.zip", "ccda6033fdd95d62093ff3239e4ffc5edaf4eb08691e7457c2bc840f85c8e545"),
@@ -73,8 +78,7 @@ LOOP = re.compile(r"(.{2,80}?)\1{4,}$", re.DOTALL)
 CONTEXT, MAX_NEW, HISTORY, HISTORY_CHARS = 8192, 600, 10, 8000
 RESTART, NOTE, CHECKING = "\r", "\x1e", "\x1f"  # to the page: the answer starts over; what follows is the articles used (none: not confirmed); looking up
 SURE = -3.0  # log-probability of the first sentence of the model's own answer; below it the answer is checked, docs/ml/REPORTS/F1.md
-PASSAGES = 4  # docs/ml/REPORTS/F1.md: two find the answer less often, more take longer to read
-SENTENCES, AGREED = 8, 0.7  # for a date, and how much of the question a sentence with the same year must cover: docs/ml/REPORTS/F2.md
+AGREED = 0.7  # how much of the question a sentence with the same year must cover: docs/ml/REPORTS/F2.md
 
 
 def sha256(path: Path) -> str:
@@ -203,6 +207,28 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+class Meaning:
+    """How alike a question and sentences are, by a small embedding model in a second engine."""
+
+    def __init__(self, server: Path, model: Path, log: Any) -> None:
+        self.url = f"http://127.0.0.1:{(port := free_port())}"
+        cmd = [str(server), "-m", str(model), "--embeddings", "--pooling", "mean", "-c", "4096", "-b", "1024", "-ub", "1024", "-np", "2",
+               "--cache-ram", "0", "--host", "127.0.0.1", "--port", str(port)]  # fmt: skip
+        self.proc = subprocess.Popen(cmd, stdout=log, stderr=log, cwd=server.parent)
+
+    def __call__(self, questions: list[str], sentences: list[str]) -> list[float]:
+        """No likeness at all when the engine does not answer: the words alone then decide."""
+        text = [f"query: {q[:600]}" for q in questions] + [f"passage: {s[:1000]}" for s in sentences]
+        req = urllib.request.Request(self.url + "/v1/embeddings", json.dumps({"input": text}).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                rows = [d["embedding"] for d in sorted(json.load(r)["data"], key=lambda d: d["index"])]
+        except (OSError, KeyError, ValueError):
+            return []
+        rows = [[x / (math.hypot(*v) or 1.0) for x in v] for v in rows]
+        return [sum(sum(a * b for a, b in zip(q, v, strict=True)) for q in rows[: len(questions)]) for v in rows[len(questions) :]]
+
+
 class Assistant:
     def __init__(self, gpu: bool, big: bool = False) -> None:
         self.name = BIG_NAME if big else NAME
@@ -214,6 +240,7 @@ class Assistant:
                "--host", "127.0.0.1", "--port", str(port), *(["-ngl", "99"] if gpu else []),
                *(["--lora-init-without-apply", "--lora", ",".join(str(p) for p, _ in self.manners.values())] if self.manners else [])]  # fmt: skip
         print("Загружаю модель в память...", flush=True)
+        self.meaning = Meaning(server, download(*MEANING, DATA / "meaning.gguf"), self.log) if self.knowledge else None
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=self.log, cwd=server.parent)
         try:
             for _ in range(600):
@@ -233,9 +260,10 @@ class Assistant:
             raise
 
     def close(self) -> None:
-        self.proc.terminate()
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            self.proc.wait(10)
+        for proc in (self.proc, *([self.meaning.proc] if self.meaning else [])):
+            proc.terminate()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(10)
         self.log.close()
 
     def look_up(self, messages: list[dict[str, str]], draft: str) -> list[Passage]:
@@ -246,7 +274,7 @@ class Assistant:
         if lang not in self.knowledge:
             return []
         dated = asks_when(asked[-1]) and (YEAR.search(draft) or says_not_found(draft))
-        return self.knowledge[lang].dated(question, draft, lang, SENTENCES) if dated else self.knowledge[lang].reference(question, draft, lang, PASSAGES)
+        return self.knowledge[lang].sentences(question, draft, lang, bool(dated), self.meaning)
 
     def body(self, messages: list[dict[str, str]], max_new: int, manner: str = "", found: Sequence[Passage] = ()) -> dict[str, Any]:
         kept: list[dict[str, str]] = []
