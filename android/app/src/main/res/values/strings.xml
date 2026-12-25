@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Uki Night</string>
+    <string name="channel_name">Ночное обучение</string>
+    <string name="notif_armed" formatted="false">Ждём условий: телефон на зарядке, заряд от 30%, свободно от 2 ГБ, энергосбережение выключено (для ночи — ещё и экран)</string>
+    <string name="notif_running">Ночь идёт: %1$s, нагрузка %2$d%%</string>
+    <string name="notif_stop">Остановить</string>
+</resources>
