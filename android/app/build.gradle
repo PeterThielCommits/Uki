@@ -1,0 +1,43 @@
+// Uki Night: the on-device night runner (prototype). Runs a night under the ported governor and power policy and
+// writes signed soak_night.v1 logs for the Gate 2 analyzer. The compute engine is pluggable: today a synthetic CPU load
+// (meta.synthetic = true, never counted by Gate 2), next the real LoRA trainer.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "online.getuki.night"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "online.getuki.night"
+        minSdk 29 // Android 10: PowerManager thermal status (Q10 default in DECISIONS_PENDING)
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0-proto"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    lint {
+        abortOnError true
+        warningsAsErrors false
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ["-Xlint:all,-options", "-Werror"]
+}
+
+dependencies {
+    implementation project(":core")
+}

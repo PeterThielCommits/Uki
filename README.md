@@ -865,7 +865,8 @@ Uki/
 | [`docs/ml/GATES.md`](docs/ml/GATES.md) | Гейты, критерии, рекомендации и подписи |
 | [`docs/ml/RISKS.md`](docs/ml/RISKS.md) | Реестр рисков R1–R28 со статусом и доказательствами |
 | [`docs/ml/DECISIONS_PENDING.md`](docs/ml/DECISIONS_PENDING.md) | Открытые вопросы Q1–Q16 и решения по умолчанию |
-| [`docs/ml/adr/`](docs/ml/adr/) | Архитектурные решения ADR-0001…0042 |
+| [`docs/ml/adr/`](docs/ml/adr/) | Архитектурные решения ADR-0001…0043 |
+| [`android/README.md`](android/README.md) | Ночной прогон на Android (прототип): порт ядра на Java, подписанные журналы для Гейта 2, первая ночь на телефоне |
 | [`docs/research/COMPETITORS.md`](docs/research/COMPETITORS.md) | Конкуренты (LLM-Hub, Pocket LLM, Cactus, Edge0): что взяли, что сознательно не берём, что дальше |
 | [`docs/ml/evals/`](docs/ml/evals/) | Определения проверок, написанные до кода |
 | [`docs/ml/REPORTS/M2-chats.md`](docs/ml/REPORTS/M2-chats.md) | Чаты Telegram и WhatsApp, аудит датасетов, обучение на чистых и грязных данных |
