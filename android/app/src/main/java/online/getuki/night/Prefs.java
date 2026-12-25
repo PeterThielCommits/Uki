@@ -9,6 +9,9 @@ import java.util.List;
 /** Night settings and the campaign's signed chain heads (SharedPreferences, app-private). */
 final class Prefs {
     private static final String FILE = "uki_night";
+    static final int TRIAL_WINDOW_MIN = 30;
+    /** Nights signed with the phone's own key live in their own campaign, so they never enter a signed manifest. */
+    static final String TRIAL_CAMPAIGN = "trial";
     private final SharedPreferences sp;
 
     Prefs(Context ctx) {
@@ -25,8 +28,13 @@ final class Prefs {
     int windowMin() { return sp.getInt("window_min", 360); }
     long plannedTokens() { return sp.getLong("planned_tokens", 100_000L); }
     boolean requireScreenOff() { return sp.getBoolean("require_screen_off", true); }
+    /** The 30-minute supervised trial: own window, the screen may stay on, always the local trial key. */
+    boolean trialRun() { return sp.getBoolean("trial_run", false); }
+    int effectiveWindowMin() { return trialRun() ? TRIAL_WINDOW_MIN : windowMin(); }
+    boolean effectiveRequireScreenOff() { return !trialRun() && requireScreenOff(); }
+    void setTrialRun(boolean on) { sp.edit().putBoolean("trial_run", on).apply(); }
     /** Index of the next night in this campaign: the manifest fixes nights 0..n-1 per (campaign, device). */
-    int nightIndex() { return sp.getInt("night_index_" + campaignId(), 0); }
+    int nightIndex(String campaign) { return sp.getInt("night_index_" + campaign, 0); }
     String keyId() { return sp.getString("key_id", null); }
     /** The device the provisioned key was issued for: the lab verifies a night only with its own device's key. */
     String keyDeviceId() { return sp.getString("key_device_id", null); }
@@ -36,8 +44,8 @@ final class Prefs {
         return sp.contains("carried_budget_s") ? (double) sp.getFloat("carried_budget_s", 0f) : null;
     }
 
-    List<String> chainHeads() {
-        String s = sp.getString("chain_heads_" + campaignId(), "");
+    List<String> chainHeads(String campaign) {
+        String s = sp.getString("chain_heads_" + campaign, "");
         return s.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(s.split(",")));
     }
 
@@ -65,12 +73,12 @@ final class Prefs {
     void countKillRecovered() { sp.edit().putInt("kills_recovered", killsRecovered() + 1).apply(); }
 
     /** A night was written: remember its chain head for the campaign manifest and move to the next index. */
-    void nightWritten(String chainHead, Double calibratedBudgetS) {
-        List<String> heads = chainHeads();
+    void nightWritten(String campaign, String chainHead, Double calibratedBudgetS) {
+        List<String> heads = chainHeads(campaign);
         heads.add(chainHead);
         SharedPreferences.Editor e = sp.edit()
-                .putString("chain_heads_" + campaignId(), String.join(",", heads))
-                .putInt("night_index_" + campaignId(), nightIndex() + 1);
+                .putString("chain_heads_" + campaign, String.join(",", heads))
+                .putInt("night_index_" + campaign, nightIndex(campaign) + 1);
         if (calibratedBudgetS != null) {
             e.putFloat("carried_budget_s", calibratedBudgetS.floatValue());
         }

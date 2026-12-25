@@ -3,15 +3,19 @@ package online.getuki.night;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ComponentName;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
@@ -23,6 +27,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
@@ -99,8 +104,10 @@ public final class MainActivity extends Activity {
         screenOff.setChecked(prefs.requireScreenOff());
         root.addView(screenOff);
 
-        button(root, "Начать ночь", v -> startNight());
-        button(root, "Остановить ночь", v -> NightService.stop(this));
+        button(root, "Пробный прогон, 30 минут", v -> startNight(true));
+        button(root, "Начать ночь", v -> startNight(false));
+        button(root, "Остановить", v -> NightService.stop(this));
+        button(root, "Отправить последний журнал", v -> shareLog());
         button(root, "Не ограничивать в фоне (батарея)", v -> askBatteryExemption());
         if (isXiaomi()) {
             button(root, "Xiaomi: разрешить автозапуск", v -> openXiaomiAutostart());
@@ -143,10 +150,10 @@ public final class MainActivity extends Activity {
         String keyId = prefs.keyId();
         StringBuilder sb = new StringBuilder();
         sb.append("Ключ подписи: ").append(DeviceKeys.present(keyId) ? keyId + " (для " + prefs.keyDeviceId() + ")"
-                : "НЕТ — см. README").append('\n');
+                : "только пробный (для Гейта 2 нужен ключ лаборатории)").append('\n');
         sb.append("Фоновые ограничения батареи: ").append(ignoringBatteryOptimizations() ? "сняты" : "ВКЛЮЧЕНЫ")
                 .append('\n');
-        sb.append("Ночь №").append(prefs.nightIndex()).append(" в кампании · восстановлений после убийства: ")
+        sb.append("Ночь №").append(prefs.nightIndex(prefs.campaignId())).append(" в кампании · восстановлений после убийства: ")
                 .append(prefs.killsRecovered()).append('\n');
         if (RecordStore.exists(this)) {
             sb.append("Есть незавершённая ночь: «Начать ночь» продолжит её\n");
@@ -155,12 +162,59 @@ public final class MainActivity extends Activity {
         if (last != null && !last.isEmpty()) {
             sb.append("Сейчас: ").append(last).append('\n');
         }
-        File dir = getExternalFilesDir("soak");
-        sb.append("Журналы: ").append(dir == null ? "—" : dir.getAbsolutePath());
+        File log = lastLog();
+        sb.append("Последний журнал: ").append(log == null ? "ещё нет" : log.getName());
         status.setText(sb.toString());
     }
 
-    private void startNight() {
+    private File lastLog() {
+        File dir = getExternalFilesDir("soak");
+        File[] logs = dir == null ? null : dir.listFiles((d, n) -> n.startsWith("night-") && n.endsWith(".json"));
+        File best = null;
+        if (logs != null) {
+            for (File f : logs) {
+                if (best == null || f.lastModified() > best.lastModified()) {
+                    best = f;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Copies the newest log to Download/Uki and opens the share sheet. The log holds numbers only, no user text. */
+    private void shareLog() {
+        File log = lastLog();
+        if (log == null) {
+            NightService.lastStatus = "Журнала ещё нет: сначала проведите прогон";
+            refresh();
+            return;
+        }
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, log.getName());
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Uki");
+        try {
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) {
+                throw new IOException("нет доступа к загрузкам");
+            }
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) {
+                    throw new IOException("файл не открылся");
+                }
+                Files.copy(log.toPath(), out);
+            }
+            Intent send = new Intent(Intent.ACTION_SEND).setType("application/json")
+                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(log.getName(), uri));
+            startActivity(Intent.createChooser(send, "Отправить журнал"));
+        } catch (IOException | RuntimeException e) {
+            NightService.lastStatus = "Журнал не отправлен: " + e.getMessage();
+            refresh();
+        }
+    }
+
+    private void startNight(boolean trial) {
         try {
             String amb = ambient.getText().toString().trim().replace(',', '.');
             Double ambientC = amb.isEmpty() ? null : Double.parseDouble(amb);
@@ -171,6 +225,12 @@ public final class MainActivity extends Activity {
                     || ambientC > 80))) {
                 throw new NumberFormatException();
             }
+            if (Prefs.TRIAL_CAMPAIGN.equals(campaign.getText().toString().trim())) {
+                NightService.lastStatus = "Имя кампании «trial» занято пробными прогонами";
+                refresh();
+                return;
+            }
+            prefs.setTrialRun(trial);
             prefs.save(deviceId.getText().toString().trim(), campaign.getText().toString().trim(), ambientC, th,
                     win, tok, screenOff.isChecked());
         } catch (NumberFormatException e) {
@@ -208,7 +268,7 @@ public final class MainActivity extends Activity {
     /** End of a campaign: sign the ordered list of its nights so none can be left out of the Gate 2 analysis. */
     private void signManifest() {
         String keyId = prefs.keyId();
-        List<String> heads = prefs.chainHeads();
+        List<String> heads = prefs.chainHeads(prefs.campaignId());
         if (!DeviceKeys.present(keyId) || heads.isEmpty()) {
             NightService.lastStatus = "Нет ключа или ещё нет ночей в кампании";
             refresh();

@@ -25,6 +25,8 @@ import online.getuki.core.SoakLog;
 final class NightRunner implements Runnable {
     static final long ARM_TIMEOUT_MS = 4L * 3600 * 1000;
     static final int MATRIX_N = 384;
+    /** A synthetic step is far cheaper than a training step: no token plan may end the night, only its window. */
+    static final long SYNTHETIC_PLAN = 1_000_000_000L;
 
     interface Listener extends NightLoop.Listener {
         void armed();
@@ -76,7 +78,7 @@ final class NightRunner implements Runnable {
     private NightLoop.Reading read() {
         DeviceProbe p = DeviceProbe.read(ctx);
         return new NightLoop.Reading(p.thermalState, p.headroom, p.batteryTempC, p.batteryPct, p.charging,
-                !prefs.requireScreenOff() || p.screenOff, p.powerSave, p.freeStorageGb, p.rssMb);
+                !prefs.effectiveRequireScreenOff() || p.screenOff, p.powerSave, p.freeStorageGb, p.rssMb);
     }
 
     private boolean ready(NightLoop.Reading p) {
@@ -98,16 +100,20 @@ final class NightRunner implements Runnable {
 
     private void body() throws IOException, InterruptedException {
         String keyId = DeviceKeys.importIfPresent(ctx, prefs);
-        if (keyId == null || !DeviceKeys.present(keyId)) {
-            listener.finished("Нет ключа подписи: выполните tools/soak/provision_key.py (см. android/README.md)");
-            return;
-        }
-        if (!prefs.deviceId().equals(prefs.keyDeviceId())) {
+        SyntheticLoadEngine engine = new SyntheticLoadEngine(prefs.threads(), MATRIX_N);
+        boolean trial = prefs.trialRun() || keyId == null || !DeviceKeys.present(keyId);
+        if (trial) {
+            if (!engine.synthetic()) {
+                listener.finished("Нет ключа подписи: выполните tools/soak/provision_key.py (см. android/README.md)");
+                return;
+            }
+            keyId = DeviceKeys.ensureTrialKey();
+        } else if (!prefs.deviceId().equals(prefs.keyDeviceId())) {
             listener.finished("Ключ выдан для устройства " + prefs.keyDeviceId() + ", а в настройках "
                     + prefs.deviceId() + ": верните ID или выдайте новый ключ");
             return;
         }
-        SyntheticLoadEngine engine = new SyntheticLoadEngine(prefs.threads(), MATRIX_N);
+        String campaign = trial ? Prefs.TRIAL_CAMPAIGN : prefs.campaignId();
         NightRecord rec = RecordStore.load(ctx);
         boolean resumed = rec != null;
         if (!resumed) {
@@ -128,14 +134,14 @@ final class NightRunner implements Runnable {
                     return;
                 }
                 listener.armed();
-                Thread.sleep((long) (NightLoop.SAMPLE_S * 1000));
+                Thread.sleep(5_000L);
                 p = read();
             }
-            SoakLog.Meta meta = new SoakLog.Meta(prefs.deviceId(), "android", osVersion(), prefs.nightIndex(),
-                    engine.modelStep(), ambient, engine.synthetic(), prefs.plannedTokens(), prefs.campaignId(),
-                    utcNow());
+            SoakLog.Meta meta = new SoakLog.Meta(prefs.deviceId(), "android", osVersion(), prefs.nightIndex(campaign),
+                    engine.modelStep(), ambient, engine.synthetic(),
+                    engine.synthetic() ? SYNTHETIC_PLAN : prefs.plannedTokens(), campaign, utcNow());
             RecordStore.delete(ctx); // a fresh night starts with a fresh engine directory
-            rec = new NightRecord(meta, keyId, System.currentTimeMillis(), prefs.windowMin() * 60.0,
+            rec = new NightRecord(meta, keyId, System.currentTimeMillis(), prefs.effectiveWindowMin() * 60.0,
                     GovernorState.start(cfg, p.thermalState, 0.0, prefs.carriedBudgetS()));
             RecordStore.save(ctx, rec);
         } else {
@@ -158,7 +164,7 @@ final class NightRunner implements Runnable {
                 public double monotonicS() {
                     return SystemClock.elapsedRealtimeNanos() / 1e9;
                 }
-            }, engine, new RecordStore(ctx), DeviceKeys.signer(keyId), listener);
+            }, engine, new RecordStore(ctx), DeviceKeys.signer(rec.keyId), listener);
             loop = l;
             if (cancelled) {
                 l.cancelled = true; // a stop that arrived while the loop was being built
@@ -169,8 +175,21 @@ final class NightRunner implements Runnable {
         }
     }
 
+    private static String reason(String code) {
+        switch (code) {
+            case PowerPolicy.E_WINDOW_EXHAUSTED: return "отработала всё время";
+            case PowerPolicy.E_NOT_CHARGING: return "остановлена: снята зарядка";
+            case PowerPolicy.E_USER_ACTIVE: return "остановлена: включили экран";
+            case PowerPolicy.E_LOW_BATTERY: return "остановлена: мало заряда или режим энергосбережения";
+            case PowerPolicy.E_LOW_STORAGE: return "остановлена: мало места";
+            case PowerPolicy.E_CANCELLED_BY_USER: return "остановлена вами";
+            case PowerPolicy.E_OS_EXPIRED: return "остановлена системой";
+            default: return code;
+        }
+    }
+
     private void write(NightRecord rec, NightLoop.Result res) throws IOException {
-        String how = res.completed ? "завершена" : res.abortReason;
+        String how = res.completed ? "план выполнен" : reason(res.abortReason);
         if (res.json == null) {
             RecordStore.delete(ctx);
             listener.finished("Ночь закончилась слишком рано для журнала (" + how + ")");
@@ -190,7 +209,7 @@ final class NightRunner implements Runnable {
         if (!tmp.renameTo(new File(dir, name))) {
             throw new IOException("log rename failed");
         }
-        prefs.nightWritten(res.chainHead, res.governor.calibrated ? res.governor.budgetS : null);
+        prefs.nightWritten(rec.meta.campaignId, res.chainHead, res.governor.calibrated ? res.governor.budgetS : null);
         RecordStore.delete(ctx);
         listener.finished(String.format(Locale.ROOT, "Ночь записана: %s · %.0f мин · %s", name, res.minutes, how));
     }

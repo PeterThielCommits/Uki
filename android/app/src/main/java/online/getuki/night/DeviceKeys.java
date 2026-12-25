@@ -1,6 +1,7 @@
 package online.getuki.night;
 
 import android.content.Context;
+import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
 import java.io.File;
@@ -11,6 +12,7 @@ import java.security.Key;
 import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.regex.Pattern;
+import javax.crypto.KeyGenerator;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import online.getuki.core.SoakLog;
@@ -23,6 +25,8 @@ import org.json.JSONObject;
  * Keystore, where it can sign but never be read back, and deletes the file.
  */
 final class DeviceKeys {
+    /** Key made on the phone itself: signs trial nights only; the lab has no copy, so it can never pass Gate 2. */
+    static final String TRIAL_KEY_ID = "trial-local";
     static final String PROVISION_FILE = "soak-provision.keys.json";
     private static final String STORE = "AndroidKeyStore";
     private static final Pattern ID = Pattern.compile("^[a-z0-9][a-z0-9._-]{0,63}$");
@@ -80,6 +84,19 @@ final class DeviceKeys {
                 f.deleteOnExit();
             }
         }
+    }
+
+    static String ensureTrialKey() throws IOException {
+        if (!present(TRIAL_KEY_ID)) {
+            try {
+                KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, STORE);
+                g.init(new KeyGenParameterSpec.Builder(alias(TRIAL_KEY_ID), KeyProperties.PURPOSE_SIGN).build());
+                g.generateKey();
+            } catch (java.security.GeneralSecurityException e) {
+                throw new IOException("не удалось создать пробный ключ", e);
+            }
+        }
+        return TRIAL_KEY_ID;
     }
 
     /** Signer backed by the Keystore key; the key material never enters this process. */
